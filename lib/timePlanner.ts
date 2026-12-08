@@ -57,6 +57,7 @@ export type ShortfallReason =
   | "tidlig"       // kan ikke høstes så tidligt
   | "sent"         // plantevinduet er lukket / sæsonen er slut
   | "passeret"     // skulle have været sået/plantet før i dag
+  | "fordeling"    // partierne passer ikke helt med månedens behov (høsten er jævn, behovet er det ikke)
   | "ingen-tunnel" // kræver polytunnel, men ingen findes
   | "ingen-data";  // mangler udbytte
 
@@ -67,6 +68,8 @@ export type Shortfall = {
   reason: ShortfallReason;
   /** Ekstra tal til forklaringen, fx tidligste mulige høstuge */
   detailWeek?: number;
+  /** Ved "plads": hvilke bede der var fyldt. Fri jord kan være for tidlig/sent, mens tunnellen er fyldt */
+  spaceIn?: "friland" | "tunnel" | "begge";
 };
 
 export type CropPlan = {
@@ -195,7 +198,7 @@ export function planSeason(
     for (const w of demandWeeks) unmet[w] = smooth[w];
     const supply: Record<number, number> = {};
     const batches: Batch[] = [];
-    const weekReason: Record<number, { reason: ShortfallReason; detailWeek?: number }> = {};
+    const weekReason: Record<number, { reason: ShortfallReason; detailWeek?: number; spaceIn?: Shortfall["spaceIn"] }> = {};
 
     if (!yieldPerPlantFull || yieldPerPlantFull <= 0) {
       for (const w of demandWeeks) weekReason[w] = { reason: "ingen-data" };
@@ -211,6 +214,7 @@ export function planSeason(
         attempted.add(h);
 
         let failure: { reason: ShortfallReason; detailWeek?: number } | null = null;
+        const spaceCtxs: Ctx[] = [];
 
         for (const ctx of contexts) {
           if (unmet[h] <= EPS) break;
@@ -292,13 +296,17 @@ export function planSeason(
               placedAny = true;
             }
           }
-          if (unmet[h] > EPS) failure = { reason: "plads" };
-          else failure = null;
+          // Kun pladsmangel hvis det ønskede parti reelt ikke kunne placeres — ikke hvis det blot dækker ujævnt
+          if (targetKg > Math.max(EPS * effSpan, 0.1 * weeklyTarget * effSpan)) spaceCtxs.push(ctx);
           void placedAny;
         }
 
-        if (unmet[h] > EPS && failure) weekReason[h] = failure;
-        else if (unmet[h] > EPS) weekReason[h] = { reason: "plads" };
+        if (unmet[h] > EPS) {
+          // Plads vejer tungest: kunne afgrøden nå at vokse, men bedene var fyldt, er det pladsen der mangler
+          if (spaceCtxs.length > 0) {
+            weekReason[h] = { reason: "plads", spaceIn: spaceCtxs.length > 1 ? "begge" : spaceCtxs[0] };
+          } else weekReason[h] = failure ?? { reason: "fordeling" };
+        }
       }
     }
 
@@ -321,22 +329,25 @@ export function planSeason(
       const miss = m.demand - Math.min(m.supply, m.demand);
       if (miss <= 0.1 || m.demand <= 0) continue;
       // Årsag: den der oftest blev registreret på månedens uger (plads er standard)
-      const counts = new Map<string, { reason: ShortfallReason; detailWeek?: number; n: number }>();
+      const counts = new Map<string, { reason: ShortfallReason; detailWeek?: number; spaceIn?: Shortfall["spaceIn"]; n: number }>();
       for (const w of m.weeks) {
         const wr = weekReason[w];
         if (!wr) continue;
         const key = wr.reason;
         const cur = counts.get(key);
-        counts.set(key, { reason: wr.reason, detailWeek: wr.detailWeek ?? cur?.detailWeek, n: (cur?.n ?? 0) + 1 });
+        const mergedSpace = cur?.spaceIn && wr.spaceIn && cur.spaceIn !== wr.spaceIn ? "begge" : (wr.spaceIn ?? cur?.spaceIn);
+        counts.set(key, { reason: wr.reason, detailWeek: wr.detailWeek ?? cur?.detailWeek, spaceIn: mergedSpace, n: (cur?.n ?? 0) + 1 });
       }
       const top = [...counts.values()].sort((a, b) => b.n - a.n)[0];
-      const r = top ?? { reason: "plads" as ShortfallReason, detailWeek: undefined };
+      const r: { reason: ShortfallReason; detailWeek?: number; spaceIn?: Shortfall["spaceIn"] } = top ?? { reason: "fordeling" };
       const from = Math.min(...m.weeks), to = Math.max(...m.weeks);
       const last = shortfalls[shortfalls.length - 1];
       if (last && last.reason === r.reason && from - last.toWeek <= 1) {
         last.toWeek = to; last.kg += miss;
         if (r.detailWeek !== undefined) last.detailWeek = r.detailWeek;
-      } else shortfalls.push({ fromWeek: from, toWeek: to, kg: miss, reason: r.reason, detailWeek: r.detailWeek });
+        if (r.spaceIn && last.spaceIn && r.spaceIn !== last.spaceIn) last.spaceIn = "begge";
+        else if (r.spaceIn) last.spaceIn = r.spaceIn;
+      } else shortfalls.push({ fromWeek: from, toWeek: to, kg: miss, reason: r.reason, detailWeek: r.detailWeek, spaceIn: r.spaceIn });
     }
     for (const s of shortfalls) s.kg = r1(s.kg);
 
@@ -379,13 +390,20 @@ export function planSeason(
     areaAvailableM2,
     peakUtilization: peak,
     peakUtilizationWeek: peakWeek,
-    tradeoffs: explainSpaceTradeoffs(crops, widthOf, areaAvailableM2),
+    tradeoffs: explainSpaceTradeoffs(crops, work, new Map(ordered.map((d, i) => [d.id, i]))),
   };
 }
 
 // ─── Afvejninger: hvem optager pladsen hvor der mangler? ────────────────────
 
-function explainSpaceTradeoffs(crops: CropPlan[], widthOf: Map<string, number>, areaTotal: number): string[] {
+/**
+ * Forklarer pladsmangel. Kun det der reelt kan have taget pladsen tæller: bede afgrøden selv må bruge
+ * (varmekrævende kun polytunnel), og afgrøder der blev planlagt FØR den — planlæggeren giver første
+ * valg til varmekrævende afgrøder og derefter efter prioritet, så en afgrøde der kommer senere
+ * aldrig kan have taget pladsen.
+ */
+function explainSpaceTradeoffs(crops: CropPlan[], beds: PlanBed[], orderIdx: Map<string, number>): string[] {
+  const widthOf = new Map(beds.map(b => [b.id, b.widthM]));
   const out: string[] = [];
   for (const c of crops) {
     const spaceGaps = c.shortfalls.filter(s => s.reason === "plads");
@@ -393,26 +411,38 @@ function explainSpaceTradeoffs(crops: CropPlan[], widthOf: Map<string, number>, 
     const from = Math.min(...spaceGaps.map(s => s.fromWeek));
     const to = Math.max(...spaceGaps.map(s => s.toWeek));
     const kg = r1(spaceGaps.reduce((s, x) => s + x.kg, 0));
+    // Hvilke bede var fyldt? Varmekrævende afgrøder kan kun bruge tunnel; andre kan være fyldt i enten eller begge
+    const ins = spaceGaps.map(g => g.spaceIn ?? "begge");
+    const spaceIn: "friland" | "tunnel" | "begge" = c.profile.warm ? "tunnel" : ins.every(x => x === ins[0]) ? ins[0] : "begge";
+    const inScope = (warm: boolean) => spaceIn === "begge" || (spaceIn === "tunnel" ? warm : !warm);
+    const eligibleArea = beds.filter(b => inScope(b.warm)).reduce((s, b) => s + b.lengthM * b.widthM, 0);
+    const myOrder = orderIdx.get(c.demandId) ?? 0;
+
     const usage: { label: string; m2: number }[] = [];
     for (const other of crops) {
-      if (other.demandId === c.demandId) continue;
+      const isSelf = other.demandId === c.demandId;
+      if (!isSelf && (orderIdx.get(other.demandId) ?? 0) > myOrder) continue; // kom senere — kan ikke have taget pladsen
       let sum = 0, n = 0;
       for (let w = from; w <= to; w++) {
         let m2 = 0;
         for (const b of other.batches) {
+          if (!inScope(b.warmBed)) continue;
           if (b.plantWeek <= w && w <= b.harvestToWeek + CLEAR_WEEKS) m2 += b.zoneLengthM * (widthOf.get(b.bedId) ?? 1.2);
         }
         sum += m2; n++;
       }
       const avg = n ? sum / n : 0;
-      if (avg >= 0.5) usage.push({ label: other.label, m2: avg });
+      if (avg >= 0.5) usage.push({ label: isSelf ? `${other.label} selv` : other.label, m2: avg });
     }
     usage.sort((a, b) => b.m2 - a.m2);
     const top = usage.slice(0, 4).map(u => `${u.label} (${Math.round(u.m2)} m²)`).join(", ");
+    const where = spaceIn === "tunnel" ? "polytunnelbedene" : spaceIn === "friland" ? "bedene i fri jord" : "bedene";
     out.push(
-      `${c.label}: ${kg} kg kan ikke dækkes, fordi bedene er fyldt i uge ${from}–${to}` +
+      `${c.label}: ${kg} kg kan ikke dækkes, fordi ${where} (${Math.round(eligibleArea)} m²) er fyldt i uge ${from}–${to}` +
       (top ? `. Pladsen bruges af: ${top}.` : ".") +
-      ` Vil du have mere ${c.label.toLowerCase()}, skal en af disse fylde mindre — eller du skal have mere dyrkningsareal (samlet ${Math.round(areaTotal)} m²).`
+      (spaceIn === "tunnel"
+        ? ` Mere ${c.label.toLowerCase()} kræver mere polytunnel-areal, eller at en af de nævnte fylder mindre.` + (c.profile.warm ? "" : " I fri jord kan den ikke nå at blive høstet i den periode.")
+        : ` Mere ${c.label.toLowerCase()} kræver mere areal, eller at en af de nævnte fylder mindre.`)
     );
   }
   return out;

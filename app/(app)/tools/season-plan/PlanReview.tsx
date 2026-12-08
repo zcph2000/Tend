@@ -15,7 +15,11 @@ function monthName(year: number, week: number) {
 function reasonText(s: Shortfall, year: number): string {
   switch (s.reason) {
     case "plads":
-      return "Der er ikke mere ledig bedplads i den periode.";
+      return s.spaceIn === "tunnel"
+        ? "Polytunnelen er fyldt i den periode (fri jord kan ikke nå det)."
+        : s.spaceIn === "friland"
+          ? "Bedene i fri jord er fyldt i den periode."
+          : "Der er ikke mere ledig bedplads i den periode.";
     case "tidlig":
       return s.detailWeek !== undefined
         ? `Kan ikke høstes så tidligt — tidligst ${weekLabel(s.detailWeek)} (${monthName(year, s.detailWeek)}).`
@@ -26,6 +30,8 @@ function reasonText(s: Shortfall, year: number): string {
       return s.detailWeek !== undefined
         ? `Skulle have været sået eller plantet før i dag (senest ${weekLabel(s.detailWeek)}).`
         : "Skulle have været sået eller plantet før i dag.";
+    case "fordeling":
+      return "Høsten fra de partier, der passer, falder ikke helt sammen med behovet i den periode.";
     case "ingen-tunnel":
       return "Kræver polytunnel, men der er ingen bede oprettet som polytunnel.";
     case "ingen-data":
