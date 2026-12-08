@@ -504,3 +504,4 @@ Den skal give råd som:
 - "Tagetes imellem tomaterne tiltrækker bier og holder bladlus væk"
 - "Din OM% er steget 0.4 point — det svarer til ~4 tons CO2/ha bundet det sidste år"
 
+**Partistørrelse (timePlanner):** et parti høster jævnt over hele sin høstperiode, så der dimensioneres efter den ugentlige høst r, som mindst `MIN_USE_SHARE` (0,4) af høstugerne stadig mangler, og samlet forventet høst pr. afgrøde loftes til `MAX_SURPLUS_FACTOR` (1,4) x behovet. Uden det jagtede planen sæsontoppe med gentagne partier (106 tomatplanter til 82 kg, 100+ kg overskud). Spidsbehov kan ikke dækkes helt af jævn høst; resten meldes som "fordeling".

@@ -108,6 +108,10 @@ const EPS = 0.05;
 /** Realistisk udbytte: tab af planter, sygdom, ujævn høst */
 export const SAFETY = 0.85;
 const MIN_ZONE_M = 0.3;
+/** Mindst så stor en del af et partis høstuger skal en ekstra kg kunne bruges, før partiet gøres større */
+const MIN_USE_SHARE = 0.4;
+/** En afgrøde planlægges aldrig til at høste mere end dette gange behovet (i alt) */
+const MAX_SURPLUS_FACTOR = 1.4;
 const CLEAR_WEEKS = 1; // ugen hvor bedet ryddes efter høst
 
 export type Ctx = "friland" | "tunnel";
@@ -198,6 +202,7 @@ export function planSeason(
     const demandWeeks = Object.keys(smooth).map(Number).filter(w => smooth[w] > 0).sort((a, b) => a - b);
     const unmet: Record<number, number> = {};
     for (const w of demandWeeks) unmet[w] = smooth[w];
+    const totalDemandKg = demandWeeks.reduce((a, w) => a + smooth[w], 0);
     const supply: Record<number, number> = {};
     const batches: Batch[] = [];
     const weekReason: Record<number, { reason: ShortfallReason; detailWeek?: number; spaceIn?: Shortfall["spaceIn"] }> = {};
@@ -252,11 +257,22 @@ export function planSeason(
           const effSpan = harvestTo - harvestFrom + 1;
           const spanFactor = effSpan / profile.spanWeeks;
 
-          // Målet: dæk behovet i hele partiets høstperiode, og mindst det der mangler i uge h
-          let total = 0;
-          for (let k = harvestFrom; k <= harvestTo; k++) total += Math.max(0, unmet[k] ?? 0);
-          const weeklyTarget = total / effSpan;
+          // Størrelsen: et parti høster jævnt hele perioden, så plantes der mere, bliver der også mere i de uger
+          // hvor der ikke er behov. Vi vælger den ugentlige høst r, hvor hver ekstra kg stadig bruges mindst
+          // MIN_USE_SHARE af tiden — dvs. mindst så stor en del af ugerne mangler mere end r. Så dækkes en
+          // sæsontop uden at hele partiet planlægges efter den ene top (som gav 100+ planter til 82 kg).
+          const unmetWeeks = [];
+          for (let k = harvestFrom; k <= harvestTo; k++) unmetWeeks.push(Math.max(0, unmet[k] ?? 0));
+          unmetWeeks.sort((a, b) => b - a);
+          const weeklyTarget = unmetWeeks[Math.max(0, Math.ceil(MIN_USE_SHARE * unmetWeeks.length) - 1)] ?? 0;
           let targetKg = weeklyTarget * effSpan;
+          // Loft: samlet forventet høst må ikke løbe langt fra behovet, uanset hvor ujævnt det ligger
+          const producedSoFar = batches.reduce((a, b) => a + b.expectedKg, 0);
+          targetKg = Math.min(targetKg, MAX_SURPLUS_FACTOR * totalDemandKg - producedSoFar);
+          if (targetKg <= EPS * effSpan) {
+            failure = failure ?? { reason: "fordeling" };
+            continue;
+          }
           const yieldPerPlant = yieldPerPlantFull * spanFactor;
           const occFrom = plantWeek;
           const occTo = harvestTo + CLEAR_WEEKS;
