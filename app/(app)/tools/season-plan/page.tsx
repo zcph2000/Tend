@@ -39,6 +39,12 @@ export default async function SeasonPlanPage() {
       .order("created_at"),
   ]);
 
+  // Det opvarmede drivhus bruges til forspiring, ikke til dyrkning — så det skal ikke
+  // modtage afgrøder i planen. Polytunneller er derimod almindelige dyrkningsbede.
+  const allBeds = (beds as any[]) ?? [];
+  const plantableBeds = allBeds.filter(b => b.location_type !== "drivhus_opvarmet");
+  const heldBackCount = allBeds.length - plantableBeds.length;
+
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
@@ -52,10 +58,15 @@ export default async function SeasonPlanPage() {
           </p>
         </div>
       </div>
+      {heldBackCount > 0 && (
+        <p className="text-[11px] text-earth-500 -mt-2">
+          Opvarmet drivhus ({heldBackCount} {heldBackCount === 1 ? "bed" : "bede"}) er holdt uden for planen — det bruges til forspiring.
+        </p>
+      )}
       <SeasonPlanTool
         farmId={farm.id}
         varieties={(varieties as any) ?? []}
-        beds={(beds as any) ?? []}
+        beds={plantableBeds}
       />
     </div>
   );

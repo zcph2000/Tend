@@ -145,6 +145,8 @@ Oversigt med links til undermoduler:
 - Grådig, prioritetsstyret allokering mod bedenes ledige plads lige nu (ingen succession endnu — det er en fremtidig udvidelse)
 - Én afgrøde kan spredes over flere bede; datoer beregnes automatisk ud fra hver afgrødes eget høstvindue
 - Deler logik med Dyrkningsguiden via `lib/cropPlanning.ts`, `lib/seasonPlanAllocator.ts` og `lib/plantingTasks.ts`
+- **Indsæt hele listen** (`BulkDemandImport.tsx` + `lib/bulkDemand.ts`): én afgrøde pr. linje med kg ("Tomat 200", "200 kg salat", tabulator fra Excel, dansk 1.200,5) → genkendes mod arter (flertal/stavevarianter tåles, fx Tomater/Gulerødder; "Brandywine" finder sorten) → gennemsyn hvor art, sort og kg kan rettes → tilføjes til behovslisten. Uden valgt sort vælges sorten med bedst datagrundlag (`pickDefaultVariety`). Rækker markeres hvis sorten mangler udbytte (kan ikke regnes) eller høstvindue (ingen datoer/opgaver). Enhed skal stå LIGE efter tallet — `\b` duer ikke til æ/ø/å, så "løg" blev ellers læst som gram
+- Opvarmet drivhus (`location_type='drivhus_opvarmet'`) holdes UDE af planen — det bruges til forspiring. Polytunneller er almindelige dyrkningsbede og tæller med
 
 **Sædeskifteplan** — *Kommer snart*
 **Vandingsplan** — *Kommer snart*

@@ -14,6 +14,7 @@ import {
   addDays, fmtDate,
 } from "@/lib/cropPlanning";
 import { buildPlantingTaskRows } from "@/lib/plantingTasks";
+import BulkDemandImport from "./BulkDemandImport";
 import {
   allocateSeasonPlan,
   type PriorityDemandRow, type AllocationResult,
@@ -77,6 +78,13 @@ export default function SeasonPlanTool({
     setDemand(d => [...d, { id: crypto.randomUUID(), variety: v, desiredKg: 0, priority: d.length + 1 }]);
     setQuery("");
     setShowDropdown(false);
+  }
+
+  function addMany(rows: { variety: VarietyOption; kg: number }[]) {
+    setDemand(d => [
+      ...d,
+      ...rows.map((r, i) => ({ id: crypto.randomUUID(), variety: r.variety, desiredKg: r.kg, priority: d.length + i + 1 })),
+    ]);
   }
 
   function updateKg(id: string, kg: string) {
@@ -242,6 +250,8 @@ export default function SeasonPlanTool({
               </div>
             )}
           </div>
+
+          <BulkDemandImport varieties={varieties} onAdd={addMany} />
         </div>
 
         {demand.length > 0 && (
@@ -276,7 +286,7 @@ export default function SeasonPlanTool({
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     <input type="number" min="0" step="1"
-                      className="input w-16 text-xs text-right"
+                      className="input w-20 px-2 text-xs text-right"
                       value={row.desiredKg || ""}
                       placeholder="kg"
                       onChange={e => updateKg(row.id, e.target.value)} />
