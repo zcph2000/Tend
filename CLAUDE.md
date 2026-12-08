@@ -89,7 +89,8 @@ Oversigtside med links til undermoduler:
 - Oversigt over kompostbunker og tilsætninger
 
 **Frø (`/farming/seeds`)**
-- Frøoversigt (frøbeholdning)
+- Frølager (hvad du fysisk har af frøposer). Afgrøde/sort vælges fra afgrødedatabasen (`seeds.variety_id`), med fritekst-reserve; sådatoer foreslås ud fra sorten, men spireprocent er pr. parti
+- **Indkøbsliste** øverst: `lib/seedShoppingList.ts` samler frøbehovet for alle plantninger med status `planlagt` (antal planter × 1,3), grupperet pr. sort, minus frølageret. Lager matches på `variety_id`, ellers på afgrøde+sort som tekst. Lager opgjort kun i gram kan ikke omregnes (vises som note). Plantning uden antal planter vises som "antal ukendt", ikke som dækket. Købte frø skal lægges i lageret for at forsvinde fra listen
 
 **Frugtplantage (`/farming/orchard`)**
 - Frugtplantage-oversigt

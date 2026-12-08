@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Sprout } from "lucide-react";
 import AddSeedForm from "./AddSeedForm";
+import CopyListButton from "./CopyListButton";
+import { buildSeedShoppingList } from "@/lib/seedShoppingList";
 
 const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "Maj", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
 
@@ -10,7 +12,7 @@ export default async function FroPage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
 
-  const [{ data: seeds }, { data: varieties }] = await Promise.all([
+  const [{ data: seeds }, { data: varieties }, { data: plannedPlantings }] = await Promise.all([
     farm
       ? supabase.from("seeds").select("*").eq("farm_id", farm.id).order("crop_name")
       : Promise.resolve({ data: [] as any[] }),
@@ -20,7 +22,25 @@ export default async function FroPage() {
                 direct_sow_from_month, direct_sow_to_month,
                 crop_species(name_da, crop_families(name_da))`)
       .order("name"),
+    farm
+      ? supabase
+          .from("bed_plantings")
+          .select("id, variety_id, crop_name, variety, quantity_plants, sowed_at")
+          .eq("farm_id", farm.id)
+          .eq("status", "planlagt")
+      : Promise.resolve({ data: [] as any[] }),
   ]);
+
+  const shoppingList = buildSeedShoppingList(plannedPlantings ?? [], seeds ?? []);
+  // "Dækket" gælder kun når behovet kendes; en plantning uden antal planter er ukendt, ikke dækket.
+  const toBuyLines = shoppingList.filter(l => l.toBuy > 0 || l.seedsNeeded === 0);
+  const coveredLines = shoppingList.filter(l => l.toBuy === 0 && l.seedsNeeded > 0);
+  const fmtBuyBy = (d: string | null) =>
+    d ? new Date(d).toLocaleDateString("da-DK", { day: "numeric", month: "short" }) : null;
+  const copyText = toBuyLines
+    .filter(l => l.toBuy > 0)
+    .map(l => `${l.label}: ${l.toBuy} frø${l.buyBy ? ` (køb senest ${fmtBuyBy(l.buyBy)})` : ""}`)
+    .join("\n");
 
   const currentMonth = new Date().getMonth() + 1;
   const sowableNow = (seeds ?? []).filter(
@@ -39,6 +59,58 @@ export default async function FroPage() {
           {sowableNow.length > 0 ? ` · ${sowableNow.length} kan sås nu` : ""}
         </p>
       </div>
+
+      {/* Indkøbsliste */}
+      {shoppingList.length > 0 && (
+        <div className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">Indkøbsliste</p>
+              <p className="text-[11px] text-earth-500 mt-0.5">
+                Frø til planlagte plantninger (+30% spiringsbuffer), minus det du har i lageret
+              </p>
+            </div>
+            {copyText && <CopyListButton text={copyText} />}
+          </div>
+
+          {toBuyLines.length === 0 ? (
+            <p className="text-sm" style={{ color: "#a3e635" }}>Alle planlagte plantninger er dækket af dit lager.</p>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {toBuyLines.map((l) => (
+                <div key={l.key} className="py-2 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm text-earth-100">{l.label}</p>
+                    {l.seedsNeeded > 0 ? (
+                      <p className="text-sm font-semibold flex-shrink-0" style={{ color: "#a3e635" }}>{l.toBuy} frø</p>
+                    ) : (
+                      <p className="text-sm flex-shrink-0" style={{ color: "#fbbf24" }}>antal ukendt</p>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-earth-500 mt-0.5">
+                    {l.plants} planter × 1,3 = {l.seedsNeeded} frø
+                    {l.stockSeeds > 0 && ` · har ${l.stockSeeds} på lager`}
+                    {l.stockOnlyInGrams && ` · har ${l.stockGrams} g på lager (kan ikke omregnes til antal — tjek om det rækker)`}
+                    {l.buyBy && ` · køb senest ${fmtBuyBy(l.buyBy)}`}
+                  </p>
+                  {l.missingQuantity > 0 && (
+                    <p className="text-[11px] mt-0.5" style={{ color: "#fbbf24" }}>
+                      {l.missingQuantity} plantning{l.missingQuantity > 1 ? "er" : ""} mangler antal planter — behovet er undervurderet
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {coveredLines.length > 0 && (
+            <p className="text-[11px] text-earth-500">
+              Dækket af lageret: {coveredLines.map(l => l.label).join(", ")}
+            </p>
+          )}
+          <p className="text-[10px] text-earth-600">Har du købt frø, så læg dem i lageret nedenfor — så forsvinder de fra listen.</p>
+        </div>
+      )}
 
       {/* Kan sås nu */}
       {sowableNow.length > 0 && (
