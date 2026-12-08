@@ -8,6 +8,20 @@ import type { CropPlan, PlanResult, Shortfall } from "@/lib/timePlanner";
 const MONTH_ROW = [3, 4, 5, 6, 7, 8, 9, 10, 11];
 const SHORT_MONTH = ["", "jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 
+type Round = { key: string; plantWeek: number; sowWeek: number; harvestFromWeek: number; harvestToWeek: number; plants: number; batches: CropPlan["batches"] };
+
+/** Samler partier med samme sådato/høstperiode (på tværs af bede) til én omgang */
+function groupRounds(batches: CropPlan["batches"]): Round[] {
+  const map = new Map<string, Round>();
+  for (const b of batches) {
+    const key = `${b.plantWeek}-${b.harvestFromWeek}-${b.harvestToWeek}`;
+    const g = map.get(key);
+    if (g) { g.plants += b.plants; g.batches.push(b); }
+    else map.set(key, { key, plantWeek: b.plantWeek, sowWeek: b.sowWeek, harvestFromWeek: b.harvestFromWeek, harvestToWeek: b.harvestToWeek, plants: b.plants, batches: [b] });
+  }
+  return [...map.values()].sort((a, b) => a.plantWeek - b.plantWeek);
+}
+
 function monthName(year: number, week: number) {
   return DA_MONTHS[weekMonth(year, week)];
 }
@@ -113,7 +127,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
                   <p className="text-sm font-semibold text-earth-100">{c.label}</p>
                   <p className="text-[11px] text-earth-500">
                     Behov {fmtKg(c.demandKg)} kg
-                    {c.batches.length > 0 && <> · {c.batches.length} {c.batches.length === 1 ? "parti" : "partier"} · {Math.round(c.areaM2)} m² · {c.plants} planter</>}
+                    {c.batches.length > 0 && <> · {groupRounds(c.batches).length} {groupRounds(c.batches).length === 1 ? "såning" : "såninger"} · {Math.round(c.areaM2)} m² · {c.plants} planter</>}
                     {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
                   </p>
                 </div>
@@ -128,13 +142,23 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
 
               {c.batches.length > 0 && (
                 <div className="space-y-1">
-                  {c.batches.map(b => (
-                    <p key={b.id} className="text-[11px] text-earth-300 leading-snug">
-                      <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, b.plantWeek))}</span>
-                      {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, b.sowWeek))})</span>}
-                      {" → høst "}{weekLabel(b.harvestFromWeek)}–{b.harvestToWeek}
-                      <span className="text-earth-500"> · {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.</span>
-                    </p>
+                  {groupRounds(c.batches).map(g => (
+                    <details key={g.key} className="group">
+                      <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
+                        <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
+                        {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
+                        {": "}{g.plants} {c.profile.method === "direkte" ? "stk." : "planter"}
+                        {" → høst "}{weekLabel(g.harvestFromWeek)}–{g.harvestToWeek}
+                        <span className="text-earth-600 group-open:hidden"> · vis bede</span>
+                      </summary>
+                      <div className="pl-3 mt-0.5 space-y-0.5">
+                        {g.batches.map(b => (
+                          <p key={b.id} className="text-[10px] text-earth-500">
+                            {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.
+                          </p>
+                        ))}
+                      </div>
+                    </details>
                   ))}
                 </div>
               )}
