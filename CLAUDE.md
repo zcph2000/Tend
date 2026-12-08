@@ -140,12 +140,18 @@ Oversigt med links til undermoduler:
 - Baseret på `crop_varieties` og `beds` fra Supabase
 - `PlantingPlannerForm.tsx` (den tidligere bed-side-genvej til det samme) er slettet — guiden findes nu kun ét sted, under Planlæg. Bed-siden har kun "Tilføj plantning" (se ovenfor)
 
-**Sæsonplan (`/tools/season-plan`)**
-- Sæt hele restaurantens behov ind på én gang (afgrøde + ønsket kg for sæsonen + prioritet) og få en samlet plan tilbage
-- Grådig, prioritetsstyret allokering mod bedenes ledige plads lige nu (ingen succession endnu — det er en fremtidig udvidelse)
-- Én afgrøde kan spredes over flere bede; datoer beregnes automatisk ud fra hver afgrødes eget høstvindue
-- Deler logik med Dyrkningsguiden via `lib/cropPlanning.ts`, `lib/seasonPlanAllocator.ts` og `lib/plantingTasks.ts`
-- **Indsæt hele listen** (`BulkDemandImport.tsx` + `lib/bulkDemand.ts`): én afgrøde pr. linje med kg ("Tomat 200", "200 kg salat", tabulator fra Excel, dansk 1.200,5) → genkendes mod arter (flertal/stavevarianter tåles, fx Tomater/Gulerødder; "Brandywine" finder sorten) → gennemsyn hvor art, sort og kg kan rettes → tilføjes til behovslisten. Uden valgt sort vælges sorten med bedst datagrundlag (`pickDefaultVariety`). Rækker markeres hvis sorten mangler udbytte (kan ikke regnes) eller høstvindue (ingen datoer/opgaver). Enhed skal stå LIGE efter tallet — `\b` duer ikke til æ/ø/å, så "løg" blev ellers læst som gram
+**Sæsonplan (`/tools/season-plan`)** — tidsbaseret
+- Behov er ugeforløb (kg pr. uge), ikke ét samlet kg-tal. Bedene er tidslinjer: når et parti er høstet, genbruges pladsen til næste (succession — både forskellige afgrøder efter hinanden og samme afgrøde i flere partier)
+- Motoren er ren kode og kan testes uden UI: `lib/timePlanner.ts` (`planSeason`), med dyrkningsprofiler i `lib/cropTiming.ts` (uger til høst, høstperiode, kg/m², plantevinduer, varmekrav). Sortens egne tal i databasen (`days_to_harvest_transplant`, `yield_kg_per_sqm_*`, `weeks_to_transplant`) går FØR standardprofilen; profiler med `lockTiming` (fx ærteskud, babyspinat) tilsidesættes ikke. Plantevinduer er standardværdier i koden, ikke i databasen
+- Regler: varmekrævende afgrøder (natskygge/agurk/basilikum m.fl.) kun i polytunnel og planlægges først; øvrige først i fri jord, derefter polytunnel (som er 4 uger tidligere/senere). Sidste høstuge: uge 44 fri jord, uge 49 tunnel. Det opvarmede drivhus er helt ude. Intet i fortiden planlægges (`nowWeek`) — passerede vinduer rapporteres som "passeret"
+- Behovet jævnes ud over ugerne i hver kalendermåned, og dækning måles pr. måned (restauranten bestiller ujævnt; høsten kan ligge til bestillingen). 85 % sikkerhedsfaktor på udbyttet (`SAFETY`)
+- Huller har ALTID en årsag (`ShortfallReason`): plads, tidlig (kan ikke høstes så tidligt), sent, passeret, ingen-tunnel, ingen-data. `explainSpaceTradeoffs` nævner hvilke afgrøder der optager pladsen hvor noget mangler
+- Ugenumre er relative til planlægningsåret; uge ≤ 0 = året før (hvidløg skal sættes uge 40–44 året før). `weekStartDate`/`dateToWeek`/`weekMonth` i `lib/cropTiming.ts`
+- Eksisterende plantninger i bedene optager plads i deres periode (`lib/planBeds.ts`) — kan slås fra i UI'et
+- "Implementér planen" (`lib/seasonPlanCommit.ts`): én `bed_planting` (planlagt) pr. parti pr. bed + opgaver via `buildPlantingTaskRows` (høstopgave får vindue over hele høstperioden; direkte såning hedder "Så … direkte"). Frøindkøbslisten og kalenderen fylder sig derefter selv
+- **Ugeskema-import** (`WeeklyDemandImport.tsx`, `lib/weeklyDemand.ts`): indsæt en tabel fra Excel med uger i overskriftsrækken (2026-W04, W4, uge 4) og én række pr. afgrøde, evt. med enhedskolonne (kg/g/stk/bundt/bakke/pose). Virker for sidste års indkøb og for et ønskeskema til næste sæson — ingen virksomhedsdata ligger i koden. Enheder uden kg omregnes med en redigerbar vægt pr. enhed (`TYPICAL` i `weeklyDemand.ts` er kun skøn). Tillægstekst efter komma i navnet fjernes ("Agurk, ej skoleagurk"). Frugttræer/bærbuske (`ORCHARD_SPECIES`) holdes ude af bedplanen
+- "Indsæt hele listen" (`BulkDemandImport.tsx` + `lib/bulkDemand.ts`): ét samlet kg pr. afgrøde spredes jævnt over afgrødens høstperiode. Navne-aliaser (`CROP_ALIASES`: babyspinat→Spinat, grøn peber→Peberfrugt, skoleagurk→Agurk, rødløg→Løg, spiselige blomster→Kapucinerkarse, spidskål→Hvidkål indtil arten oprettes). `\b` duer ikke til æ/ø/å — brug Unicode-lookaround
+- Kendte begrænsninger: ingen sædskifte-hensyn, ingen jordforbedring/efterafgrøder, enårige/flerårige partier tæller kun planlægningsåret (jordbær/rabarber giver lavt/ingen udbytte første år), udbyttet antages jævnt over høstperioden. Rådgiveren kan endnu ikke køre planen
 - Opvarmet drivhus (`location_type='drivhus_opvarmet'`) holdes UDE af planen — det bruges til forspiring. Polytunneller er almindelige dyrkningsbede og tæller med
 
 **Sædeskifteplan** — *Kommer snart*

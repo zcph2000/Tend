@@ -33,7 +33,7 @@ export default async function SeasonPlanPage() {
       .select(`
         id, name, length_m, width_m, location_type,
         bed_sections ( name ),
-        bed_plantings ( zone_length_m, bed_offset_m, status, crop_name, variety )
+        bed_plantings ( zone_length_m, bed_offset_m, status, crop_name, variety, sowed_at, transplanted_at, expected_harvest_at, season )
       `)
       .eq("farm_id", farm.id)
       .order("created_at"),
@@ -54,7 +54,7 @@ export default async function SeasonPlanPage() {
         <div>
           <h1 className="text-2xl font-bold text-earth-50">Sæsonplan</h1>
           <p className="text-sm text-earth-300 mt-0.5">
-            Sæt hele restaurantens behov ind på én gang og fordel det ud over bedene
+            Sæt hele restaurantens behov ind og få en tidsplan med flere partier hen over sæsonen
           </p>
         </div>
       </div>

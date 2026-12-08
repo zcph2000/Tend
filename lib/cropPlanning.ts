@@ -22,6 +22,10 @@ export type BedPlanting = {
   status: string;
   crop_name: string;
   variety: string | null;
+  sowed_at?: string | null;
+  transplanted_at?: string | null;
+  expected_harvest_at?: string | null;
+  season?: number | null;
 };
 
 export type BedOption = {
@@ -51,9 +55,9 @@ export const WARM_LOCATION_TYPES = new Set(["polytunnel", "drivhus_opvarmet"]);
 // ─── Dato-helpers ────────────────────────────────────────────────────────────
 
 export function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  // Regn i UTC: lokal tid + sommertid gav ellers én dag for lidt når man krydsede marts/oktober
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 export function today(): string {

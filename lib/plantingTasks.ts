@@ -5,9 +5,9 @@ import { toISODate } from "@/lib/calendarEvents";
 export type PlantingStatus = "planlagt" | "spiret" | "plantet" | "høstet";
 
 function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  // Regn i UTC: lokal tid + sommertid gav ellers én dag for lidt når man krydsede marts/oktober
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 export type PlantingTaskInput = {
@@ -22,6 +22,10 @@ export type PlantingTaskInput = {
   sowDate: string | null;
   transplantDate: string | null;
   harvestDate: string | null;
+  /** Sidste dag i høstperioden — uden den får høstopgaven et vindue på en uge */
+  harvestEndDate?: string | null;
+  /** Sås direkte i bedet (ingen forspiring): opgaven hedder "Så …" i stedet for "Sæt … til at spire" */
+  directSow?: boolean;
 };
 
 /**
@@ -76,7 +80,7 @@ export async function buildPlantingTaskRows(
   if (includeSow) {
     tasks.push({
       farm_id: farmId,
-      title: `Sæt ${cropName} til at spire`,
+      title: input.directSow ? `Så ${label}${suffix} direkte` : `Sæt ${cropName} til at spire`,
       due_date: sowDate,
       due_date_end: addDays(sowDate!, 2),
       category: "jordbrug",
@@ -108,7 +112,7 @@ export async function buildPlantingTaskRows(
       farm_id: farmId,
       title: `Høst ${label}${suffix}`,
       due_date: harvestDate,
-      due_date_end: addDays(harvestDate!, 7),
+      due_date_end: input.harvestEndDate ?? addDays(harvestDate!, 7),
       category: "jordbrug",
       timing_type: "exact",
       source_type: "planting",

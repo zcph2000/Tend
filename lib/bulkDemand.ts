@@ -86,7 +86,7 @@ const ENDINGS = ["erne", "ene", "er", "en", "et", "e", "r", "s"];
 function normalize(s: string): string {
   return s.toLowerCase().replace(/\s+/g, " ").trim();
 }
-function stem(word: string): string {
+export function stem(word: string): string {
   const w = normalize(word);
   if (w.length <= 4) return w;
   for (const e of ENDINGS) {
@@ -132,6 +132,20 @@ function distance(query: string, alias: string): number {
   return levenshtein(qs, as);
 }
 
+// Navne man bruger i en bestilling eller leverandørliste, der ikke er artens eget navn i databasen.
+// Nøglerne sammenlignes uden endelser (så "skoleagurker" også rammer "skoleagurk").
+const CROP_ALIASES: Record<string, string> = {
+  babyspinat: "Spinat",
+  "grøn peber": "Peberfrugt",
+  peber: "Peberfrugt",
+  skoleagurk: "Agurk",
+  rødløg: "Løg",
+  "spiselige blomster": "Kapucinerkarse",
+  spidskål: "Hvidkål",   // indtil spidskål er oprettet som egen art
+  ærteskud: "Ært",
+  tomat: "Tomat",
+};
+
 export type SpeciesMatch = {
   speciesName: string;
   /** Sat hvis brugeren skrev en bestemt sorts navn. */
@@ -155,6 +169,10 @@ export function matchCrop(name: string, varieties: VarietyOption[]): SpeciesMatc
 
   // 2) Ellers den nærmeste art
   const speciesNames = [...new Set(varieties.map(v => v.crop_species?.name_da).filter((n): n is string => !!n))];
+  const aliasTarget = Object.entries(CROP_ALIASES).find(([k]) => stem(k) === stem(q))?.[1];
+  if (aliasTarget && speciesNames.includes(aliasTarget)) {
+    return { speciesName: aliasTarget, varietyId: null, distance: 0 };
+  }
   let best: { name: string; d: number } | null = null;
   for (const sp of speciesNames) {
     const d = Math.min(...aliasesOf(sp).map(a => distance(q, a)));

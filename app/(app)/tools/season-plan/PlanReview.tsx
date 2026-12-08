@@ -1,0 +1,159 @@
+"use client";
+
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { DA_MONTHS, fmtDate } from "@/lib/cropPlanning";
+import { weekLabel, weekMonth, weekStartDate } from "@/lib/cropTiming";
+import type { CropPlan, PlanResult, Shortfall } from "@/lib/timePlanner";
+
+const MONTH_ROW = [3, 4, 5, 6, 7, 8, 9, 10, 11];
+const SHORT_MONTH = ["", "jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+
+function monthName(year: number, week: number) {
+  return DA_MONTHS[weekMonth(year, week)];
+}
+
+function reasonText(s: Shortfall, year: number): string {
+  switch (s.reason) {
+    case "plads":
+      return "Der er ikke mere ledig bedplads i den periode.";
+    case "tidlig":
+      return s.detailWeek !== undefined
+        ? `Kan ikke høstes så tidligt — tidligst ${weekLabel(s.detailWeek)} (${monthName(year, s.detailWeek)}).`
+        : "Kan ikke høstes så tidligt i sæsonen.";
+    case "sent":
+      return "Kan ikke nå at blive høstet — plantevinduet er lukket, eller sæsonen er slut.";
+    case "passeret":
+      return s.detailWeek !== undefined
+        ? `Skulle have været sået eller plantet før i dag (senest ${weekLabel(s.detailWeek)}).`
+        : "Skulle have været sået eller plantet før i dag.";
+    case "ingen-tunnel":
+      return "Kræver polytunnel, men der er ingen bede oprettet som polytunnel.";
+    case "ingen-data":
+      return "Sorten mangler udbytte (kg/m²), så pladsbehovet kan ikke regnes ud.";
+  }
+}
+
+function fmtKg(n: number) {
+  return n.toLocaleString("da-DK", { maximumFractionDigits: n < 10 ? 1 : 0 });
+}
+
+function coverageStyle(pct: number) {
+  if (pct >= 95) return { bg: "rgba(163,230,53,0.12)", fg: "#a3e635" };
+  if (pct >= 50) return { bg: "rgba(251,191,36,0.12)", fg: "#fbbf24" };
+  return { bg: "rgba(239,68,68,0.1)", fg: "#f87171" };
+}
+
+function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
+  const demand = new Map<number, number>(), supply = new Map<number, number>();
+  for (const w of crop.weekly) {
+    if (w.week < 1 || w.week > 52) continue;
+    const m = weekMonth(year, w.week);
+    demand.set(m, (demand.get(m) ?? 0) + w.demand);
+    supply.set(m, (supply.get(m) ?? 0) + w.supply);
+  }
+  const max = Math.max(0.1, ...MONTH_ROW.map(m => Math.max(demand.get(m) ?? 0, supply.get(m) ?? 0)));
+  return (
+    <div className="flex items-end gap-1.5 h-12" aria-label="Behov og høst pr. måned">
+      {MONTH_ROW.map(m => {
+        const d = demand.get(m) ?? 0, s = supply.get(m) ?? 0;
+        return (
+          <div key={m} className="flex-1 flex flex-col items-center gap-0.5 min-w-0">
+            <div className="flex items-end gap-px h-9 w-full justify-center">
+              <div style={{ height: `${(d / max) * 100}%`, width: 5, background: "rgba(255,255,255,0.28)", borderRadius: 1 }} title={`Behov ${fmtKg(d)} kg`} />
+              <div style={{ height: `${(s / max) * 100}%`, width: 5, background: "#a3e635", borderRadius: 1 }} title={`Høst ${fmtKg(s)} kg`} />
+            </div>
+            <span className="text-[8px] text-earth-600">{SHORT_MONTH[m]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function PlanReview({ plan, year }: { plan: PlanResult; year: number }) {
+  const pct = plan.totalDemandKg > 0 ? Math.round((plan.totalSuppliedKg / plan.totalDemandKg) * 100) : 100;
+  const gaps = plan.crops.filter(c => c.shortfalls.length > 0);
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl p-4 space-y-2" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <p className="text-xs font-semibold text-earth-400 uppercase tracking-widest">Samlet plan {year}</p>
+        <p className="text-sm text-earth-100">
+          Dækker {fmtKg(plan.totalSuppliedKg)} af {fmtKg(plan.totalDemandKg)} kg ({pct} %) med {plan.crops.reduce((s, c) => s + c.batches.length, 0)} partier
+          fordelt over sæsonen.
+        </p>
+        <p className="text-[11px] text-earth-500">
+          Mest optaget {Math.round(plan.peakUtilization * 100)} % af de {Math.round(plan.areaAvailableM2)} m² bede
+          {plan.peakUtilization > 0 && <> i {weekLabel(plan.peakUtilizationWeek)} ({monthName(year, plan.peakUtilizationWeek)})</>}.
+          Dækning er målt pr. måned — høsten kan ligge til bestillingen.
+        </p>
+      </div>
+
+      {plan.tradeoffs.length > 0 && (
+        <div className="rounded-2xl p-4 space-y-2" style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)" }}>
+          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#fbbf24" }}>Hvor pladsen er knap</p>
+          {plan.tradeoffs.slice(0, 6).map((t, i) => <p key={i} className="text-[12px] text-earth-200 leading-snug">{t}</p>)}
+          {plan.tradeoffs.length > 6 && <p className="text-[11px] text-earth-500">… og {plan.tradeoffs.length - 6} flere afgrøder med samme problem.</p>}
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {plan.crops.map(c => {
+          const st = coverageStyle(c.coveragePct);
+          return (
+            <div key={c.demandId} className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-earth-100">{c.label}</p>
+                  <p className="text-[11px] text-earth-500">
+                    Behov {fmtKg(c.demandKg)} kg
+                    {c.batches.length > 0 && <> · {c.batches.length} {c.batches.length === 1 ? "parti" : "partier"} · {Math.round(c.areaM2)} m² · {c.plants} planter</>}
+                    {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
+                  </p>
+                </div>
+                <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: st.bg, color: st.fg }}>
+                  {c.coveragePct >= 95 ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
+                  {c.coveragePct} % dækket
+                </span>
+              </div>
+
+              <MonthBars crop={c} year={year} />
+              <p className="text-[9px] text-earth-600 -mt-1.5">Grå = behov · grøn = forventet høst</p>
+
+              {c.batches.length > 0 && (
+                <div className="space-y-1">
+                  {c.batches.map(b => (
+                    <p key={b.id} className="text-[11px] text-earth-300 leading-snug">
+                      <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, b.plantWeek))}</span>
+                      {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, b.sowWeek))})</span>}
+                      {" → høst "}{weekLabel(b.harvestFromWeek)}–{b.harvestToWeek}
+                      <span className="text-earth-500"> · {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {c.shortfalls.map((s, i) => (
+                <p key={i} className="text-[11px] leading-snug" style={{ color: s.reason === "plads" ? "#fbbf24" : "#f87171" }}>
+                  {fmtKg(s.kg)} kg mangler i {weekLabel(s.fromWeek)}–{s.toWeek} ({monthName(year, s.fromWeek)}{monthName(year, s.fromWeek) !== monthName(year, s.toWeek) ? `–${monthName(year, s.toWeek)}` : ""}).{" "}
+                  <span className="text-earth-400">{reasonText(s, year)}</span>
+                </p>
+              ))}
+
+              <p className="text-[10px] text-earth-600">
+                {c.profile.yieldKgPerM2.toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m² (
+                {c.profile.sources.yield === "database" ? "fra databasen" : c.profile.sources.yield === "familiegennemsnit" ? "familiegennemsnit" : "standardværdi"}),
+                {" "}{c.profile.startWeeks} uger til høst ({c.profile.sources.timing === "database" ? "fra databasen" : "standardværdi"})
+                {c.profile.generic && " · ingen kendt dyrkningsprofil, generiske tal brugt"}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {gaps.length === 0 && (
+        <p className="text-[12px] text-center" style={{ color: "#a3e635" }}>Hele behovet er dækket.</p>
+      )}
+    </div>
+  );
+}

@@ -2,44 +2,32 @@
 
 import { useMemo, useState } from "react";
 import {
-  Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Trash2,
-  Sprout, AlertTriangle, CheckCircle2, CalendarDays,
+  Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Trash2, Sprout, CalendarDays, SlidersHorizontal,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { calcLayout } from "@/lib/bedPlantingLayout";
-import { HARVEST_DAYS_FROM_TRANSPLANT } from "@/lib/companionPlants";
-import {
-  type VarietyOption, type BedOption,
-  addDays, fmtDate,
-} from "@/lib/cropPlanning";
-import { buildPlantingTaskRows } from "@/lib/plantingTasks";
+import { DA_MONTHS, type VarietyOption, type BedOption } from "@/lib/cropPlanning";
+import { dateToWeek, resolveProfile, spreadKgOverSeason, weekMonth } from "@/lib/cropTiming";
+import { planSeason, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
+import { toPlanBeds } from "@/lib/planBeds";
+import { commitSeasonPlan } from "@/lib/seasonPlanCommit";
+import { toISODate } from "@/lib/calendarEvents";
+import type { DemandProfileRow } from "@/lib/weeklyDemand";
 import BulkDemandImport from "./BulkDemandImport";
-import {
-  allocateSeasonPlan,
-  type PriorityDemandRow, type AllocationResult,
-} from "@/lib/seasonPlanAllocator";
+import WeeklyDemandImport from "./WeeklyDemandImport";
+import PlanReview from "./PlanReview";
 
 type Step = "list" | "review";
 
-type EditableDates = { sow: string; transplant: string; harvest: string };
-
-function recomputeDatesFromTransplant(variety: VarietyOption, transplantDate: string): EditableDates | null {
-  const family = variety.crop_species?.crop_families?.name_da ?? null;
-  const daysToHarvest = variety.days_to_harvest_transplant ?? (family ? HARVEST_DAYS_FROM_TRANSPLANT[family] ?? null : null);
-  if (!daysToHarvest) return null;
-  const weeksToTransplant = variety.weeks_to_transplant ?? 6;
-  return {
-    sow: addDays(transplantDate, -(weeksToTransplant * 7)),
-    transplant: transplantDate,
-    harvest: addDays(transplantDate, daysToHarvest),
-  };
+function totalOf(r: PlanDemand) {
+  return Object.values(r.weeklyKg).reduce((s, x) => s + x, 0);
 }
 
-function coverageStyle(coverage: AllocationResult["coverage"]) {
-  if (coverage === "full") return { bg: "rgba(163,230,53,0.12)", fg: "#a3e635", label: "Fuld dækning" };
-  if (coverage === "partial") return { bg: "rgba(251,191,36,0.12)", fg: "#fbbf24", label: "Delvis dækning" };
-  return { bg: "rgba(239,68,68,0.1)", fg: "#f87171", label: "Ikke dækket" };
+function demandMonths(r: PlanDemand, year: number): string {
+  const months = [...new Set(Object.keys(r.weeklyKg).map(Number).filter(w => r.weeklyKg[w] > 0).map(w => weekMonth(year, w)))].sort((a, b) => a - b);
+  if (months.length === 0) return "";
+  const name = (m: number) => DA_MONTHS[m].slice(0, 3);
+  return months.length === 1 ? name(months[0]) : `${name(months[0])}–${name(months[months.length - 1])}`;
 }
 
 export default function SeasonPlanTool({
@@ -51,15 +39,18 @@ export default function SeasonPlanTool({
   varieties: VarietyOption[];
   beds: BedOption[];
 }) {
+  const now = new Date();
+  const [year, setYear] = useState(now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear());
   const [step, setStep] = useState<Step>("list");
-  const [demand, setDemand] = useState<PriorityDemandRow[]>([]);
-  const [results, setResults] = useState<AllocationResult[] | null>(null);
-  const [dateOverrides, setDateOverrides] = useState<Record<string, EditableDates>>({});
+  const [demand, setDemand] = useState<PlanDemand[]>([]);
+  const [plan, setPlan] = useState<PlanResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [includeExisting, setIncludeExisting] = useState(true);
+  const [editing, setEditing] = useState<string | null>(null);
 
   const [query, setQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
-
   const router = useRouter();
 
   const filteredVarieties = useMemo(() => {
@@ -72,23 +63,58 @@ export default function SeasonPlanTool({
     ).slice(0, 20);
   }, [varieties, query]);
 
-  const demandById = useMemo(() => new Map(demand.map(r => [r.id, r])), [demand]);
+  const planBeds = useMemo(() => toPlanBeds(beds, year, includeExisting), [beds, year, includeExisting]);
+  const tunnelCount = planBeds.beds.filter(b => b.warm).length;
+  const areaM2 = Math.round(planBeds.beds.reduce((s, b) => s + b.lengthM * b.widthM, 0));
+
+  function labelOf(v: VarietyOption) {
+    return v.crop_species?.name_da ?? v.name;
+  }
 
   function addVariety(v: VarietyOption) {
-    setDemand(d => [...d, { id: crypto.randomUUID(), variety: v, desiredKg: 0, priority: d.length + 1 }]);
-    setQuery("");
-    setShowDropdown(false);
+    const profile = resolveProfile(labelOf(v), v);
+    setDemand(d => [...d, {
+      id: crypto.randomUUID(), label: labelOf(v), variety: v,
+      weeklyKg: spreadKgOverSeason(0, v, profile, year), priority: d.length + 1,
+    }]);
+    setQuery(""); setShowDropdown(false);
   }
 
   function addMany(rows: { variety: VarietyOption; kg: number }[]) {
     setDemand(d => [
       ...d,
-      ...rows.map((r, i) => ({ id: crypto.randomUUID(), variety: r.variety, desiredKg: r.kg, priority: d.length + i + 1 })),
+      ...rows.map((r, i) => ({
+        id: crypto.randomUUID(),
+        label: labelOf(r.variety),
+        variety: r.variety,
+        weeklyKg: spreadKgOverSeason(r.kg, r.variety, resolveProfile(labelOf(r.variety), r.variety), year),
+        priority: d.length + i + 1,
+      })),
     ]);
   }
 
-  function updateKg(id: string, kg: string) {
-    setDemand(d => d.map(r => (r.id === id ? { ...r, desiredKg: Math.max(0, Number(kg) || 0) } : r)));
+  function loadProfile(rows: DemandProfileRow[]) {
+    setDemand(rows.filter(r => r.variety).map((r, i) => ({
+      id: crypto.randomUUID(), label: r.label, variety: r.variety!, weeklyKg: r.weeklyKg, priority: i + 1,
+    })));
+  }
+
+  /** Ændrer et samlet kg-tal: ugeforløbet skaleres, eller — hvis der ikke er noget — spredes over høstperioden. */
+  function setTotal(id: string, kg: number) {
+    setDemand(d => d.map(r => {
+      if (r.id !== id) return r;
+      const cur = totalOf(r);
+      if (cur > 0 && kg > 0) {
+        const f = kg / cur;
+        return { ...r, weeklyKg: Object.fromEntries(Object.entries(r.weeklyKg).map(([w, x]) => [w, x * f])) };
+      }
+      return { ...r, weeklyKg: spreadKgOverSeason(kg, r.variety, resolveProfile(r.label, r.variety), year) };
+    }));
+  }
+
+  function setOverride(id: string, key: "yieldKgPerM2" | "startWeeks", value: string) {
+    const n = Number(value.replace(",", "."));
+    setDemand(d => d.map(r => r.id === id ? { ...r, overrides: { ...r.overrides, [key]: n > 0 ? n : undefined } } : r));
   }
 
   function removeRow(id: string) {
@@ -106,140 +132,66 @@ export default function SeasonPlanTool({
   }
 
   function handleCalculate() {
-    const res = allocateSeasonPlan(demand, beds);
-    setResults(res);
-    setDateOverrides({});
+    const active = demand.filter(r => totalOf(r) > 0);
+    const nowWeek = dateToWeek(year, toISODate(new Date()));
+    setPlan(planSeason(active, planBeds.beds, { nowWeek, year }));
     setStep("review");
   }
 
-  function handleDateEdit(row: PriorityDemandRow, newTransplant: string) {
-    const recomputed = recomputeDatesFromTransplant(row.variety, newTransplant);
-    if (!recomputed) return;
-    setDateOverrides(o => ({ ...o, [row.id]: recomputed }));
-  }
-
   async function handleConfirm() {
-    if (!results) return;
-    setSaving(true);
+    if (!plan) return;
+    setSaving(true); setSaveError(null);
     const supabase = createClient();
-
-    for (const result of results) {
-      if (result.chunks.length === 0) continue;
-      const row = demandById.get(result.demandRowId);
-      if (!row) continue;
-
-      const variety = row.variety;
-      const cropName = variety.crop_species?.name_da ?? variety.name;
-      const varietyName = variety.name;
-      const rowSpacing = variety.row_spacing_cm ?? 60;
-      const plantSpacing = variety.plant_spacing_cm ?? 30;
-      const dates = dateOverrides[row.id] ?? result.dates;
-      const season = dates?.transplant ? new Date(dates.transplant).getFullYear() : new Date().getFullYear();
-
-      let totalPlants = 0;
-      const plantingRows: Record<string, unknown>[] = [];
-      for (const chunk of result.chunks) {
-        const bed = beds.find(b => b.id === chunk.bedId);
-        const plants = calcLayout(bed?.width_m ?? 1.2, {
-          zoneLengthM: chunk.zoneLengthM,
-          rowSpacingCm: rowSpacing,
-          plantSpacingCm: plantSpacing,
-        }).total;
-        totalPlants += plants;
-
-        plantingRows.push({
-          bed_id: chunk.bedId,
-          farm_id: farmId,
-          variety_id: variety.id,
-          crop_name: cropName,
-          variety: varietyName,
-          method: "udplantet_eget",
-          sowed_at: dates?.sow || null,
-          transplanted_at: dates?.transplant || null,
-          expected_harvest_at: dates?.harvest || null,
-          quantity_plants: plants || null,
-          row_spacing_cm: rowSpacing,
-          plant_spacing_cm: plantSpacing,
-          bed_offset_m: chunk.offsetM,
-          zone_length_m: chunk.zoneLengthM,
-          status: "planlagt",
-          season,
-        });
-      }
-
-      // Én batch-insert pr. afgrøde (typisk 1-3 rækker, én pr. bed den spænder over).
-      const { data: insertedPlantings } = await supabase
-        .from("bed_plantings")
-        .insert(plantingRows)
-        .select("id");
-
-      // Kalenderopgaverne dækker hele afgrøden, men skal pege på ét konkret
-      // bed_planting for at kunne ryddes op automatisk hvis den plantning
-      // slettes igen — vælger den første (hvis afgrøden spænder over flere
-      // bede, forbliver de øvrige plantningers rækker uden opgave-oprydning).
-      const bedPlantingId = insertedPlantings?.[0]?.id ?? null;
-
-      if (dates?.transplant) {
-        const seedsToBuy = Math.ceil(totalPlants * 1.3);
-        const taskRows = await buildPlantingTaskRows(supabase, {
-          farmId,
-          bedPlantingId,
-          cropName,
-          varietyName,
-          varietyId: variety.id,
-          status: "planlagt",
-          seedsToBuy,
-          sowDate: dates.sow || null,
-          transplantDate: dates.transplant,
-          harvestDate: dates.harvest || null,
-        });
-        if (taskRows.length > 0) await supabase.from("farm_tasks").insert(taskRows);
-      }
-    }
-
+    const bedNames = new Map(planBeds.beds.map(b => [b.id, b.name]));
+    const res = await commitSeasonPlan(supabase, { farmId, year, crops: plan.crops, demand, bedNames });
     setSaving(false);
+    if (res.error) { setSaveError(res.error); return; }
     router.push("/farming/beds");
   }
 
-  // ═══════════════════════════════════════════════════════════════════════
-  // STEP: LIST
-  // ═══════════════════════════════════════════════════════════════════════
-
+  // ═══ LISTE ═══════════════════════════════════════════════════════════════
   if (step === "list") {
+    const totalKg = Math.round(demand.reduce((s, r) => s + totalOf(r), 0));
     return (
       <div className="space-y-4">
-        <div
-          className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
-        >
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
-            Hvad har restauranten brug for?
-          </h2>
-          <p className="text-[11px] text-earth-500 -mt-2">
-            Tilføj hver afgrøde med ønsket høst i kg for hele sæsonen. Listen gemmes ikke automatisk —
-            bekræft planen for at oprette rigtige plantninger.
+        <div className="rounded-2xl p-4 space-y-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">Hvad har restauranten brug for?</h2>
+              <p className="text-[11px] text-earth-500 mt-1">
+                Behovet fordeles over sæsonen, og bedene bruges flere gange: når en afgrøde er høstet, plantes den næste. Listen gemmes ikke før du bekræfter planen.
+              </p>
+            </div>
+            <div className="flex-shrink-0">
+              <label className="label text-[9px]">Sæson</label>
+              <select className="input text-xs py-1.5" value={year} onChange={e => setYear(Number(e.target.value))}>
+                {[now.getFullYear(), now.getFullYear() + 1, now.getFullYear() + 2].filter((y, i, a) => a.indexOf(y) === i).map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-earth-500">
+            Plads: {planBeds.beds.length} bede, ca. {areaM2} m²{tunnelCount > 0 ? `, heraf ${tunnelCount} i polytunnel` : ", ingen polytunnel oprettet"}.
+            {planBeds.existingCount > 0 && (
+              <label className="flex items-center gap-1.5 mt-1.5 cursor-pointer">
+                <input type="checkbox" checked={includeExisting} onChange={e => setIncludeExisting(e.target.checked)} />
+                Tag højde for de {planBeds.existingCount} plantninger, der allerede står i bedene
+              </label>
+            )}
           </p>
 
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-earth-500" />
-            <input
-              className="input w-full pl-9"
-              value={query}
+            <input className="input w-full pl-9" value={query}
               onChange={(e) => { setQuery(e.target.value); setShowDropdown(true); }}
               onFocus={() => setShowDropdown(true)}
-              placeholder="Søg sort, art eller familie…"
-            />
+              placeholder="Tilføj afgrøde — søg sort, art eller familie…" />
             {showDropdown && filteredVarieties.length > 0 && (
-              <div
-                className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl max-h-72 overflow-y-auto"
-                style={{ background: "var(--surface-raised)", border: "1px solid rgba(255,255,255,0.12)" }}
-              >
+              <div className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl max-h-72 overflow-y-auto"
+                style={{ background: "var(--surface-raised)", border: "1px solid rgba(255,255,255,0.12)" }}>
                 {filteredVarieties.map((v) => (
-                  <button
-                    key={v.id} type="button"
-                    onClick={() => addVariety(v)}
-                    className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-white/5 last:border-0"
-                  >
+                  <button key={v.id} type="button" onClick={() => addVariety(v)}
+                    className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-white/5 last:border-0">
                     <p className="text-sm text-earth-100">{v.name}</p>
                     <p className="text-[10px] text-earth-500">
                       {v.crop_species?.name_da}
@@ -251,186 +203,103 @@ export default function SeasonPlanTool({
             )}
           </div>
 
+          <WeeklyDemandImport varieties={varieties} onLoad={loadProfile} />
           <BulkDemandImport varieties={varieties} onAdd={addMany} />
         </div>
 
         {demand.length > 0 && (
-          <div
-            className="rounded-2xl overflow-hidden"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
-          >
+          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
             <p className="px-4 pt-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500">
-              Behovsliste ({demand.length}) · prioritet 1 øverst
+              Behovsliste ({demand.length}) · ca. {totalKg} kg · prioritet 1 øverst
             </p>
             <div className="divide-y divide-white/5">
-              {demand.map((row, i) => (
-                <div key={row.id} className="flex items-center gap-3 px-4 py-3">
-                  <div className="flex flex-col gap-0.5 flex-shrink-0">
-                    <button type="button" disabled={i === 0} onClick={() => moveRow(i, -1)}
-                      className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors">
-                      <ArrowUp size={13} />
-                    </button>
-                    <button type="button" disabled={i === demand.length - 1} onClick={() => moveRow(i, 1)}
-                      className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors">
-                      <ArrowDown size={13} />
-                    </button>
-                  </div>
-                  <span className="text-[10px] font-mono text-earth-600 w-4 flex-shrink-0">{row.priority}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-earth-100 truncate">
-                      {row.variety.crop_species?.name_da ?? row.variety.name} · {row.variety.name}
-                    </p>
-                    {row.variety.crop_species?.crop_families?.name_da && (
-                      <p className="text-[10px] text-earth-500">{row.variety.crop_species.crop_families.name_da}</p>
+              {demand.map((row, i) => {
+                const profile = resolveProfile(row.label, row.variety);
+                const open = editing === row.id;
+                return (
+                  <div key={row.id} className="px-4 py-3 space-y-2">
+                    <div className="flex items-center gap-3">
+                      <div className="flex flex-col gap-0.5 flex-shrink-0">
+                        <button type="button" disabled={i === 0} onClick={() => moveRow(i, -1)}
+                          className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors"><ArrowUp size={13} /></button>
+                        <button type="button" disabled={i === demand.length - 1} onClick={() => moveRow(i, 1)}
+                          className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors"><ArrowDown size={13} /></button>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-earth-100 truncate">{row.label} · {row.variety.name}</p>
+                        <p className="text-[10px] text-earth-500">
+                          {demandMonths(row, year) || "ingen mængde endnu"}
+                          {profile.warm && " · polytunnel"}
+                          {" · "}{(row.overrides?.yieldKgPerM2 ?? profile.yieldKgPerM2).toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m²
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <input type="number" min="0" step="1" className="input w-20 px-2 text-xs text-right"
+                          value={Math.round(totalOf(row) * 10) / 10 || ""} placeholder="kg"
+                          onChange={e => setTotal(row.id, Math.max(0, Number(e.target.value) || 0))} />
+                        <span className="text-[10px] text-earth-500">kg</span>
+                      </div>
+                      <button type="button" onClick={() => setEditing(open ? null : row.id)}
+                        className="text-earth-600 hover:text-earth-200 transition-colors flex-shrink-0" title="Ret udbytte og tid til høst">
+                        <SlidersHorizontal size={14} />
+                      </button>
+                      <button type="button" onClick={() => removeRow(row.id)}
+                        className="text-earth-600 hover:text-red-400 transition-colors flex-shrink-0"><Trash2 size={14} /></button>
+                    </div>
+                    {open && (
+                      <div className="grid grid-cols-2 gap-2 pl-8">
+                        <div>
+                          <label className="label text-[9px]">Udbytte, kg pr. m²</label>
+                          <input className="input w-full text-xs py-1.5" inputMode="decimal"
+                            placeholder={String(Math.round(profile.yieldKgPerM2 * 10) / 10)}
+                            value={row.overrides?.yieldKgPerM2 ?? ""} onChange={e => setOverride(row.id, "yieldKgPerM2", e.target.value)} />
+                          <p className="text-[9px] text-earth-600 mt-0.5">{profile.sources.yield === "database" ? "fra databasen" : "standardværdi"}</p>
+                        </div>
+                        <div>
+                          <label className="label text-[9px]">Uger fra plantning til høst</label>
+                          <input className="input w-full text-xs py-1.5" inputMode="numeric"
+                            placeholder={String(profile.startWeeks)}
+                            value={row.overrides?.startWeeks ?? ""} onChange={e => setOverride(row.id, "startWeeks", e.target.value)} />
+                          <p className="text-[9px] text-earth-600 mt-0.5">{profile.sources.timing === "database" ? "fra databasen" : "standardværdi"}</p>
+                        </div>
+                      </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <input type="number" min="0" step="1"
-                      className="input w-20 px-2 text-xs text-right"
-                      value={row.desiredKg || ""}
-                      placeholder="kg"
-                      onChange={e => updateKg(row.id, e.target.value)} />
-                    <span className="text-[10px] text-earth-500">kg</span>
-                  </div>
-                  <button type="button" onClick={() => removeRow(row.id)}
-                    className="text-earth-600 hover:text-red-400 transition-colors flex-shrink-0">
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
 
-        <button
-          type="button"
-          disabled={demand.length === 0}
-          onClick={handleCalculate}
-          className="w-full btn-primary py-3 disabled:opacity-40 flex items-center justify-center gap-2"
-        >
-          Beregn plan
+        <button type="button" disabled={demand.length === 0} onClick={handleCalculate}
+          className="w-full btn-primary py-3 disabled:opacity-40 flex items-center justify-center gap-2">
+          Lav tidsplan
           <ChevronRight size={16} />
         </button>
-        {demand.length === 0 && (
-          <p className="text-center text-[11px] text-earth-600">Tilføj mindst én afgrøde for at fortsætte</p>
-        )}
+        {demand.length === 0 && <p className="text-center text-[11px] text-earth-600">Tilføj mindst én afgrøde for at fortsætte</p>}
       </div>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════
-  // STEP: REVIEW
-  // ═══════════════════════════════════════════════════════════════════════
-
-  const fullCount = results?.filter(r => r.coverage === "full").length ?? 0;
-
+  // ═══ GENNEMSYN ═══════════════════════════════════════════════════════════
   return (
     <div className="space-y-4">
       <button type="button" onClick={() => setStep("list")}
         className="flex items-center gap-1.5 text-sm text-earth-400 hover:text-earth-200 transition-colors -ml-1">
-        <ChevronLeft size={16} />
-        Tilbage til behovsliste
+        <ChevronLeft size={16} /> Tilbage til behovsliste
       </button>
 
-      <div
-        className="rounded-2xl p-4"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
-      >
-        <p className="text-xs font-semibold text-earth-400 uppercase tracking-widest">Samlet plan</p>
-        <p className="text-sm text-earth-100 mt-1">
-          {fullCount} af {results?.length ?? 0} afgrøder er fuldt dækket af den ledige bedplads
-        </p>
-      </div>
+      {plan && <PlanReview plan={plan} year={year} />}
 
-      <div className="space-y-3">
-        {results?.map(result => {
-          const row = demandById.get(result.demandRowId);
-          if (!row) return null;
-          const dates = dateOverrides[row.id] ?? result.dates;
-          const style = coverageStyle(result.coverage);
-          const cropName = row.variety.crop_species?.name_da ?? row.variety.name;
-
-          return (
-            <div key={result.demandRowId}
-              className="rounded-2xl p-4 space-y-3"
-              style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-earth-100">{cropName} · {row.variety.name}</p>
-                  <p className="text-[11px] text-earth-500">
-                    Prioritet {row.priority} · ønsket {row.desiredKg} kg
-                  </p>
-                </div>
-                <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0"
-                  style={{ background: style.bg, color: style.fg }}>
-                  {result.coverage === "full" ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
-                  {style.label}{result.coverage !== "full" && ` · ${result.coveragePct}%`}
-                </span>
-              </div>
-
-              {result.chunks.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {result.chunks.map((c, i) => (
-                    <span key={i} className="text-[11px] px-2 py-0.5 rounded-full"
-                      style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
-                      {c.bedName}: {c.offsetM}–{Math.round((c.offsetM + c.zoneLengthM) * 10) / 10} m
-                    </span>
-                  ))}
-                </div>
-              ) : result.noYieldData ? (
-                <p className="text-[11px] text-earth-600">
-                  Denne sort mangler udbyttedata (kg/m²), så vi kan ikke regne ud hvor meget bedplads den kræver — det er ikke et pladsproblem.
-                </p>
-              ) : (
-                <p className="text-[11px] text-earth-600">Ingen ledig plads fundet — hæv prioriteten eller frigør bedplads.</p>
-              )}
-
-              {result.coverage !== "full" && result.requiredZoneM > 0 && (
-                <p className="text-[11px]" style={{ color: style.fg }}>
-                  Kræver ca. {result.requiredZoneM} m i alt — kun {result.allocatedZoneM} m blev tildelt.
-                </p>
-              )}
-
-              {dates ? (
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  <div>
-                    <label className="label text-[9px]">Sår</label>
-                    <p className="text-[11px] text-earth-300 mt-0.5">{fmtDate(dates.sow)}</p>
-                  </div>
-                  <div>
-                    <label className="label text-[9px]">Udplanter</label>
-                    <input type="date" className="input w-full mt-0.5 text-[11px] py-1"
-                      value={dates.transplant}
-                      onChange={e => handleDateEdit(row, e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="label text-[9px]">Høster</label>
-                    <p className="text-[11px] mt-0.5" style={{ color: "#a3e635" }}>{fmtDate(dates.harvest)}</p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[11px] text-earth-600">
-                  Ingen datoer kunne beregnes — sorten mangler høstvindue eller dage-til-høst.
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        disabled={saving}
-        onClick={handleConfirm}
-        className="w-full btn-primary py-3 text-sm disabled:opacity-40 flex items-center justify-center gap-2"
-      >
+      {saveError && <p className="text-[12px]" style={{ color: "#f87171" }}>Kunne ikke oprette alt: {saveError}</p>}
+      <button type="button" disabled={saving || !plan || plan.crops.every(c => c.batches.length === 0)} onClick={handleConfirm}
+        className="w-full btn-primary py-3 text-sm disabled:opacity-40 flex items-center justify-center gap-2">
         <Sprout size={16} />
-        {saving ? "Opretter…" : "Bekræft plan"}
+        {saving ? "Opretter…" : "Implementér planen"}
       </button>
       <p className="text-center text-[11px] text-earth-600 flex items-center justify-center gap-1">
         <CalendarDays size={11} />
-        Opretter planlagte plantninger i bedene og opgaver i kalenderen
+        Opretter planlagte plantninger i bedene, opgaver i kalenderen og frøindkøbslisten
       </p>
     </div>
   );
