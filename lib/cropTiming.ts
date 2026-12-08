@@ -93,31 +93,34 @@ export const PROFILES: Record<string, CropProfile> = {
   babyspinat:  P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 0.8, plantWindows: [[10, 20], [32, 38]], lockTiming: true }),
   "mangold/bladbede": P({ method: "direkte", sowLeadWeeks: 0, startWeeks: 8, spanWeeks: 14, yieldKgPerM2: 2.0, plantWindows: [[13, 28]] }),
   grønkål:     P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 10, spanWeeks: 14, yieldKgPerM2: 1.6, plantWindows: [[14, 28]] }),
-  ærteskud:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 1.8, plantWindows: [[10, 36]], lockTiming: true }),
+  ærteskud:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 4,  yieldKgPerM2: 1.8, plantWindows: [[10, 36]], lockTiming: true }),
 
   // Rødder
   radise:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 1.0, plantWindows: [[12, 38]] }),
+  rucola:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 3,  yieldKgPerM2: 1.0, plantWindows: [[12, 36]] }),
+  mizuna:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 5,  spanWeeks: 3,  yieldKgPerM2: 1.5, plantWindows: [[12, 36]] }),
+  feldsalat:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 10, spanWeeks: 8,  yieldKgPerM2: 1.5, plantWindows: [[33, 38]], note: "Efterårs- og vinterafgrøde — høst fra oktober" }),
   gulerod:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 12, spanWeeks: 6,  yieldKgPerM2: 3.8, plantWindows: [[15, 27]] }),
   rødbede:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 5,  yieldKgPerM2: 2.6, plantWindows: [[16, 30]] }),
   pastinak:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 20, spanWeeks: 12, yieldKgPerM2: 3.0, plantWindows: [[12, 20]] }),
   knoldselleri:P({ method: "udplantning", sowLeadWeeks: 10, startWeeks: 18, spanWeeks: 6, yieldKgPerM2: 3.0, plantWindows: [[19, 23]] }),
-  kartoffel:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 14, spanWeeks: 3,  yieldKgPerM2: 4.3, plantWindows: [[14, 19]] }),
+  kartoffel:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 14, spanWeeks: 4,  yieldKgPerM2: 4.3, plantWindows: [[14, 19]] }),
   jordskokker: P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 30, spanWeeks: 12, yieldKgPerM2: 4.5, plantWindows: [[12, 18]] }),
 
   // Løg
   løg:         P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 18, spanWeeks: 3,  yieldKgPerM2: 4.5, plantWindows: [[12, 18]] }),
   rødløg:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 18, spanWeeks: 3,  yieldKgPerM2: 4.0, plantWindows: [[12, 18]], lockTiming: true }),
-  hvidløg:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 36, spanWeeks: 2,  yieldKgPerM2: 1.5, plantWindows: [[-12, -8]], lockTiming: true, note: "Sættes i oktober året før" }),
+  hvidløg:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 36, spanWeeks: 3,  yieldKgPerM2: 1.5, plantWindows: [[-12, -8]], lockTiming: true, note: "Sættes i oktober året før" }),
   porrer:      P({ method: "udplantning", sowLeadWeeks: 10, startWeeks: 20, spanWeeks: 12, yieldKgPerM2: 3.5, plantWindows: [[17, 25]] }),
-  skalotteløg: P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 16, spanWeeks: 2,  yieldKgPerM2: 3.8, plantWindows: [[12, 18]] }),
+  skalotteløg: P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 16, spanWeeks: 3,  yieldKgPerM2: 3.8, plantWindows: [[12, 18]] }),
   forårsløg:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 6,  yieldKgPerM2: 1.8, plantWindows: [[12, 30]] }),
 
   // Kål
-  hvidkål:     P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 12, spanWeeks: 3,  yieldKgPerM2: 3.9, plantWindows: [[14, 26]] }),
-  spidskål:    P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 9,  spanWeeks: 2,  yieldKgPerM2: 3.5, plantWindows: [[12, 30]], lockTiming: true }),
-  "glaskål (knudekål)": P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 6, spanWeeks: 3, yieldKgPerM2: 3.0, plantWindows: [[12, 32]] }),
+  hvidkål:     P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 12, spanWeeks: 4,  yieldKgPerM2: 3.9, plantWindows: [[14, 26]] }),
+  spidskål:    P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 9,  spanWeeks: 4,  yieldKgPerM2: 3.5, plantWindows: [[12, 30]], lockTiming: true }),
+  "glaskål (knudekål)": P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 6, spanWeeks: 4, yieldKgPerM2: 3.0, plantWindows: [[12, 32]] }),
   broccoli:    P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 10, spanWeeks: 4,  yieldKgPerM2: 2.8, plantWindows: [[14, 28]] }),
-  fennikel:    P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 10, spanWeeks: 3,  yieldKgPerM2: 3.0, plantWindows: [[16, 30]] }),
+  fennikel:    P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 10, spanWeeks: 4,  yieldKgPerM2: 3.0, plantWindows: [[16, 30]] }),
 
   // Ærter, bønner, bær
   ært:         P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 12, spanWeeks: 4,  yieldKgPerM2: 1.0, plantWindows: [[10, 20]] }),
@@ -131,9 +134,9 @@ export const PROFILES: Record<string, CropProfile> = {
   timian:      P({ method: "udplantning", sowLeadWeeks: 0, startWeeks: 10, spanWeeks: 26, yieldKgPerM2: 0.8, plantWindows: [[14, 24]], perennial: true }),
   purløg:      P({ method: "udplantning", sowLeadWeeks: 0, startWeeks: 8,  spanWeeks: 24, yieldKgPerM2: 1.5, plantWindows: [[12, 22]], perennial: true }),
   løvstikke:   P({ method: "udplantning", sowLeadWeeks: 0, startWeeks: 10, spanWeeks: 26, yieldKgPerM2: 2.0, plantWindows: [[14, 22]], perennial: true }),
-  persille:    P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 10, spanWeeks: 18, yieldKgPerM2: 1.6, plantWindows: [[13, 26]] }),
-  koriander:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 3,  yieldKgPerM2: 0.4, plantWindows: [[12, 34]] }),
-  dild:        P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 7,  spanWeeks: 4,  yieldKgPerM2: 0.5, plantWindows: [[14, 32]] }),
+  persille:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 12, spanWeeks: 18, yieldKgPerM2: 1.6, plantWindows: [[13, 26]] }),
+  koriander:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 5,  yieldKgPerM2: 0.4, plantWindows: [[12, 34]] }),
+  dild:        P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 7,  spanWeeks: 5,  yieldKgPerM2: 0.5, plantWindows: [[14, 32]] }),
 
   // Snit- og spiselige blomster
   tagetes:     P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 9,  spanWeeks: 12, yieldKgPerM2: 0.6, plantWindows: [[19, 24]] }),
@@ -143,7 +146,7 @@ export const PROFILES: Record<string, CropProfile> = {
   cosmos:      P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 9,  spanWeeks: 14, yieldKgPerM2: 0.9, plantWindows: [[19, 24]] }),
   solsikke:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 3,  yieldKgPerM2: 1.1, plantWindows: [[19, 30]] }),
   zinnia:      P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 9,  spanWeeks: 12, yieldKgPerM2: 1.1, plantWindows: [[20, 25]] }),
-  ærteblomst:  P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 12, spanWeeks: 10, yieldKgPerM2: 0.7, plantWindows: [[16, 21]] }),
+  ærteblomst:  P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 16, spanWeeks: 10, yieldKgPerM2: 0.7, plantWindows: [[14, 20]] }),
   ammi:        P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 11, spanWeeks: 6,  yieldKgPerM2: 0.7, plantWindows: [[18, 23]] }),
 
   // Spiselige blomster (kapucinerkarse, morgenfrue m.fl.)

@@ -509,3 +509,4 @@ Den skal give råd som:
 **Behov = sæsonmål (seasonDemand i timePlanner):** ugeskemaet (grossistindkøb) bruges kun til samlet kg pr. afgrøde. Kg fordeles jævnt over afgrødens naturlige høstperiode (første mulige høst efter plantevinduer og nowWeek, til sæsonslut, begrænset af sortens høstmåneder). Restauranten køber resten ind eller bruger/fryser det i sæson. Ændr ikke tilbage til ugentlig matchning — den gav 100+ kg overskud. MAX_SURPLUS_FACTOR er 1,2.
 
 **Profiler:** salat sås direkte (9 uger til høst, 4 ugers høst pr. såning). Databasens `days_to_harvest_transplant` bruges kun til forspirede afgrøder — det er dage fra udplantning og passer ikke til direkte såning.
+Persille og ærteblomst sås direkte. Rucola, mizuna og feldsalat har egne profiler (direkte såning). Høstperioder forlænget for koriander, dild, ærteskud, kartoffel, fennikel, glaskål, hvidkål, spidskål, skalotteløg og hvidløg for at undgå for mange såninger.
