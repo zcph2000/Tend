@@ -86,6 +86,8 @@ export type CropPlan = {
   weekly: { week: number; demand: number; supply: number }[];
   areaM2: number;
   plants: number;
+  /** Forventet kg pr. plante (efter sikkerhedsfaktor) — så urealistiske tal er til at få øje på */
+  expectedKgPerPlant: number;
 };
 
 export type PlanResult = {
@@ -365,6 +367,7 @@ export function planSeason(
       weekly: weekly.map(x => ({ week: x.week, demand: r1(x.demand), supply: r1(x.supply) })),
       areaM2: r1(batches.reduce((s, b) => s + b.zoneLengthM * (work.find(x => x.id === b.bedId)?.widthM ?? 1.2), 0)),
       plants: batches.reduce((s, b) => s + b.plants, 0),
+      expectedKgPerPlant: Math.round(yieldPerPlantFull * SAFETY * 100) / 100,
     });
   }
 

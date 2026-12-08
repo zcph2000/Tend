@@ -149,6 +149,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
               <p className="text-[10px] text-earth-600">
                 {c.profile.yieldKgPerM2.toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m² (
                 {c.profile.sources.yield === "database" ? "fra databasen" : c.profile.sources.yield === "familiegennemsnit" ? "familiegennemsnit" : "standardværdi"}),
+                {" "}ca. {c.expectedKgPerPlant.toLocaleString("da-DK", { maximumFractionDigits: 2 })} kg pr. plante,
                 {" "}{c.profile.startWeeks} uger til høst ({c.profile.sources.timing === "database" ? "fra databasen" : "standardværdi"})
                 {c.profile.generic && " · ingen kendt dyrkningsprofil, generiske tal brugt"}
               </p>

@@ -6,6 +6,8 @@ import { dateToWeek, resolveProfile, weekStartDate } from "@/lib/cropTiming";
 import { freeIntervals, seasonEnd, windowsFor, type Ctx, type PlanBed } from "@/lib/timePlanner";
 import { toPlanBeds } from "@/lib/planBeds";
 import { toISODate } from "@/lib/calendarEvents";
+import { feederOf, feederText, rotationNotes, type Stand } from "@/lib/cropRotation";
+import { COVER_CROPS } from "@/lib/coverCrops";
 
 // Værktøjer rådgiveren kan kalde. Alle er LÆSENDE — rådgiveren foreslår, brugeren beslutter.
 
@@ -48,6 +50,23 @@ export const ADVISOR_TOOLS: Anthropic.Tool[] = [
         bed_type: { type: "string", enum: ["friland", "polytunnel"], description: "Hvilken slags bed hullet er i." },
         bed_id: { type: "string", description: "Valgfrit: id på bedet (fra bed_timeline/free_windows), for sædskifte." },
         max_results: { type: "integer", description: "Højst så mange forslag (standard 15)." },
+      },
+      required: ["from_week", "to_week", "bed_type"],
+    },
+  },
+  {
+    name: "cover_crops_that_fit",
+    description:
+      "Foreslår efterafgrøder og grøngødning til et hul i bedet (fx honningurt, boghvede, vikke, kløver, vinterrug), med hvad de gør for jorden, og om de passer til forfrugt og efterfrugt (kvælstofbinder før tung gøder, korsblomst før kål osv.). " +
+      "Brug den når et hul er for kort/sent til en salgsafgrøde, eller når jorden ellers ligger bar, og altid når brugeren spørger om jordforbedring eller sædskifte.",
+    input_schema: {
+      type: "object",
+      properties: {
+        year: { type: "integer" },
+        from_week: { type: "integer", description: "Første uge hullet er ledigt." },
+        to_week: { type: "integer", description: "Sidste uge hullet er ledigt (kan være i næste år, fx 60 = uge 8 året efter)." },
+        bed_type: { type: "string", enum: ["friland", "polytunnel"] },
+        bed_id: { type: "string", description: "Valgfrit: bedet, for at vurdere forfrugt og efterfrugt." },
       },
       required: ["from_week", "to_week", "bed_type"],
     },
@@ -95,6 +114,15 @@ export async function runAdvisorTool(name: string, input: Record<string, unknown
         bedType: input.bed_type === "polytunnel" ? "polytunnel" : "friland",
         bedId: typeof input.bed_id === "string" ? input.bed_id : undefined,
         maxResults: Number(input.max_results) || 15,
+      });
+    }
+    if (name === "cover_crops_that_fit") {
+      return await coverCropsThatFit(ctx, {
+        year: Number(input.year) || defaultYear(),
+        fromWeek: Number(input.from_week),
+        toWeek: Number(input.to_week),
+        bedType: input.bed_type === "polytunnel" ? "polytunnel" : "friland",
+        bedId: typeof input.bed_id === "string" ? input.bed_id : undefined,
       });
     }
     return `Ukendt værktøj: ${name}`;
@@ -186,17 +214,9 @@ async function cropsThatFit(
   const cx: Ctx = a.bedType === "polytunnel" ? "tunnel" : "friland";
   const nowWeek = dateToWeek(year, toISODate(new Date()));
 
-  // Sædskifte: hvilke familier har stået i bedet (alle ikke-fjernede plantninger vi kender)
   const varietyById = new Map(varieties.map(v => [v.id, v]));
   const bed = a.bedId ? beds.find(b => b.id === a.bedId) : undefined;
-  const previousFamilies = new Set<string>();
-  const previousSpecies = new Set<string>();
-  for (const p of bed?.bed_plantings ?? []) {
-    if (p.status === "fjernet") continue;
-    const v = p.variety_id ? varietyById.get(p.variety_id) : undefined;
-    if (v?.crop_species?.crop_families?.name_da) previousFamilies.add(v.crop_species.crop_families.name_da);
-    if (v?.crop_species?.name_da) previousSpecies.add(v.crop_species.name_da);
-  }
+  const { prev, next } = bedNeighbours(bed, year, fromWeek, toWeek, varieties);
 
   const bySpecies = new Map<string, VarietyOption[]>();
   for (const v of varieties) {
@@ -236,8 +256,10 @@ async function cropsThatFit(
     const fitsFully = occupiedTo <= toWeek + 1;
     if (!fitsFully) notes.push(`står i bedet til uge ${occupiedTo}, ud over hullet (kan høstes kortere tid)`);
     const family = variety.crop_species?.crop_families?.name_da ?? null;
-    if (family && previousFamilies.has(family)) notes.push(`SÆDSKIFTE: ${family} har stået i dette bed`);
-    if (previousSpecies.has(species)) notes.push(`samme afgrøde har stået i dette bed`);
+    const cand: Stand = { species, family };
+    notes.push(...rotationNotes(prev, cand), ...(next ? rotationNotes(cand, next).map(n => `efter-afgrøde ${next.species}: ${n}`) : []));
+    const feeder = feederOf(species, family);
+    if (feeder) notes.push(`${feederText(feeder)}`);
     if (profile.sources.yield !== "database") notes.push("udbytte er standardværdi");
     hits.push({
       crop: species, variety: variety.name, plantWeek: p, harvestFrom, harvestTo, occupiedTo,
@@ -256,6 +278,7 @@ async function cropsThatFit(
   }
   const lines = [
     `Afgrøder der kan nå det i ${fmtWeek(year, fromWeek)} til ${fmtWeek(year, toWeek)} (${a.bedType === "polytunnel" ? "polytunnel" : "fri jord"}), bedst først:`,
+    prev || next ? `Forfrugt: ${prev ? `${prev.species} (${feederText(feederOf(prev.species, prev.family))})` : "ukendt/ingen"} · Efterfrugt: ${next ? `${next.species} (${feederText(feederOf(next.species, next.family))})` : "ukendt/ingen"}` : "Forfrugt og efterfrugt kendes ikke (intet bed angivet).",
     `(Dyrkningstal er standardværdier og databasetal; kg/m² gælder hele afgrødens levetid. Flerårige er udeladt.)`,
   ];
   for (const h of top) {
@@ -265,5 +288,79 @@ async function cropsThatFit(
       `${h.fitsFully ? "" : " — kan IKKE høstes færdigt i hullet"}${h.notes.length ? ` · ${h.notes.join("; ")}` : ""}`
     );
   }
+  return lines.join("\n");
+}
+
+// ─── Naboafgrøder i et bed ───────────────────────────────────────────────────
+
+function standOf(p: { variety_id: string | null; crop_name: string }, varieties: VarietyOption[]): Stand | null {
+  const byId = p.variety_id ? varieties.find(v => v.id === p.variety_id) : undefined;
+  if (byId?.crop_species) return { species: byId.crop_species.name_da, family: byId.crop_species.crop_families?.name_da ?? null };
+  const byName = varieties.find(v => v.crop_species?.name_da.toLowerCase() === p.crop_name.toLowerCase());
+  if (byName?.crop_species) return { species: byName.crop_species.name_da, family: byName.crop_species.crop_families?.name_da ?? null };
+  return null;
+}
+
+/** Afgrøden der stod i bedet lige før hullet, og den der kommer lige efter — ud fra plantningernes datoer. */
+function bedNeighbours(
+  bed: { bed_plantings: { variety_id: string | null; crop_name: string; status: string; sowed_at?: string | null; transplanted_at?: string | null; expected_harvest_at?: string | null }[] } | undefined,
+  year: number, fromWeek: number, toWeek: number, varieties: VarietyOption[]
+): { prev: Stand | null; next: Stand | null } {
+  if (!bed) return { prev: null, next: null };
+  let prev: { end: number; stand: Stand } | null = null, next: { start: number; stand: Stand } | null = null;
+  for (const p of bed.bed_plantings) {
+    if (p.status === "fjernet") continue;
+    const stand = standOf(p, varieties);
+    if (!stand) continue;
+    const startDate = p.transplanted_at ?? p.sowed_at;
+    const start = startDate ? dateToWeek(year, startDate) : null;
+    const end = p.expected_harvest_at ? dateToWeek(year, p.expected_harvest_at) + 4 : start != null ? start + 20 : null;
+    if (end != null && end <= fromWeek + 1 && (!prev || end > prev.end)) prev = { end, stand };
+    if (start != null && start >= toWeek - 1 && (!next || start < next.start)) next = { start, stand };
+  }
+  return { prev: prev?.stand ?? null, next: next?.stand ?? null };
+}
+
+// ─── cover_crops_that_fit ────────────────────────────────────────────────────
+
+async function coverCropsThatFit(
+  ctx: ToolCtx,
+  a: { year: number; fromWeek: number; toWeek: number; bedType: "friland" | "polytunnel"; bedId?: string }
+): Promise<string> {
+  const { year, fromWeek, toWeek } = a;
+  if (!Number.isFinite(fromWeek) || !Number.isFinite(toWeek) || toWeek < fromWeek) return "Ugyldigt tidsrum.";
+  const [varieties, beds] = await Promise.all([loadVarieties(ctx), loadBeds(ctx)]);
+  const bed = a.bedId ? beds.find(b => b.id === a.bedId) : undefined;
+  const { prev, next } = bedNeighbours(bed, year, fromWeek, toWeek, varieties);
+  const shift = a.bedType === "polytunnel" ? 4 : 0;
+  const nowWeek = dateToWeek(year, toISODate(new Date()));
+
+  const lines = [
+    `Efterafgrøder/grøngødning til ${fmtWeek(year, fromWeek)} – uge ${toWeek} (${a.bedType === "polytunnel" ? "polytunnel" : "fri jord"}):`,
+    `Forfrugt: ${prev ? `${prev.species} (${feederText(feederOf(prev.species, prev.family))})` : "ukendt/ingen"} · Efterfrugt: ${next ? `${next.species} (${feederText(feederOf(next.species, next.family))})` : "ukendt/ingen"}`,
+    "(Tal er vejledende standardværdier. Efterafgrøder har ikke udbytte; værdien er jordforbedring og dække.)",
+  ];
+  let any = false;
+  for (const c of COVER_CROPS) {
+    let sow: number | null = null;
+    for (let w = Math.max(fromWeek, nowWeek); w <= toWeek; w++) {
+      if (w >= c.sowFrom - shift && w <= c.sowTo + shift) { sow = w; break; }
+    }
+    if (sow === null) continue;
+    const growWeeks = toWeek - sow;
+    const winterGap = toWeek >= 48; // hullet løber ind i vinteren
+    if (growWeeks < c.weeksToUse && !(c.overwinters && winterGap)) continue;
+    any = true;
+    const notes: string[] = [];
+    const stand: Stand = { species: c.species, family: c.family };
+    if (next) notes.push(...rotationNotes(stand, next).filter(n => !n.startsWith("OBS: tung gøder efter tung") ).map(n => `før ${next.species}: ${n}`));
+    if (prev) notes.push(...rotationNotes(prev, stand).filter(n => n.startsWith("ADVARSEL")));
+    if (c.nFixer && next && feederOf(next.species, next.family) === "tung") notes.push(`særligt velegnet før ${next.species}`);
+    lines.push(
+      `- ${c.species} (${c.family})${c.nFixer ? ", kvælstofbinder" : ""}: sås ${fmtWeek(year, sow)}, har gjort nytte efter ca. ${c.weeksToUse} uger` +
+      `${c.overwinters ? ", overvintrer" : ""}. ${c.benefits}.${c.caution ? ` OBS: ${c.caution}.` : ""}${notes.length ? ` · ${notes.join("; ")}` : ""}`
+    );
+  }
+  if (!any) lines.push("Intet i listen når at gøre nytte i det hul — dæk i stedet jorden med mulch (halm, kompost, planterester).");
   return lines.join("\n");
 }
