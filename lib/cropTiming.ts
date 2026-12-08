@@ -88,15 +88,15 @@ export const PROFILES: Record<string, CropProfile> = {
   basilikum:   P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 7,  spanWeeks: 10, yieldKgPerM2: 1.5, plantWindows: [[19, 26]], warm: true }),
 
   // Blade
-  salat:       P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 6,  spanWeeks: 2,  yieldKgPerM2: 2.0, plantWindows: [[11, 34]] }),
-  spinat:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 3,  yieldKgPerM2: 1.0, plantWindows: [[10, 18], [33, 38]] }),
-  babyspinat:  P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 2,  yieldKgPerM2: 0.8, plantWindows: [[10, 20], [32, 38]], lockTiming: true }),
+  salat:       P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 4,  yieldKgPerM2: 2.0, plantWindows: [[11, 34]] }),
+  spinat:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 4,  yieldKgPerM2: 1.0, plantWindows: [[10, 18], [33, 38]] }),
+  babyspinat:  P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 0.8, plantWindows: [[10, 20], [32, 38]], lockTiming: true }),
   "mangold/bladbede": P({ method: "direkte", sowLeadWeeks: 0, startWeeks: 8, spanWeeks: 14, yieldKgPerM2: 2.0, plantWindows: [[13, 28]] }),
   grønkål:     P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 10, spanWeeks: 14, yieldKgPerM2: 1.6, plantWindows: [[14, 28]] }),
   ærteskud:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 1.8, plantWindows: [[10, 36]], lockTiming: true }),
 
   // Rødder
-  radise:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 2,  yieldKgPerM2: 1.0, plantWindows: [[12, 38]] }),
+  radise:      P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 4,  spanWeeks: 3,  yieldKgPerM2: 1.0, plantWindows: [[12, 38]] }),
   gulerod:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 12, spanWeeks: 6,  yieldKgPerM2: 3.8, plantWindows: [[15, 27]] }),
   rødbede:     P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 5,  yieldKgPerM2: 2.6, plantWindows: [[16, 30]] }),
   pastinak:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 20, spanWeeks: 12, yieldKgPerM2: 3.0, plantWindows: [[12, 20]] }),
@@ -180,7 +180,8 @@ export function resolveProfile(label: string, variety: VarietyOption | null): Re
   const sources: ResolvedProfile["sources"] = { timing: "standard", yield: "standard" };
 
   if (variety && !profile.lockTiming) {
-    if (variety.days_to_harvest_transplant) {
+    // Databasens dage gælder fra udplantning — de passer ikke til afgrøder der sås direkte
+    if (variety.days_to_harvest_transplant && profile.method === "udplantning") {
       profile.startWeeks = Math.max(1, Math.round(variety.days_to_harvest_transplant / 7));
       sources.timing = "database";
     } else if (!base && family && HARVEST_DAYS_FROM_TRANSPLANT[family]) {

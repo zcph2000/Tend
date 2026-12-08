@@ -507,3 +507,5 @@ Den skal give råd som:
 **Partistørrelse (timePlanner):** et parti høster jævnt over hele sin høstperiode, så der dimensioneres efter den ugentlige høst r, som mindst `MIN_USE_SHARE` (0,4) af høstugerne stadig mangler, og samlet forventet høst pr. afgrøde loftes til `MAX_SURPLUS_FACTOR` (1,4) x behovet. Uden det jagtede planen sæsontoppe med gentagne partier (106 tomatplanter til 82 kg, 100+ kg overskud). Spidsbehov kan ikke dækkes helt af jævn høst; resten meldes som "fordeling".
 
 **Behov = sæsonmål (seasonDemand i timePlanner):** ugeskemaet (grossistindkøb) bruges kun til samlet kg pr. afgrøde. Kg fordeles jævnt over afgrødens naturlige høstperiode (første mulige høst efter plantevinduer og nowWeek, til sæsonslut, begrænset af sortens høstmåneder). Restauranten køber resten ind eller bruger/fryser det i sæson. Ændr ikke tilbage til ugentlig matchning — den gav 100+ kg overskud. MAX_SURPLUS_FACTOR er 1,2.
+
+**Profiler:** salat sås direkte (9 uger til høst, 4 ugers høst pr. såning). Databasens `days_to_harvest_transplant` bruges kun til forspirede afgrøder — det er dage fra udplantning og passer ikke til direkte såning.
