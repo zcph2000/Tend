@@ -71,7 +71,7 @@ Oversigtside med links til undermoduler:
 - Bede-kort (SVG-overblik over alle sektioner og bede med farvekodning) (`/farming/beds/map`)
 - Opret nyt bed med sektion, mål, placeringstype (friland/polytunnel/drivhus_opvarmet) — en sektion mærket "Polytunnel" er den rigtige måde at oprette en polytunnel på; bedene i den arver automatisk placeringstypen
 - `/farming/polytunnel` (det gamle, separate polytunnel-modul) redirecter nu ind i dette flow — de gamle `polytunnels`/`polytunnel_plantings`-tabeller er ubrugte men ikke slettet
-- Bede-sektion-detaljeside (`/farming/beds/section/[id]`)
+- Bede-sektion-detaljeside (`/farming/beds/section/[id]`) — "Slet sektion" (`DeleteSectionButton.tsx`) sletter sektionen OG alle dens bede og plantninger (med opgaver) efter en bekræftelse der viser antallet. `beds.section_id` er `on delete set null`, så bedene skal slettes eksplicit først, ellers ryger de bare ned under "Øvrige bede". Høstlog/udgifter bevares, men mister koblingen til afgrøden
 - Bed-detaljeside (`/farming/beds/[id]`):
   - BedLayoutSVG: visuel SVG-tegning af bedet med plantningszoner i farver
   - Aktive plantninger (PlantingCard) med sow/transplant/harvest-datoer

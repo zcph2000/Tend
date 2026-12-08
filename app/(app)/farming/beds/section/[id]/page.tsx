@@ -1,8 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Plus, Rows3, Sprout, Droplets, Compass, ChevronLeft, Trash2, ClipboardList } from "lucide-react";
-import { redirect } from "next/navigation";
+import { Plus, Rows3, Sprout, Droplets, Compass, ChevronLeft, ClipboardList } from "lucide-react";
+import DeleteSectionButton from "./DeleteSectionButton";
 import AreaTaskForm from "../../AreaTaskForm";
 import SeriesTaskGroup from "../../SeriesTaskGroup";
 import CheckTaskButton from "@/app/(app)/operations/CheckTaskButton";
@@ -45,16 +45,6 @@ type Bed = {
   status: string;
   bed_plantings: Planting[];
 };
-
-async function deleteSection(sectionId: string) {
-  "use server";
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
-  if (!farm) return;
-  await supabase.from("bed_sections").delete().eq("id", sectionId).eq("farm_id", farm.id);
-  redirect("/farming/beds");
-}
 
 export default async function SectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -118,16 +108,11 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
               <span>{beds.length} {beds.length === 1 ? "bed" : "bede"} · {activePlantings.length} aktive plantinger</span>
             </div>
           </div>
-          <form action={deleteSection.bind(null, section.id)}>
-            <button type="submit"
-              title={beds.length > 0
-                ? "Bedene i sektionen bevares som selvstændige bede — kun sektionen fjernes"
-                : undefined}
-              className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg transition-colors flex-shrink-0"
-              style={{ color: "#f87171", background: "rgba(239,68,68,0.1)" }}>
-              <Trash2 size={11} />Slet sektion
-            </button>
-          </form>
+          <DeleteSectionButton
+            sectionId={section.id}
+            bedCount={beds.length}
+            plantingCount={beds.reduce((sum, b) => sum + b.bed_plantings.length, 0)}
+          />
         </div>
       </div>
 
