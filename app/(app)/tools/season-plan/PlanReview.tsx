@@ -31,7 +31,7 @@ function reasonText(s: Shortfall, year: number): string {
         ? `Skulle have været sået eller plantet før i dag (senest ${weekLabel(s.detailWeek)}).`
         : "Skulle have været sået eller plantet før i dag.";
     case "fordeling":
-      return "Høsten fra de partier, der passer, falder ikke helt sammen med behovet i den periode.";
+      return "Høsten fra de partier, der passer, rækker ikke helt til den jævne fordeling i den periode (små huller kan købes ind).";
     case "ingen-tunnel":
       return "Kræver polytunnel, men der er ingen bede oprettet som polytunnel.";
     case "ingen-data":
@@ -91,7 +91,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
         <p className="text-[11px] text-earth-500">
           Mest optaget {Math.round(plan.peakUtilization * 100)} % af de {Math.round(plan.areaAvailableM2)} m² bede
           {plan.peakUtilization > 0 && <> i {weekLabel(plan.peakUtilizationWeek)} ({monthName(year, plan.peakUtilizationWeek)})</>}.
-          Dækning er målt pr. måned — høsten kan ligge til bestillingen.
+          Behovet er samlet kg for sæsonen, fordelt jævnt over afgrødens høstperiode — resten køber restauranten ind som hidtil, eller det fryses, syltes og bruges i andet.
         </p>
       </div>
 

@@ -1,7 +1,7 @@
 import { calcLayout } from "@/lib/bedPlantingLayout";
 import { requiredZoneLengthM, type VarietyOption } from "@/lib/cropPlanning";
 import {
-  weekMonth,
+  weekMonth, dateToWeek,
   resolveProfile, SEASON_END_OUTDOOR, SEASON_END_TUNNEL, TUNNEL_SHIFT_WEEKS,
   type ResolvedProfile,
 } from "@/lib/cropTiming";
@@ -111,7 +111,7 @@ const MIN_ZONE_M = 0.3;
 /** Mindst så stor en del af et partis høstuger skal en ekstra kg kunne bruges, før partiet gøres større */
 const MIN_USE_SHARE = 0.4;
 /** En afgrøde planlægges aldrig til at høste mere end dette gange behovet (i alt) */
-const MAX_SURPLUS_FACTOR = 1.4;
+const MAX_SURPLUS_FACTOR = 1.2;
 const CLEAR_WEEKS = 1; // ugen hvor bedet ryddes efter høst
 
 export type Ctx = "friland" | "tunnel";
@@ -160,6 +160,49 @@ export function smoothByMonth(weeklyKg: Record<number, number>, year: number): R
   return out;
 }
 
+/**
+ * Behovet behandles som et sæsonmål, ikke en ugeplan: skemaet viser hvad restauranten køber hos en
+ * grossist, hvor alt kan fås hele året. En afgrøde man selv dyrker høster jævnt over uger, så det samlede
+ * kg fordeles jævnt over afgrødens naturlige høstperiode (efter første mulige høst, til sæsonens slutning,
+ * begrænset af sortens høstmåneder). Det der ligger udenfor, køber restauranten som hidtil.
+ */
+export function seasonDemand(
+  weeklyKg: Record<number, number>,
+  profile: ResolvedProfile,
+  variety: { harvest_from_month?: number | null; harvest_to_month?: number | null } | null,
+  hasFriland: boolean,
+  hasTunnel: boolean,
+  opts: { nowWeek: number; year: number }
+): Record<number, number> {
+  const total = Object.values(weeklyKg).reduce((a, b) => a + b, 0);
+  const wkKeys = Object.keys(weeklyKg).map(Number).filter(w => weeklyKg[w] > 0).sort((a, b) => a - b);
+  if (total <= 0 || wkKeys.length === 0) return {};
+  const ctxs: Ctx[] = profile.warm ? ["tunnel"] : [...(hasFriland ? ["friland" as Ctx] : []), ...(hasTunnel ? ["tunnel" as Ctx] : [])];
+  if (ctxs.length === 0) ctxs.push("friland");
+  let from = Infinity, to = -Infinity;
+  for (const c of ctxs) {
+    const ws = windowsFor(profile, c);
+    if (ws.length === 0) continue;
+    from = Math.min(from, Math.min(...ws.map(([a]) => a)) + profile.startWeeks);
+    to = Math.max(to, seasonEnd(c));
+  }
+  if (variety?.harvest_from_month) {
+    const fm = dateToWeek(opts.year, `${opts.year}-${String(variety.harvest_from_month).padStart(2, "0")}-01`);
+    const tm = variety.harvest_to_month ?? variety.harvest_from_month;
+    const endMonth = tm >= variety.harvest_from_month ? tm : 11;
+    const lastDay = new Date(Date.UTC(opts.year, endMonth, 0)).getUTCDate();
+    const tw = dateToWeek(opts.year, `${opts.year}-${String(endMonth).padStart(2, "0")}-${lastDay}`);
+    if (Number.isFinite(from)) { from = Math.max(from, fm); to = Math.min(to, tw); }
+  }
+  // Intet kan høstes før der tidligst kan sås/plantes fra nu
+  from = Math.max(from, opts.nowWeek + profile.sowLeadWeeks + profile.startWeeks);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) { from = wkKeys[0]; to = wkKeys[wkKeys.length - 1]; }
+  const out: Record<number, number> = {};
+  const n = to - from + 1;
+  for (let w = from; w <= to; w++) out[w] = total / n;
+  return out;
+}
+
 // ─── Planlæggeren ────────────────────────────────────────────────────────────
 
 /**
@@ -198,7 +241,7 @@ export function planSeason(
 
     // Restauranten bestiller ujævnt fra uge til uge, men høsten kan ligge til bestillingen —
     // så behovet jævnes ud over ugerne i hver kalendermåned, og dækning måles pr. måned.
-    const smooth = smoothByMonth(row.weeklyKg, opts.year);
+    const smooth = seasonDemand(row.weeklyKg, profile, v, work.some(b => !b.warm), hasTunnel, opts);
     const demandWeeks = Object.keys(smooth).map(Number).filter(w => smooth[w] > 0).sort((a, b) => a - b);
     const unmet: Record<number, number> = {};
     for (const w of demandWeeks) unmet[w] = smooth[w];
