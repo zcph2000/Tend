@@ -141,7 +141,6 @@ const CROP_ALIASES: Record<string, string> = {
   skoleagurk: "Agurk",
   rødløg: "Løg",
   "spiselige blomster": "Kapucinerkarse",
-  spidskål: "Hvidkål",   // indtil spidskål er oprettet som egen art
   ærteskud: "Ært",
   tomat: "Tomat",
 };

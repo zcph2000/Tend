@@ -150,7 +150,7 @@ Oversigt med links til undermoduler:
 - Eksisterende plantninger i bedene optager plads i deres periode (`lib/planBeds.ts`) — kan slås fra i UI'et
 - "Implementér planen" (`lib/seasonPlanCommit.ts`): én `bed_planting` (planlagt) pr. parti pr. bed + opgaver via `buildPlantingTaskRows` (høstopgave får vindue over hele høstperioden; direkte såning hedder "Så … direkte"). Frøindkøbslisten og kalenderen fylder sig derefter selv
 - **Ugeskema-import** (`WeeklyDemandImport.tsx`, `lib/weeklyDemand.ts`): indsæt en tabel fra Excel med uger i overskriftsrækken (2026-W04, W4, uge 4) og én række pr. afgrøde, evt. med enhedskolonne (kg/g/stk/bundt/bakke/pose). Virker for sidste års indkøb og for et ønskeskema til næste sæson — ingen virksomhedsdata ligger i koden. Enheder uden kg omregnes med en redigerbar vægt pr. enhed (`TYPICAL` i `weeklyDemand.ts` er kun skøn). Tillægstekst efter komma i navnet fjernes ("Agurk, ej skoleagurk"). Frugttræer/bærbuske (`ORCHARD_SPECIES`) holdes ude af bedplanen
-- "Indsæt hele listen" (`BulkDemandImport.tsx` + `lib/bulkDemand.ts`): ét samlet kg pr. afgrøde spredes jævnt over afgrødens høstperiode. Navne-aliaser (`CROP_ALIASES`: babyspinat→Spinat, grøn peber→Peberfrugt, skoleagurk→Agurk, rødløg→Løg, spiselige blomster→Kapucinerkarse, spidskål→Hvidkål indtil arten oprettes). `\b` duer ikke til æ/ø/å — brug Unicode-lookaround
+- "Indsæt hele listen" (`BulkDemandImport.tsx` + `lib/bulkDemand.ts`): ét samlet kg pr. afgrøde spredes jævnt over afgrødens høstperiode. Navne-aliaser (`CROP_ALIASES`: babyspinat→Spinat, grøn peber→Peberfrugt, skoleagurk→Agurk, rødløg→Løg, spiselige blomster→Kapucinerkarse). `\b` duer ikke til æ/ø/å — brug Unicode-lookaround
 - Kendte begrænsninger: ingen sædskifte-hensyn, ingen jordforbedring/efterafgrøder, enårige/flerårige partier tæller kun planlægningsåret (jordbær/rabarber giver lavt/ingen udbytte første år), udbyttet antages jævnt over høstperioden. Rådgiveren kan endnu ikke køre planen
 - Opvarmet drivhus (`location_type='drivhus_opvarmet'`) holdes UDE af planen — det bruges til forspiring. Polytunneller er almindelige dyrkningsbede og tæller med
 
@@ -496,3 +496,4 @@ Den skal give råd som:
 - "Marken har haft for kort hvile — overvej at lade den ligge til næste forår"
 - "Tagetes imellem tomaterne tiltrækker bier og holder bladlus væk"
 - "Din OM% er steget 0.4 point — det svarer til ~4 tons CO2/ha bundet det sidste år"
+

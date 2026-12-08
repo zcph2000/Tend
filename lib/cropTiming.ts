@@ -135,6 +135,17 @@ export const PROFILES: Record<string, CropProfile> = {
   koriander:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 6,  spanWeeks: 3,  yieldKgPerM2: 0.4, plantWindows: [[12, 34]] }),
   dild:        P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 7,  spanWeeks: 4,  yieldKgPerM2: 0.5, plantWindows: [[14, 32]] }),
 
+  // Snit- og spiselige blomster
+  tagetes:     P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 9,  spanWeeks: 12, yieldKgPerM2: 0.6, plantWindows: [[19, 24]] }),
+  hjulkrone:   P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 8,  spanWeeks: 12, yieldKgPerM2: 0.4, plantWindows: [[17, 26]] }),
+  løvemund:    P({ method: "udplantning", sowLeadWeeks: 8, startWeeks: 10, spanWeeks: 12, yieldKgPerM2: 0.6, plantWindows: [[19, 24]] }),
+  lavendel:    P({ method: "udplantning", sowLeadWeeks: 0, startWeeks: 12, spanWeeks: 6,  yieldKgPerM2: 0.3, plantWindows: [[17, 22]], perennial: true, note: "Giver først fuld høst fra andet år" }),
+  cosmos:      P({ method: "udplantning", sowLeadWeeks: 5, startWeeks: 9,  spanWeeks: 14, yieldKgPerM2: 0.9, plantWindows: [[19, 24]] }),
+  solsikke:    P({ method: "direkte",     sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 3,  yieldKgPerM2: 1.1, plantWindows: [[19, 30]] }),
+  zinnia:      P({ method: "udplantning", sowLeadWeeks: 4, startWeeks: 9,  spanWeeks: 12, yieldKgPerM2: 1.1, plantWindows: [[20, 25]] }),
+  ærteblomst:  P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 12, spanWeeks: 10, yieldKgPerM2: 0.7, plantWindows: [[16, 21]] }),
+  ammi:        P({ method: "udplantning", sowLeadWeeks: 6, startWeeks: 11, spanWeeks: 6,  yieldKgPerM2: 0.7, plantWindows: [[18, 23]] }),
+
   // Spiselige blomster (kapucinerkarse, morgenfrue m.fl.)
   kapucinerkarse: P({ method: "direkte",  sowLeadWeeks: 0, startWeeks: 9,  spanWeeks: 12, yieldKgPerM2: 0.6, plantWindows: [[17, 26]] }),
   "spiselige blomster": P({ method: "direkte", sowLeadWeeks: 0, startWeeks: 9, spanWeeks: 12, yieldKgPerM2: 0.6, plantWindows: [[17, 26]], lockTiming: true }),
