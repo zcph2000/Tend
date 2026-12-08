@@ -127,6 +127,10 @@ Oversigt med links til undermoduler:
 - Chatgrænseflade til Claude API med fuld gårdskontekst (dyr, marker, bede, plantninger, vejr)
 - Beskeder gemmes i `chat_messages`-tabellen
 - ChatInterface client component
+- Rådgiveren har læsende værktøjer (`lib/advisorTools.ts`, kaldt fra `app/api/chat/route.ts` i en værktøjsløkke, højst 6 runder): `bed_timeline` (hvad står hvor, hvornår), `free_windows` (ledig plads over tid, bede med ens huller samles) og `crops_that_fit` (afgrøder fra databasen der kan nå at blive plantet og høstet i et hul — samme dyrkningstal og plantevinduer som sæsonplanen, med sædskifte-advarsel hvis `bed_id` gives). Rådgiveren kan IKKE skrive til appen; den foreslår, brugeren registrerer. Det opvarmede drivhus er forspiring og planlægges ikke
+- Gårdskonteksten (`lib/farmContext.ts`) indeholder nu også bedmål og sektion, plant-/sådato og zone pr. plantning, de næste 40 åbne opgaver (forfaldne mærket) og høstet kg i år pr. afgrøde
+- Ikke testet mod den rigtige model (API-nøglen ligger kun i Vercel) — værktøjerne er testet mod de rigtige bede med en stub. Model er stadig `claude-sonnet-4-5`
+- Mangler: efterafgrøder/grøngødning i databasen, så rådgiveren kan foreslå dem med tal
 
 **Rotationsplanlægger (`/tools/rotation-planner`)**
 - Beregner sektionsstørrelse, tæthed, hvileperiode ud fra flokstørrelse og markens areal

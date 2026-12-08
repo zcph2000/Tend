@@ -108,11 +108,11 @@ export const SAFETY = 0.85;
 const MIN_ZONE_M = 0.3;
 const CLEAR_WEEKS = 1; // ugen hvor bedet ryddes efter høst
 
-type Ctx = "friland" | "tunnel";
+export type Ctx = "friland" | "tunnel";
 
 function r1(n: number) { return Math.round(n * 10) / 10; }
 
-function freeIntervals(bed: PlanBed, fromWeek: number, toWeek: number): [number, number][] {
+export function freeIntervals(bed: PlanBed, fromWeek: number, toWeek: number): [number, number][] {
   const blocks = bed.busy
     .filter(b => b.fromWeek <= toWeek && b.toWeek >= fromWeek)
     .map(b => [b.startM, b.endM] as [number, number])
@@ -127,13 +127,13 @@ function freeIntervals(bed: PlanBed, fromWeek: number, toWeek: number): [number,
   return free;
 }
 
-function windowsFor(profile: ResolvedProfile, ctx: Ctx): [number, number][] {
+export function windowsFor(profile: ResolvedProfile, ctx: Ctx): [number, number][] {
   return profile.plantWindows.map(([a, b]) =>
     ctx === "tunnel" && !profile.warm ? [a - TUNNEL_SHIFT_WEEKS, b + TUNNEL_SHIFT_WEEKS] : [a, b]
   );
 }
 
-function seasonEnd(ctx: Ctx) {
+export function seasonEnd(ctx: Ctx) {
   return ctx === "tunnel" ? SEASON_END_TUNNEL : SEASON_END_OUTDOOR;
 }
 

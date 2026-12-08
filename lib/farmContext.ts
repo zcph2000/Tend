@@ -1,3 +1,4 @@
+import { toISODate } from "@/lib/calendarEvents";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { SPECIES_LABELS, eventTypeLabel } from "@/lib/animalTerms";
 import type { EventType, Species } from "@/types";
@@ -108,6 +109,8 @@ export async function buildFarmContext(
     { data: seeds },
     { data: fruitPlants },
     { data: compostHeaps },
+    { data: openTasks },
+    { data: harvestLogs },
   ] = await Promise.all([
     supabase.from("farms").select("*").eq("id", farmId).single(),
     supabase.from("fields").select("*, sections(*)").eq("farm_id", farmId),
@@ -145,7 +148,7 @@ export async function buildFarmContext(
       .limit(30),
     supabase
       .from("beds")
-      .select("name, area_m2, status, location_note, location_type, soil_notes, bed_plantings(crop_name, variety, status, sowed_at, expected_harvest_at, companion_plants)")
+      .select("name, area_m2, length_m, width_m, status, location_note, location_type, soil_notes, bed_sections(name), bed_plantings(crop_name, variety, status, sowed_at, transplanted_at, expected_harvest_at, zone_length_m, bed_offset_m, companion_plants)")
       .eq("farm_id", farmId),
     supabase
       .from("seeds")
@@ -159,6 +162,18 @@ export async function buildFarmContext(
       .from("compost_heaps")
       .select("name, type, status, started_at, ready_at, notes")
       .eq("farm_id", farmId),
+    supabase
+      .from("farm_tasks")
+      .select("title, due_date, due_date_end, category, task_type, estimated_minutes")
+      .eq("farm_id", farmId)
+      .eq("status", "pending")
+      .order("due_date", { ascending: true })
+      .limit(40),
+    supabase
+      .from("harvest_logs")
+      .select("harvest_date, quantity_kg, sold_to, price_per_kg, planting:bed_plantings(crop_name)")
+      .eq("farm_id", farmId)
+      .gte("harvest_date", `${today.getFullYear()}-01-01`),
   ]);
 
   // Vejr — fetch parallelt med Supabase-data
@@ -359,10 +374,11 @@ export async function buildFarmContext(
     // kun adskilt af location_type)
     if (beds && beds.length > 0) {
       ctx += `\n### Bede (${beds.length} stk)\n`;
-      type BedRow = { name: string; area_m2: number | null; status: string; location_note: string | null; location_type: string | null; soil_notes: string | null; bed_plantings: { crop_name: string; variety: string | null; status: string; sowed_at: string | null; expected_harvest_at: string | null; companion_plants: string | null }[] };
+      type BedRow = { name: string; area_m2: number | null; length_m: number | null; width_m: number | null; bed_sections: { name: string } | null; status: string; location_note: string | null; location_type: string | null; soil_notes: string | null; bed_plantings: { crop_name: string; variety: string | null; status: string; sowed_at: string | null; transplanted_at: string | null; expected_harvest_at: string | null; zone_length_m: number | null; bed_offset_m: number | null; companion_plants: string | null }[] };
       for (const b of (beds as unknown as BedRow[])) {
-        ctx += `- ${b.name}`;
-        if (b.area_m2) ctx += ` (${b.area_m2} m²)`;
+        ctx += `- ${b.bed_sections?.name ? `${b.bed_sections.name} · ` : ""}${b.name}`;
+        if (b.length_m && b.width_m) ctx += ` (${b.length_m} × ${b.width_m} m)`;
+        else if (b.area_m2) ctx += ` (${b.area_m2} m²)`;
         if (b.location_type && b.location_type !== "friland") ctx += ` · ${b.location_type}`;
         if (b.location_note) ctx += ` · ${b.location_note}`;
         ctx += ` [${b.status}]`;
@@ -373,6 +389,9 @@ export async function buildFarmContext(
             let s = p.crop_name;
             if (p.variety) s += ` (${p.variety})`;
             if (p.status !== "planlagt") s += ` [${p.status}]`;
+            const started = p.transplanted_at ?? p.sowed_at;
+            if (started) s += ` ${p.transplanted_at ? "plantet" : "sået"} ${started}`;
+            if (p.zone_length_m) s += ` (zone ${p.bed_offset_m ?? 0}–${(p.bed_offset_m ?? 0) + p.zone_length_m} m)`;
             if (p.expected_harvest_at) s += ` → høst ${p.expected_harvest_at}`;
             if (p.companion_plants) s += ` · naboplanter: ${p.companion_plants}`;
             return s;
@@ -380,6 +399,27 @@ export async function buildFarmContext(
         }
         ctx += `\n`;
       }
+    }
+
+    // Åbne opgaver (de næste, inkl. forfaldne)
+    if (openTasks && openTasks.length > 0) {
+      const todayIso = toISODate(today);
+      ctx += `\n### Åbne opgaver (${openTasks.length}${openTasks.length >= 40 ? "+" : ""})\n`;
+      for (const t of openTasks as { title: string; due_date: string | null; due_date_end: string | null; category: string | null }[]) {
+        const overdue = t.due_date && (t.due_date_end ?? t.due_date) < todayIso;
+        ctx += `- ${t.due_date ?? "uden dato"}${t.due_date_end && t.due_date_end !== t.due_date ? `–${t.due_date_end}` : ""}: ${t.title}${overdue ? " [FORFALDEN]" : ""}\n`;
+      }
+    }
+
+    // Høst i år
+    if (harvestLogs && harvestLogs.length > 0) {
+      const byCrop = new Map<string, number>();
+      for (const h of harvestLogs as unknown as { quantity_kg: number | null; planting: { crop_name: string } | { crop_name: string }[] | null }[]) {
+        const pl = Array.isArray(h.planting) ? h.planting[0] : h.planting;
+        const crop = pl?.crop_name ?? "ukendt afgrøde";
+        byCrop.set(crop, (byCrop.get(crop) ?? 0) + (h.quantity_kg ?? 0));
+      }
+      ctx += `\n### Høstet i år (kg)\n` + [...byCrop.entries()].sort((a, b) => b[1] - a[1]).map(([c, kg]) => `- ${c}: ${Math.round(kg * 10) / 10} kg`).join("\n") + "\n";
     }
 
     // Frø

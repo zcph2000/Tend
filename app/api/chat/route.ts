@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { buildFarmContext } from "@/lib/farmContext";
+import { ADVISOR_TOOLS, runAdvisorTool } from "@/lib/advisorTools";
 
 const SYSTEM_PROMPT = `Du er Tends AI-rådgiver — en erfaren regenerativ landmand og rådgiver der kender denne gård indgående.
 
@@ -76,6 +77,17 @@ Aldrig samme familie i samme bed to år i træk. Minimum 3–4 år mellem Brassi
 
 Når du ved hvad der har stået i et bed, og hvad der planlægges plantet der, bruger du denne viden aktivt til at advare eller bekræfte.
 
+## Værktøjer: bedplan og ledig plads
+
+Du har læsende værktøjer til bedplanen: bed_timeline (hvad står hvor, hvornår), free_windows (ledig plads over tid) og crops_that_fit (hvilke afgrøder fra databasen kan nå at blive plantet og høstet i et hul).
+
+- Når brugeren spørger hvad der kan dyrkes "i hullerne", hvor der er plads, eller hvordan pladsen udnyttes bedre: kald free_windows først, derefter crops_that_fit for de mest interessante huller. Opfind aldrig afgrøder eller datoer — brug kun det værktøjerne returnerer.
+- Oversæt uger til datoer og måneder i svaret. Brugeren tænker ikke i ugenumre.
+- Vær ærlig om hvad tallene er: dyrkningstal er standardværdier og databasetal, ikke garantier. Nævn sædskifte-advarsler, hvis værktøjet giver dem.
+- Tænk jordens tarv med: er et hul for kort eller for sent til en salgsafgrøde, så foreslå efterafgrøde, grøngødning eller mulch (nøgen jord er imod principperne). Du har ikke tal for efterafgrøder i databasen — sig det, og giv et fagligt råd uden at opfinde tal.
+- Du kan IKKE ændre noget i appen. Du foreslår; brugeren beslutter og registrerer det selv (fx i Sæsonplan eller "Tilføj plantning").
+- Det opvarmede drivhus er til forspiring og planlægges ikke med afgrøder til høst.
+
 ## Tone og format
 
 - Tal altid dansk
@@ -131,25 +143,47 @@ export async function POST(req: NextRequest) {
       ? [{ role: "user", content: BRIEFING_PROMPT }]
       : (messages as Anthropic.MessageParam[]).slice(-20);
 
-    // Stream svaret
-    const stream = anthropic.messages.stream({
-      model: "claude-sonnet-4-5",
-      max_tokens: briefing ? 1000 : 2000,
-      system: `${SYSTEM_PROMPT}\n\n---\n\n${farmContext}`,
-      messages: msgList,
-    });
-
+    // Stream svaret. Rådgiveren må kalde læsende værktøjer (bedplan, ledig plads, afgrøder der passer);
+    // vi kører dem på serveren og lader den fortsætte, til den har et svar.
+    const system = `${SYSTEM_PROMPT}\n\n---\n\n${farmContext}`;
     const readable = new ReadableStream({
       async start(controller) {
+        const enc = new TextEncoder();
         try {
-          for await (const event of stream) {
-            if (
-              event.type === "content_block_delta" &&
-              event.delta.type === "text_delta"
-            ) {
-              controller.enqueue(new TextEncoder().encode(event.delta.text));
+          const convo: Anthropic.MessageParam[] = [...msgList];
+          let emitted = false;
+          for (let round = 0; round < 6; round++) {
+            const stream = anthropic.messages.stream({
+              model: "claude-sonnet-4-5",
+              max_tokens: briefing ? 1000 : 2500,
+              system,
+              messages: convo,
+              tools: briefing ? undefined : ADVISOR_TOOLS,
+            });
+            let firstInRound = true;
+            for await (const event of stream) {
+              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                // Mellemrum mellem "jeg kigger lige på bedene…" og selve svaret efter et værktøjskald
+                if (firstInRound && emitted) controller.enqueue(enc.encode("\n\n"));
+                firstInRound = false; emitted = true;
+                controller.enqueue(enc.encode(event.delta.text));
+              }
             }
+            const final = await stream.finalMessage();
+            if (final.stop_reason !== "tool_use") break;
+
+            convo.push({ role: "assistant", content: final.content });
+            const results: Anthropic.ToolResultBlockParam[] = [];
+            for (const block of final.content) {
+              if (block.type !== "tool_use") continue;
+              const out = await runAdvisorTool(block.name, block.input as Record<string, unknown>, { supabase, farmId: farm.id });
+              results.push({ type: "tool_result", tool_use_id: block.id, content: out });
+            }
+            convo.push({ role: "user", content: results });
           }
+        } catch (e) {
+          console.error("Rådgiver-stream fejl:", e);
+          controller.enqueue(enc.encode("\n\n(Noget gik galt undervejs — prøv at spørge igen.)"));
         } finally {
           controller.close();
         }
