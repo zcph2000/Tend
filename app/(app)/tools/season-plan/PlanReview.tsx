@@ -124,7 +124,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
             <div key={c.demandId} className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-earth-100">{c.label}</p>
+                  <p className="text-sm font-semibold text-earth-100">{c.label} <span className="font-normal text-earth-400">· {c.varietyName}</span></p>
                   <p className="text-[11px] text-earth-500">
                     Behov {fmtKg(c.demandKg)} kg
                     {c.batches.length > 0 && <> · {groupRounds(c.batches).length} {groupRounds(c.batches).length === 1 ? "såning" : "såninger"} · {Math.round(c.areaM2)} m² · {c.plants} planter</>}

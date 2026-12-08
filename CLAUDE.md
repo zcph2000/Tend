@@ -510,3 +510,5 @@ Den skal give råd som:
 
 **Profiler:** salat sås direkte (9 uger til høst, 4 ugers høst pr. såning). Databasens `days_to_harvest_transplant` bruges kun til forspirede afgrøder — det er dage fra udplantning og passer ikke til direkte såning.
 Persille og ærteblomst sås direkte. Rucola, mizuna og feldsalat har egne profiler (direkte såning). Høstperioder forlænget for koriander, dild, ærteskud, kartoffel, fennikel, glaskål, hvidkål, spidskål, skalotteløg og hvidløg for at undgå for mange såninger.
+
+**Flere sorter pr. afgrøde:** en række i sæsonplanens behovsliste (`DemandRow`, lib/demandVarieties.ts) har en liste af sorter med andel i procent. `expandDemand` udvider den til én `PlanDemand` pr. sort (kg-forløbet skaleres med andelen) lige før `planSeason`, så planlæggeren og `commitSeasonPlan` ikke ved noget om sortsdelingen. Overrides (udbytte, uger til høst) ligger pr. sort. Tradeoff-tekster slår sorter med samme label sammen.

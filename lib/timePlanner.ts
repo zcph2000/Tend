@@ -75,6 +75,8 @@ export type Shortfall = {
 export type CropPlan = {
   demandId: string;
   label: string;
+  /** Sorten der er planlagt (en afgrøde kan være delt på flere sorter) */
+  varietyName: string;
   priority: number;
   profile: ResolvedProfile;
   demandKg: number;
@@ -415,6 +417,7 @@ export function planSeason(
     plans.set(row.id, {
       demandId: row.id,
       label: row.label,
+      varietyName: row.variety.name,
       priority: row.priority,
       profile,
       demandKg: r1(demandKg),
@@ -480,9 +483,10 @@ function explainSpaceTradeoffs(crops: CropPlan[], beds: PlanBed[], orderIdx: Map
     const eligibleArea = beds.filter(b => inScope(b.warm)).reduce((s, b) => s + b.lengthM * b.widthM, 0);
     const myOrder = orderIdx.get(c.demandId) ?? 0;
 
-    const usage: { label: string; m2: number }[] = [];
+    const usageByLabel = new Map<string, number>();
     for (const other of crops) {
-      const isSelf = other.demandId === c.demandId;
+      // Andre sorter af samme afgrøde regnes med som afgrøden selv
+      const isSelf = other.label === c.label;
       if (!isSelf && (orderIdx.get(other.demandId) ?? 0) > myOrder) continue; // kom senere — kan ikke have taget pladsen
       let sum = 0, n = 0;
       for (let w = from; w <= to; w++) {
@@ -494,13 +498,17 @@ function explainSpaceTradeoffs(crops: CropPlan[], beds: PlanBed[], orderIdx: Map
         sum += m2; n++;
       }
       const avg = n ? sum / n : 0;
-      if (avg >= 0.5) usage.push({ label: isSelf ? `${other.label} selv` : other.label, m2: avg });
+      if (avg >= 0.5) {
+        const key = isSelf ? `${other.label} selv` : other.label;
+        usageByLabel.set(key, (usageByLabel.get(key) ?? 0) + avg);
+      }
     }
+    const usage = [...usageByLabel].map(([label, m2]) => ({ label, m2 }));
     usage.sort((a, b) => b.m2 - a.m2);
     const top = usage.slice(0, 4).map(u => `${u.label} (${Math.round(u.m2)} m²)`).join(", ");
     const where = spaceIn === "tunnel" ? "polytunnelbedene" : spaceIn === "friland" ? "bedene i fri jord" : "bedene";
     out.push(
-      `${c.label}: ${kg} kg kan ikke dækkes, fordi ${where} (${Math.round(eligibleArea)} m²) er fyldt i uge ${from}–${to}` +
+      `${c.label} (${c.varietyName}): ${kg} kg kan ikke dækkes, fordi ${where} (${Math.round(eligibleArea)} m²) er fyldt i uge ${from}–${to}` +
       (top ? `. Pladsen bruges af: ${top}.` : ".") +
       (spaceIn === "tunnel"
         ? ` Mere ${c.label.toLowerCase()} kræver mere polytunnel-areal, eller at en af de nævnte fylder mindre.` + (c.profile.warm ? "" : " I fri jord kan den ikke nå at blive høstet i den periode.")

@@ -9,6 +9,9 @@ import { useRouter } from "next/navigation";
 import { DA_MONTHS, type VarietyOption, type BedOption } from "@/lib/cropPlanning";
 import { dateToWeek, resolveProfile, spreadKgOverSeason, weekMonth } from "@/lib/cropTiming";
 import { planSeason, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
+import {
+  expandDemand, newRow, setShare, evenShares, candidatesFor, suggestPicks, sharesOf, type DemandRow,
+} from "@/lib/demandVarieties";
 import { toPlanBeds } from "@/lib/planBeds";
 import { commitSeasonPlan } from "@/lib/seasonPlanCommit";
 import { toISODate } from "@/lib/calendarEvents";
@@ -19,11 +22,11 @@ import PlanReview from "./PlanReview";
 
 type Step = "list" | "review";
 
-function totalOf(r: PlanDemand) {
+function totalOf(r: { weeklyKg: Record<number, number> }) {
   return Object.values(r.weeklyKg).reduce((s, x) => s + x, 0);
 }
 
-function demandMonths(r: PlanDemand, year: number): string {
+function demandMonths(r: DemandRow, year: number): string {
   const months = [...new Set(Object.keys(r.weeklyKg).map(Number).filter(w => r.weeklyKg[w] > 0).map(w => weekMonth(year, w)))].sort((a, b) => a - b);
   if (months.length === 0) return "";
   const name = (m: number) => DA_MONTHS[m].slice(0, 3);
@@ -42,7 +45,8 @@ export default function SeasonPlanTool({
   const now = new Date();
   const [year, setYear] = useState(now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear());
   const [step, setStep] = useState<Step>("list");
-  const [demand, setDemand] = useState<PlanDemand[]>([]);
+  const [demand, setDemand] = useState<DemandRow[]>([]);
+  const [planDemand, setPlanDemand] = useState<PlanDemand[]>([]);
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -71,19 +75,22 @@ export default function SeasonPlanTool({
     return v.crop_species?.name_da ?? v.name;
   }
 
+  const varietyById = useMemo(() => new Map(varieties.map(v => [v.id, v])), [varieties]);
+  const firstVariety = (r: DemandRow) => varietyById.get(r.picks[0]?.varietyId) as VarietyOption;
+
   function addVariety(v: VarietyOption) {
     const profile = resolveProfile(labelOf(v), v);
-    setDemand(d => [...d, {
+    setDemand(d => [...d, newRow({
       id: crypto.randomUUID(), label: labelOf(v), variety: v,
       weeklyKg: spreadKgOverSeason(0, v, profile, year), priority: d.length + 1,
-    }]);
+    })]);
     setQuery(""); setShowDropdown(false);
   }
 
   function addMany(rows: { variety: VarietyOption; kg: number }[]) {
     setDemand(d => [
       ...d,
-      ...rows.map((r, i) => ({
+      ...rows.map((r, i) => newRow({
         id: crypto.randomUUID(),
         label: labelOf(r.variety),
         variety: r.variety,
@@ -94,7 +101,7 @@ export default function SeasonPlanTool({
   }
 
   function loadProfile(rows: DemandProfileRow[]) {
-    setDemand(rows.filter(r => r.variety).map((r, i) => ({
+    setDemand(rows.filter(r => r.variety).map((r, i) => newRow({
       id: crypto.randomUUID(), label: r.label, variety: r.variety!, weeklyKg: r.weeklyKg, priority: i + 1,
     })));
   }
@@ -108,13 +115,35 @@ export default function SeasonPlanTool({
         const f = kg / cur;
         return { ...r, weeklyKg: Object.fromEntries(Object.entries(r.weeklyKg).map(([w, x]) => [w, x * f])) };
       }
-      return { ...r, weeklyKg: spreadKgOverSeason(kg, r.variety, resolveProfile(r.label, r.variety), year) };
+      const v = firstVariety(r);
+      return { ...r, weeklyKg: spreadKgOverSeason(kg, v, resolveProfile(r.label, v), year) };
     }));
   }
 
-  function setOverride(id: string, key: "yieldKgPerM2" | "startWeeks", value: string) {
+  function updatePicks(id: string, fn: (picks: DemandRow["picks"]) => DemandRow["picks"]) {
+    setDemand(d => d.map(r => r.id === id ? { ...r, picks: fn(r.picks) } : r));
+  }
+
+  function setOverride(id: string, pickIdx: number, key: "yieldKgPerM2" | "startWeeks", value: string) {
     const n = Number(value.replace(",", "."));
-    setDemand(d => d.map(r => r.id === id ? { ...r, overrides: { ...r.overrides, [key]: n > 0 ? n : undefined } } : r));
+    updatePicks(id, ps => ps.map((p, i) => i === pickIdx ? { ...p, overrides: { ...p.overrides, [key]: n > 0 ? n : undefined } } : p));
+  }
+
+  function addPick(row: DemandRow, varietyId: string) {
+    updatePicks(row.id, ps => evenShares([...ps, { varietyId, weight: 0 }]));
+  }
+
+  function removePick(row: DemandRow, idx: number) {
+    updatePicks(row.id, ps => {
+      if (ps.length <= 1) return ps;
+      const rest = ps.filter((_, i) => i !== idx);
+      const sum = rest.reduce((t, x) => t + x.weight, 0);
+      return rest.map(x => ({ ...x, weight: sum > 0 ? (x.weight / sum) * 100 : 100 / rest.length }));
+    });
+  }
+
+  function changePickVariety(row: DemandRow, idx: number, varietyId: string) {
+    updatePicks(row.id, ps => ps.map((p, i) => i === idx ? { ...p, varietyId, overrides: undefined } : p));
   }
 
   function removeRow(id: string) {
@@ -132,8 +161,9 @@ export default function SeasonPlanTool({
   }
 
   function handleCalculate() {
-    const active = demand.filter(r => totalOf(r) > 0);
+    const active = expandDemand(demand.filter(r => totalOf(r) > 0), varieties);
     const nowWeek = dateToWeek(year, toISODate(new Date()));
+    setPlanDemand(active);
     setPlan(planSeason(active, planBeds.beds, { nowWeek, year }));
     setStep("review");
   }
@@ -143,7 +173,7 @@ export default function SeasonPlanTool({
     setSaving(true); setSaveError(null);
     const supabase = createClient();
     const bedNames = new Map(planBeds.beds.map(b => [b.id, b.name]));
-    const res = await commitSeasonPlan(supabase, { farmId, year, crops: plan.crops, demand, bedNames });
+    const res = await commitSeasonPlan(supabase, { farmId, year, crops: plan.crops, demand: planDemand, bedNames });
     setSaving(false);
     if (res.error) { setSaveError(res.error); return; }
     router.push("/farming/beds");
@@ -214,8 +244,14 @@ export default function SeasonPlanTool({
             </p>
             <div className="divide-y divide-white/5">
               {demand.map((row, i) => {
-                const profile = resolveProfile(row.label, row.variety);
+                const v0 = firstVariety(row);
+                if (!v0) return null;
+                const profile = resolveProfile(row.label, v0);
                 const open = editing === row.id;
+                const shares = sharesOf(row.picks);
+                const total = totalOf(row);
+                const cands = candidatesFor(row, varieties);
+                const unused = cands.filter(c => !row.picks.some(p => p.varietyId === c.id));
                 return (
                   <div key={row.id} className="px-4 py-3 space-y-2">
                     <div className="flex items-center gap-3">
@@ -226,41 +262,97 @@ export default function SeasonPlanTool({
                           className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors"><ArrowDown size={13} /></button>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm text-earth-100 truncate">{row.label} · {row.variety.name}</p>
+                        <p className="text-sm text-earth-100 truncate">
+                          {row.label} · {row.picks.length === 1
+                            ? v0.name
+                            : row.picks.map((p, k) => `${varietyById.get(p.varietyId)?.name ?? "?"} ${Math.round(shares[k] * 100)} %`).join(", ")}
+                        </p>
                         <p className="text-[10px] text-earth-500">
                           {demandMonths(row, year) || "ingen mængde endnu"}
                           {profile.warm && " · polytunnel"}
-                          {" · "}{(row.overrides?.yieldKgPerM2 ?? profile.yieldKgPerM2).toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m²
+                          {row.picks.length > 1 && ` · ${row.picks.length} sorter`}
                         </p>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <input type="number" min="0" step="1" className="input w-20 px-2 text-xs text-right"
-                          value={Math.round(totalOf(row) * 10) / 10 || ""} placeholder="kg"
+                          value={Math.round(total * 10) / 10 || ""} placeholder="kg"
                           onChange={e => setTotal(row.id, Math.max(0, Number(e.target.value) || 0))} />
                         <span className="text-[10px] text-earth-500">kg</span>
                       </div>
                       <button type="button" onClick={() => setEditing(open ? null : row.id)}
-                        className="text-earth-600 hover:text-earth-200 transition-colors flex-shrink-0" title="Ret udbytte og tid til høst">
+                        className="text-earth-600 hover:text-earth-200 transition-colors flex-shrink-0" title="Vælg sorter og ret tal">
                         <SlidersHorizontal size={14} />
                       </button>
                       <button type="button" onClick={() => removeRow(row.id)}
                         className="text-earth-600 hover:text-red-400 transition-colors flex-shrink-0"><Trash2 size={14} /></button>
                     </div>
                     {open && (
-                      <div className="grid grid-cols-2 gap-2 pl-8">
-                        <div>
-                          <label className="label text-[9px]">Udbytte, kg pr. m²</label>
-                          <input className="input w-full text-xs py-1.5" inputMode="decimal"
-                            placeholder={String(Math.round(profile.yieldKgPerM2 * 10) / 10)}
-                            value={row.overrides?.yieldKgPerM2 ?? ""} onChange={e => setOverride(row.id, "yieldKgPerM2", e.target.value)} />
-                          <p className="text-[9px] text-earth-600 mt-0.5">{profile.sources.yield === "database" ? "fra databasen" : "standardværdi"}</p>
-                        </div>
-                        <div>
-                          <label className="label text-[9px]">Uger fra plantning til høst</label>
-                          <input className="input w-full text-xs py-1.5" inputMode="numeric"
-                            placeholder={String(profile.startWeeks)}
-                            value={row.overrides?.startWeeks ?? ""} onChange={e => setOverride(row.id, "startWeeks", e.target.value)} />
-                          <p className="text-[9px] text-earth-600 mt-0.5">{profile.sources.timing === "database" ? "fra databasen" : "standardværdi"}</p>
+                      <div className="pl-8 space-y-3">
+                        {row.picks.map((p, k) => {
+                          const v = varietyById.get(p.varietyId);
+                          if (!v) return null;
+                          const prof = resolveProfile(row.label, v);
+                          const ov = p.overrides;
+                          return (
+                            <div key={p.varietyId + k} className="rounded-xl p-2.5 space-y-2" style={{ background: "rgba(255,255,255,0.03)" }}>
+                              <div className="flex items-center gap-2">
+                                <select className="input flex-1 min-w-0 text-xs py-1.5" value={p.varietyId}
+                                  onChange={e => changePickVariety(row, k, e.target.value)}>
+                                  {cands.filter(c => c.id === p.varietyId || !row.picks.some(x => x.varietyId === c.id)).map(c => (
+                                    <option key={c.id} value={c.id}>{c.name}</option>
+                                  ))}
+                                </select>
+                                {row.picks.length > 1 && (
+                                  <>
+                                    <input type="number" min="0" max="100" step="5" className="input w-16 px-2 text-xs text-right"
+                                      value={Math.round(shares[k] * 100)}
+                                      onChange={e => updatePicks(row.id, ps => setShare(ps, k, Number(e.target.value) || 0))} />
+                                    <span className="text-[10px] text-earth-500 w-14">% · {Math.round(total * shares[k] * 10) / 10} kg</span>
+                                    <button type="button" onClick={() => removePick(row, k)}
+                                      className="text-earth-600 hover:text-red-400 transition-colors flex-shrink-0"><Trash2 size={13} /></button>
+                                  </>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-earth-500">
+                                {(ov?.yieldKgPerM2 ?? prof.yieldKgPerM2).toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m²
+                                {" · "}{ov?.startWeeks ?? prof.startWeeks} uger til høst
+                                {v.row_spacing_cm && v.plant_spacing_cm ? ` · ${v.row_spacing_cm}×${v.plant_spacing_cm} cm` : ""}
+                                {v.harvest_from_month ? ` · høst ${DA_MONTHS[v.harvest_from_month].slice(0, 3)}–${DA_MONTHS[v.harvest_to_month ?? v.harvest_from_month].slice(0, 3)}` : ""}
+                              </p>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="label text-[9px]">Udbytte, kg pr. m²</label>
+                                  <input className="input w-full text-xs py-1.5" inputMode="decimal"
+                                    placeholder={String(Math.round(prof.yieldKgPerM2 * 10) / 10)}
+                                    value={ov?.yieldKgPerM2 ?? ""} onChange={e => setOverride(row.id, k, "yieldKgPerM2", e.target.value)} />
+                                  <p className="text-[9px] text-earth-600 mt-0.5">{prof.sources.yield === "database" ? "fra databasen" : "standardværdi"}</p>
+                                </div>
+                                <div>
+                                  <label className="label text-[9px]">Uger fra plantning til høst</label>
+                                  <input className="input w-full text-xs py-1.5" inputMode="numeric"
+                                    placeholder={String(prof.startWeeks)}
+                                    value={ov?.startWeeks ?? ""} onChange={e => setOverride(row.id, k, "startWeeks", e.target.value)} />
+                                  <p className="text-[9px] text-earth-600 mt-0.5">{prof.sources.timing === "database" ? "fra databasen" : "standardværdi"}</p>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {unused.length > 0 && (
+                            <select className="input text-xs py-1.5" value="" onChange={e => e.target.value && addPick(row, e.target.value)}>
+                              <option value="">+ Tilføj sort…</option>
+                              {unused.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                          )}
+                          {row.picks.length > 1 && (
+                            <button type="button" className="text-[11px] text-earth-400 hover:text-earth-200 underline"
+                              onClick={() => updatePicks(row.id, ps => evenShares(ps))}>Fordel ligeligt</button>
+                          )}
+                          {cands.length > 1 && (
+                            <button type="button" className="text-[11px] text-earth-400 hover:text-earth-200 underline"
+                              onClick={() => updatePicks(row.id, () => suggestPicks(row, varieties))}>Foreslå sorter</button>
+                          )}
                         </div>
                       </div>
                     )}

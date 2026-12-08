@@ -1,0 +1,106 @@
+import type { VarietyOption } from "@/lib/cropPlanning";
+import type { PlanDemand } from "@/lib/timePlanner";
+import { pickDefaultVariety, readinessOf } from "@/lib/bulkDemand";
+
+/** En sort valgt til en afgrøde i behovslisten, med dens andel af afgrødens samlede kg. */
+export type VarietyPick = {
+  varietyId: string;
+  /** Relativ vægt — normaliseres til procent ved brug */
+  weight: number;
+  overrides?: { yieldKgPerM2?: number; startWeeks?: number };
+};
+
+/** En række i behovslisten: én afgrøde med et samlet kg-forløb, delt på en eller flere sorter. */
+export type DemandRow = {
+  id: string;
+  label: string;
+  speciesName: string | null;
+  /** kg pr. uge for hele afgrøden (summen af alle sorter) */
+  weeklyKg: Record<number, number>;
+  priority: number;
+  picks: VarietyPick[];
+};
+
+export function sharesOf(picks: VarietyPick[]): number[] {
+  const total = picks.reduce((s, p) => s + Math.max(0, p.weight), 0);
+  if (total <= 0) return picks.map(() => 1 / Math.max(1, picks.length));
+  return picks.map(p => Math.max(0, p.weight) / total);
+}
+
+/** Sætter én sorts andel (0-100 %) og skalerer de øvrige proportionalt, så summen forbliver 100 %. */
+export function setShare(picks: VarietyPick[], index: number, pct: number): VarietyPick[] {
+  if (picks.length === 1) return picks.map(p => ({ ...p, weight: 100 }));
+  const target = Math.min(100, Math.max(0, pct));
+  const others = picks.filter((_, i) => i !== index);
+  const otherSum = others.reduce((s, p) => s + p.weight, 0);
+  return picks.map((p, i) => {
+    if (i === index) return { ...p, weight: target };
+    return { ...p, weight: otherSum > 0 ? (p.weight / otherSum) * (100 - target) : (100 - target) / others.length };
+  });
+}
+
+export function evenShares(picks: VarietyPick[]): VarietyPick[] {
+  return picks.map(p => ({ ...p, weight: 100 / picks.length }));
+}
+
+/** Sorter af samme art som rækken (eller kun den valgte, hvis arten er ukendt). */
+export function candidatesFor(row: DemandRow, varieties: VarietyOption[]): VarietyOption[] {
+  if (!row.speciesName) return varieties.filter(v => row.picks.some(p => p.varietyId === v.id));
+  return varieties.filter(v => v.crop_species?.name_da === row.speciesName)
+    .sort((a, b) => a.name.localeCompare(b.name, "da"));
+}
+
+/** De bedst dokumenterede sorter af arten, ligeligt fordelt — et udgangspunkt til at justere. */
+export function suggestPicks(row: DemandRow, varieties: VarietyOption[], count = 4): VarietyPick[] {
+  const score = (v: VarietyOption) => {
+    const r = readinessOf(v);
+    return (r.yieldOk ? 4 : 0) + (r.datesOk ? 3 : 0) + (r.ownYield ? 1 : 0) + (v.days_to_harvest_transplant ? 1 : 0);
+  };
+  const top = candidatesFor(row, varieties)
+    .filter(v => readinessOf(v).yieldOk)
+    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, "da"))
+    .slice(0, count);
+  if (top.length === 0) return row.picks;
+  return top.map(v => ({ varietyId: v.id, weight: 100 / top.length }));
+}
+
+/** Opretter en række med én sort (valgt automatisk, hvis ingen er angivet). */
+export function newRow(
+  args: { id: string; label: string; weeklyKg: Record<number, number>; priority: number; variety: VarietyOption }
+): DemandRow {
+  return {
+    id: args.id, label: args.label, speciesName: args.variety.crop_species?.name_da ?? null,
+    weeklyKg: args.weeklyKg, priority: args.priority,
+    picks: [{ varietyId: args.variety.id, weight: 100 }],
+  };
+}
+
+export function defaultVarietyFor(speciesName: string | null, varieties: VarietyOption[]): VarietyOption | null {
+  return pickDefaultVariety(speciesName ? varieties.filter(v => v.crop_species?.name_da === speciesName) : []);
+}
+
+/**
+ * Udvider rækkerne til én PlanDemand pr. sort: kg-forløbet skaleres med sortens andel, så hver sort
+ * planlægges med sin egen afstand, tid til høst, udbytte og høstmåneder. Sorter med 0 % udelades.
+ */
+export function expandDemand(rows: DemandRow[], varieties: VarietyOption[]): PlanDemand[] {
+  const byId = new Map(varieties.map(v => [v.id, v]));
+  const out: PlanDemand[] = [];
+  for (const row of rows) {
+    const shares = sharesOf(row.picks);
+    row.picks.forEach((p, i) => {
+      const v = byId.get(p.varietyId);
+      if (!v || shares[i] <= 0.0005) return;
+      out.push({
+        id: row.picks.length === 1 ? row.id : `${row.id}:${p.varietyId}`,
+        label: row.label,
+        variety: v,
+        weeklyKg: Object.fromEntries(Object.entries(row.weeklyKg).map(([w, kg]) => [w, kg * shares[i]])),
+        priority: 0,
+        overrides: p.overrides,
+      });
+    });
+  }
+  // Prioriteten følger rækkefølgen, så sorterne af samme afgrøde ligger lige efter hinanden
+  return out.map((d, i) => ({ ...d, priority: i + 1 }));
+}
