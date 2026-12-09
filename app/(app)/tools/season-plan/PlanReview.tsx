@@ -104,18 +104,32 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
           Dækker {fmtKg(plan.totalSuppliedKg)} af {fmtKg(plan.totalDemandKg)} kg ({pct} %) med {plan.crops.reduce((s, c) => s + c.batches.length, 0)} partier
           fordelt over sæsonen.
         </p>
-        <p className="text-[11px] text-earth-500">
+        <details className="group">
+          <summary className="list-none cursor-pointer text-[11px] text-earth-400 hover:text-earth-200 select-none">
+            <span className="group-open:hidden">Om beregningen ›</span><span className="hidden group-open:inline">Skjul ‹</span>
+          </summary>
+        <p className="text-[11px] text-earth-500 mt-1">
           Mest optaget {Math.round(plan.peakUtilization * 100)} % af de {Math.round(plan.areaAvailableM2)} m² bede
           {plan.peakUtilization > 0 && <> i {weekLabel(plan.peakUtilizationWeek)} ({monthName(year, plan.peakUtilizationWeek)})</>}.
           Behovet er samlet kg for sæsonen, fordelt jævnt over afgrødens høstperiode — resten køber restauranten ind som hidtil, eller det fryses, syltes og bruges i andet.
         </p>
+        </details>
       </div>
 
       {plan.tradeoffs.length > 0 && (
         <div className="rounded-2xl p-4 space-y-2" style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)" }}>
           <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#fbbf24" }}>Hvor pladsen er knap</p>
-          {plan.tradeoffs.slice(0, 6).map((t, i) => <p key={i} className="text-[12px] text-earth-200 leading-snug">{t}</p>)}
-          {plan.tradeoffs.length > 6 && <p className="text-[11px] text-earth-500">… og {plan.tradeoffs.length - 6} flere afgrøder med samme problem.</p>}
+          {plan.tradeoffs.slice(0, 2).map((t, i) => <p key={i} className="text-[12px] text-earth-200 leading-snug">{t}</p>)}
+          {plan.tradeoffs.length > 2 && (
+            <details className="group">
+              <summary className="list-none cursor-pointer text-[11px] text-earth-400 hover:text-earth-200 select-none">
+                <span className="group-open:hidden">Vis {plan.tradeoffs.length - 2} flere ›</span><span className="hidden group-open:inline">Skjul ‹</span>
+              </summary>
+              <div className="space-y-2 mt-2">
+                {plan.tradeoffs.slice(2).map((t, i) => <p key={i} className="text-[12px] text-earth-200 leading-snug">{t}</p>)}
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -123,22 +137,32 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
         {plan.crops.map(c => {
           const st = coverageStyle(c.coveragePct);
           return (
-            <div key={c.demandId} className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-earth-100">{c.label} <span className="font-normal text-earth-400">· {c.varietyName}</span></p>
-                  <p className="text-[11px] text-earth-500">
-                    Behov {fmtKg(c.demandKg)} kg
-                    {c.batches.length > 0 && <> · {groupRounds(c.batches).length} {groupRounds(c.batches).length === 1 ? "såning" : "såninger"} · {Math.round(c.areaM2)} m² · {c.plants} planter</>}
-                    {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
-                  </p>
+            <details key={c.demandId} className="group rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              <summary className="list-none cursor-pointer select-none">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-earth-100">{c.label} <span className="font-normal text-earth-400">· {c.varietyName}</span></p>
+                    <p className="text-[11px] text-earth-400 mt-0.5">
+                      Behov {fmtKg(c.demandKg)} kg
+                      {c.batches.length > 0 && <> · {groupRounds(c.batches).length} {groupRounds(c.batches).length === 1 ? "såning" : "såninger"}</>}
+                      {c.shortfalls.length > 0 && <span style={{ color: "#fbbf24" }}> · {fmtKg(c.shortfalls.reduce((n, x) => n + x.kg, 0))} kg mangler</span>}
+                    </p>
+                  </div>
+                  <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: st.bg, color: st.fg }}>
+                    {c.coveragePct >= 95 ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
+                    {c.coveragePct} %
+                  </span>
                 </div>
-                <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: st.bg, color: st.fg }}>
-                  {c.coveragePct >= 95 ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
-                  {c.coveragePct} % dækket
-                </span>
-              </div>
+                <p className="text-[11px] text-earth-500 mt-1.5">
+                  <span className="group-open:hidden">Vis detaljer ›</span><span className="hidden group-open:inline">Skjul detaljer ‹</span>
+                </p>
+              </summary>
 
+              <div className="space-y-3 mt-3">
+              <p className="text-[11px] text-earth-500">
+                {c.batches.length > 0 && <>{Math.round(c.areaM2)} m² · {c.plants} planter</>}
+                {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
+              </p>
               <MonthBars crop={c} year={year} />
               <p className="text-[9px] text-earth-600 -mt-1.5">Grå = behov · grøn = forventet høst</p>
 
@@ -179,7 +203,8 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
                 {" "}{c.profile.startWeeks} uger til høst ({c.profile.sources.timing === "database" ? "fra databasen" : "standardværdi"})
                 {c.profile.generic && " · ingen kendt dyrkningsprofil, generiske tal brugt"}
               </p>
-            </div>
+              </div>
+            </details>
           );
         })}
       </div>

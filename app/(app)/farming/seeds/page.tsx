@@ -60,63 +60,77 @@ export default async function FroPage() {
         </p>
       </div>
 
-      {/* Indkøbsliste */}
+      {/* Indkøbsliste — åben, når der er noget at købe */}
       {shoppingList.length > 0 && (
-        <div className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">Indkøbsliste</p>
-              <p className="text-[11px] text-earth-500 mt-0.5">
-                Frø til planlagte plantninger (+30% spiringsbuffer), minus det du har i lageret
-              </p>
-            </div>
-            {copyText && <CopyListButton text={copyText} />}
-          </div>
+        <details className="card group" open={toBuyLines.length > 0}>
+          <summary className="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
+            <span>
+              <span className="block text-sm font-semibold text-earth-100">
+                Indkøbsliste{toBuyLines.length > 0 ? ` (${toBuyLines.length})` : ""}
+              </span>
+              <span className="block text-[11px] text-earth-400 mt-0.5">
+                {toBuyLines.length === 0 ? "Alt er dækket af lageret" : "Frø til planlagte plantninger, minus lageret"}
+              </span>
+            </span>
+            <span className="text-earth-400 text-xs flex-shrink-0">
+              <span className="group-open:hidden">Vis ›</span>
+              <span className="hidden group-open:inline">Skjul ‹</span>
+            </span>
+          </summary>
 
-          {toBuyLines.length === 0 ? (
-            <p className="text-sm" style={{ color: "#a3e635" }}>Alle planlagte plantninger er dækket af dit lager.</p>
-          ) : (
+          <div className="mt-3 space-y-2">
+            {copyText && <div className="flex justify-end"><CopyListButton text={copyText} /></div>}
+
             <div className="divide-y divide-white/5">
               {toBuyLines.map((l) => (
-                <div key={l.key} className="py-2 first:pt-0 last:pb-0">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="text-sm text-earth-100">{l.label}</p>
-                    {l.seedsNeeded > 0 ? (
-                      <p className="text-sm font-semibold flex-shrink-0" style={{ color: "#a3e635" }}>{l.toBuy} frø</p>
-                    ) : (
-                      <p className="text-sm flex-shrink-0" style={{ color: "#fbbf24" }}>antal ukendt</p>
+                <details key={l.key} className="group/line py-2 first:pt-0 last:pb-0">
+                  <summary className="list-none cursor-pointer select-none">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-sm text-earth-100">{l.label}</p>
+                      {l.seedsNeeded > 0 ? (
+                        <p className="text-sm font-semibold flex-shrink-0" style={{ color: "#a3e635" }}>{l.toBuy} frø</p>
+                      ) : (
+                        <p className="text-sm flex-shrink-0" style={{ color: "#fbbf24" }}>antal ukendt</p>
+                      )}
+                    </div>
+                    {(l.buyBy || l.missingQuantity > 0) && (
+                      <p className="text-[11px] text-earth-400 mt-0.5">
+                        {l.buyBy ? `køb senest ${fmtBuyBy(l.buyBy)}` : ""}
+                        {l.buyBy && l.missingQuantity > 0 ? " · " : ""}
+                        {l.missingQuantity > 0 ? <span style={{ color: "#fbbf24" }}>mangler antal på {l.missingQuantity} plantning{l.missingQuantity > 1 ? "er" : ""}</span> : null}
+                      </p>
                     )}
-                  </div>
-                  <p className="text-[11px] text-earth-500 mt-0.5">
+                  </summary>
+                  <p className="text-[11px] text-earth-400 mt-1">
                     {l.plants} planter × 1,3 = {l.seedsNeeded} frø
                     {l.stockSeeds > 0 && ` · har ${l.stockSeeds} på lager`}
                     {l.stockOnlyInGrams && ` · har ${l.stockGrams} g på lager (kan ikke omregnes til antal — tjek om det rækker)`}
-                    {l.buyBy && ` · køb senest ${fmtBuyBy(l.buyBy)}`}
                   </p>
-                  {l.missingQuantity > 0 && (
-                    <p className="text-[11px] mt-0.5" style={{ color: "#fbbf24" }}>
-                      {l.missingQuantity} plantning{l.missingQuantity > 1 ? "er" : ""} mangler antal planter — behovet er undervurderet
-                    </p>
-                  )}
-                </div>
+                </details>
               ))}
             </div>
-          )}
 
-          {coveredLines.length > 0 && (
-            <p className="text-[11px] text-earth-500">
-              Dækket af lageret: {coveredLines.map(l => l.label).join(", ")}
-            </p>
-          )}
-          <p className="text-[10px] text-earth-600">Har du købt frø, så læg dem i lageret nedenfor — så forsvinder de fra listen.</p>
-        </div>
+            {coveredLines.length > 0 && (
+              <p className="text-[11px] text-earth-500">Dækket af lageret: {coveredLines.map(l => l.label).join(", ")}</p>
+            )}
+            <p className="text-[10px] text-earth-600">Har du købt frø, så læg dem i lageret nedenfor — så forsvinder de fra listen.</p>
+          </div>
+        </details>
       )}
 
-      {/* Kan sås nu */}
+      {/* Kan sås nu — lukket som standard */}
       {sowableNow.length > 0 && (
-        <div className="card space-y-2">
-          <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">Kan sås nu ({MONTHS[currentMonth]})</p>
-          <div className="space-y-1">
+        <details className="card group">
+          <summary className="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
+            <span className="text-sm font-semibold text-earth-100">
+              Kan sås nu ({MONTHS[currentMonth]}) <span className="text-earth-400 font-normal">· {sowableNow.length}</span>
+            </span>
+            <span className="text-earth-400 text-xs flex-shrink-0">
+              <span className="group-open:hidden">Vis ›</span>
+              <span className="hidden group-open:inline">Skjul ‹</span>
+            </span>
+          </summary>
+          <div className="space-y-1 mt-3">
             {sowableNow.map((s) => (
               <div key={s.id} className="flex items-center justify-between">
                 <p className="text-sm text-earth-100">
@@ -128,39 +142,47 @@ export default async function FroPage() {
               </div>
             ))}
           </div>
-        </div>
+        </details>
       )}
 
-      {/* Lager */}
+      {/* Lager — lukket som standard; hver række viser det vigtigste, resten ved tryk */}
       {(seeds ?? []).length > 0 && (
-        <div>
-          <h2 className="font-semibold text-earth-100 text-sm mb-2">Frølager</h2>
-          <div className="space-y-2">
+        <details className="card group">
+          <summary className="list-none cursor-pointer flex items-center justify-between gap-3 select-none">
+            <span className="text-sm font-semibold text-earth-100">
+              Frølager <span className="text-earth-400 font-normal">· {(seeds ?? []).length}</span>
+            </span>
+            <span className="text-earth-400 text-xs flex-shrink-0">
+              <span className="group-open:hidden">Vis ›</span>
+              <span className="hidden group-open:inline">Skjul ‹</span>
+            </span>
+          </summary>
+          <div className="mt-3 divide-y divide-white/5">
             {(seeds ?? []).map((s) => (
-              <div key={s.id} className="card py-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium text-earth-100">
-                      {s.crop_name}
-                      {s.variety ? <span className="text-earth-400 font-normal"> · {s.variety}</span> : null}
-                    </p>
-                    <div className="flex flex-wrap gap-3 mt-1 text-xs text-earth-400">
-                      {s.quantity_g && <span>{s.quantity_g} g</span>}
-                      {s.quantity_seeds && <span>{s.quantity_seeds} frø</span>}
-                      {s.supplier && <span>{s.supplier}</span>}
-                      {s.best_before_year && <span>Bedst før {s.best_before_year}</span>}
-                      {s.germination_rate_pct && <span>{s.germination_rate_pct}% spiring</span>}
-                      {s.sowing_from_month && s.sowing_to_month && (
-                        <span>Såes {MONTHS[s.sowing_from_month]}–{MONTHS[s.sowing_to_month]}</span>
-                      )}
-                    </div>
-                    {s.notes && <p className="text-xs text-earth-500 mt-1">{s.notes}</p>}
-                  </div>
+              <details key={s.id} className="py-2 first:pt-0 last:pb-0">
+                <summary className="list-none cursor-pointer select-none flex items-baseline justify-between gap-3">
+                  <p className="text-sm font-medium text-earth-100">
+                    {s.crop_name}
+                    {s.variety ? <span className="text-earth-400 font-normal"> · {s.variety}</span> : null}
+                  </p>
+                  <span className="text-xs text-earth-400 flex-shrink-0">
+                    {s.quantity_seeds ? `${s.quantity_seeds} frø` : s.quantity_g ? `${s.quantity_g} g` : ""}
+                  </span>
+                </summary>
+                <div className="flex flex-wrap gap-3 mt-1 text-xs text-earth-400">
+                  {s.quantity_g && s.quantity_seeds && <span>{s.quantity_g} g</span>}
+                  {s.supplier && <span>{s.supplier}</span>}
+                  {s.best_before_year && <span>Bedst før {s.best_before_year}</span>}
+                  {s.germination_rate_pct && <span>{s.germination_rate_pct}% spiring</span>}
+                  {s.sowing_from_month && s.sowing_to_month && (
+                    <span>Såes {MONTHS[s.sowing_from_month]}–{MONTHS[s.sowing_to_month]}</span>
+                  )}
                 </div>
-              </div>
+                {s.notes && <p className="text-xs text-earth-500 mt-1">{s.notes}</p>}
+              </details>
             ))}
           </div>
-        </div>
+        </details>
       )}
 
       <AddSeedForm farmId={farm?.id ?? ""} varieties={(varieties as any) ?? []} />
