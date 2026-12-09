@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import CheckTaskButton from "@/app/(app)/operations/CheckTaskButton";
+import HowTo from "@/components/ui/HowTo";
 
 export type ListTask = {
   id: string;
@@ -19,7 +20,7 @@ function fmt(d: string) {
 }
 
 /** Ventende opgaver: det forfaldne og de næste få vises, resten ligger bag "Vis alle". */
-export default function TaskList({ tasks, initialCount = 5 }: { tasks: ListTask[]; initialCount?: number }) {
+export default function TaskList({ tasks, howTos = {}, initialCount = 5 }: { tasks: ListTask[]; howTos?: Record<string, string>; initialCount?: number }) {
   const [all, setAll] = useState(false);
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -42,6 +43,7 @@ export default function TaskList({ tasks, initialCount = 5 }: { tasks: ListTask[
               {t.estimated_minutes ? ` · ~${t.estimated_minutes} min` : ""}
             </p>
             {t.notes && <p className="text-[11px] text-earth-400 mt-0.5 italic whitespace-pre-line">{t.notes}</p>}
+            <HowTo text={howTos[t.id]} />
           </div>
         </div>
       ))}

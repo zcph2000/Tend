@@ -38,7 +38,7 @@ export default function CheckTaskButton({
   const [mode, setMode] = useState<"idle" | "minutes" | "cost" | "dateAndMinutes">("idle");
   const [minutes, setMinutes] = useState("");
   const [cost, setCost] = useState("");
-  const [actualDate, setActualDate] = useState(() => dueDate ?? todayISO());
+  const [actualDate, setActualDate] = useState(() => (dueDate && dueDate > todayISO() ? dueDate : todayISO()));
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const router = useRouter();
   const supabase = createClient();

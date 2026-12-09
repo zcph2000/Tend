@@ -1,3 +1,4 @@
+import { fetchHowTos } from "@/lib/plantingHowTo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { daysSince, getGrazingRecommendation } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ export type CalEvent = {
   taskType?: string | null;
   estimatedMinutes?: number | null;
   estimatedCostDkk?: number | null;
+  howTo?: string;
 };
 
 /**
@@ -132,6 +134,7 @@ export async function getCalendarEvents(
   }
 
   // Manuelle/planlagte opgaver — inkl. periode-opgaver via due_date_end
+  const howTos = await fetchHowTos(supabase, farmTasks ?? []);
   for (const t of farmTasks ?? []) {
     if (!t.due_date) continue;
     events.push({
@@ -145,6 +148,7 @@ export async function getCalendarEvents(
       taskType: t.task_type,
       estimatedMinutes: t.estimated_minutes,
       estimatedCostDkk: t.estimated_cost_dkk,
+      howTo: howTos[t.id],
     });
   }
 

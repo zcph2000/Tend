@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ArrowLeft, CheckCircle, RefreshCw, Scissors, Sprout, ClipboardList, Euro, Shovel, PawPrint } from "lucide-react";
 import { getCalendarEvents, startOfDay, addDays, isSameDay, toISODate, type CalEvent } from "@/lib/calendarEvents";
+import HowTo from "@/components/ui/HowTo";
 import CheckTaskButton from "../../CheckTaskButton";
 import AddTaskForm from "../AddTaskForm";
 
@@ -123,6 +124,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
       )}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-earth-50 leading-tight">{ev.label}</p>
+        <HowTo text={ev.howTo} />
         {(ev.sub || ev.estimatedMinutes || ev.estimatedCostDkk || isRange) && (
           <p className="text-xs text-earth-300 mt-0.5 whitespace-pre-line">
             {isRange && `Dag ${dayNumber} af ${totalDays}`}

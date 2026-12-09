@@ -5,6 +5,8 @@ import {
   RefreshCw, PawPrint, Leaf, Sprout, Calendar, CheckCircle,
   ChevronRight, Scissors, Shovel, ClipboardList, Euro, BarChart2,
 } from "lucide-react";
+import HowTo from "@/components/ui/HowTo";
+import { fetchHowTos } from "@/lib/plantingHowTo";
 import CheckTaskButton from "./CheckTaskButton";
 
 const DA_DAYS   = ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"];
@@ -53,6 +55,7 @@ type UnifiedTask = {
   estimatedCostDkk?: number | null;
   bedPlantingId?: string | null;
   dueDate?: string | null;
+  howTo?: string;
 };
 
 export default async function DriftPage() {
@@ -179,6 +182,7 @@ export default async function DriftPage() {
   }
 
   // 3. Manual farm_tasks
+  const howTos = await fetchHowTos(supabase, farmTasks ?? []);
   for (const t of farmTasks ?? []) {
     const du = t.due_date ? daysUntil(t.due_date, today) : 99;
     allTasks.push({
@@ -198,6 +202,7 @@ export default async function DriftPage() {
       estimatedCostDkk: t.estimated_cost_dkk,
       bedPlantingId: t.bed_planting_id,
       dueDate: t.due_date,
+      howTo: howTos[t.id],
     });
   }
 
@@ -365,6 +370,7 @@ function TaskRow({ task, today: isToday }: { task: UnifiedTask; today: boolean }
         {task.sub && (
           <p className="text-xs text-earth-300 mt-0.5 leading-snug whitespace-pre-line">{task.sub}</p>
         )}
+        <HowTo text={task.howTo} />
       </div>
 
       {task.urgent && isToday && (

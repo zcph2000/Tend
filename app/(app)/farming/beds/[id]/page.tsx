@@ -10,6 +10,7 @@ import KompostForm from "./KompostForm";
 import AreaTaskForm from "../AreaTaskForm";
 import SeriesTaskGroup from "../SeriesTaskGroup";
 import TaskList from "../TaskList";
+import { fetchHowTos } from "@/lib/plantingHowTo";
 import CheckTaskButton from "@/app/(app)/operations/CheckTaskButton";
 import { type PlantingZone } from "@/lib/bedPlantingLayout";
 
@@ -102,6 +103,8 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
     .or(bedTaskFilter)
     .order("due_date", { ascending: true, nullsFirst: false });
   const pendingBedTasks = (bedTasks ?? []).filter(t => t.status === "pending" && !t.series_id);
+
+  const howTos = await fetchHowTos(supabase, pendingBedTasks);
 
   const seriesIds = [...new Set((bedTasks ?? []).map(t => t.series_id).filter((v): v is string => !!v))];
   const { data: bedSeries } = seriesIds.length > 0
@@ -245,7 +248,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
         {pendingBedTasks.length === 0 && (bedSeries ?? []).length === 0 ? (
           <p className="text-xs text-earth-600">Ingen ventende opgaver for dette bed</p>
         ) : (
-          <TaskList tasks={pendingBedTasks as any} />
+          <TaskList tasks={pendingBedTasks as any} howTos={howTos} />
         )}
 
         <AreaTaskForm
@@ -273,8 +276,6 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
           </h2>
           {activeZones.length > 0 ? (
             <BedTimeView
-              bedLengthM={bedLengthM}
-              bedWidthM={bedWidthM}
               items={active.map((p, i) => ({ zone: activeZones[i], ...plantingSpan(p as any) }))}
             />
           ) : (

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import BedLayoutSVG from "./BedLayoutSVG";
 import SeasonStrip, { type StripRow } from "../SeasonStrip";
 import { zoneColor, type PlantingZone } from "@/lib/bedPlantingLayout";
 import { activeInMonth, defaultMonth, monthLabel, shortDate } from "@/lib/plantingTimeline";
@@ -9,14 +8,12 @@ import { activeInMonth, defaultMonth, monthLabel, shortDate } from "@/lib/planti
 export type TimedZone = { zone: PlantingZone; start: string | null; end: string | null };
 
 /**
- * Bedvisning med tid: sæsonlinjen øverst viser hvornår hvad står i bedet, og tegningen viser kun
- * det, der står i bedet i den valgte måned — så partier efter hinanden ikke tegnes oven i hinanden.
+ * Bedvisning med tid: sæsonlinjen viser hvornår hvad står i bedet, og listen under viser kun det, der står der i den valgte måned.
+ * Afstande og antal ligger på så-/udplantningsopgaven, ikke her.
  */
 export default function BedTimeView({
-  bedLengthM, bedWidthM, items,
+  items,
 }: {
-  bedLengthM: number;
-  bedWidthM: number;
   items: TimedZone[];
 }) {
   const now = new Date();
@@ -50,11 +47,7 @@ export default function BedTimeView({
         </p>
       )}
 
-      {visible.length > 0 ? (
-        <BedLayoutSVG bedLengthM={bedLengthM} bedWidthM={bedWidthM} zones={visible.map(v => v.zone)} />
-      ) : (
-        <p className="text-xs text-earth-600">Bedet er tomt i denne måned.</p>
-      )}
+      {visible.length === 0 && <p className="text-xs text-earth-600">Bedet er tomt i denne måned.</p>}
 
       {visible.length > 0 && (
         <div className="flex flex-wrap gap-2 pt-1">
