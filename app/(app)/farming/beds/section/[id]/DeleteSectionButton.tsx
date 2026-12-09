@@ -49,7 +49,7 @@ export default function DeleteSectionButton({
         type="button"
         onClick={() => setConfirming(true)}
         className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg transition-colors flex-shrink-0"
-        style={{ color: "#f87171", background: "rgba(239,68,68,0.1)" }}
+        style={{ color: "#b91c1c", background: "rgba(239,68,68,0.1)" }}
       >
         <Trash2 size={11} />Slet sektion
       </button>
@@ -67,14 +67,14 @@ export default function DeleteSectionButton({
       <p className="text-xs text-earth-100">
         Sletter {parts.join(", ")} permanent. Høstlog og udgifter bevares i Økonomi, men mister koblingen til afgrøden. Kan ikke fortrydes.
       </p>
-      {error && <p className="text-[11px]" style={{ color: "#f87171" }}>{error}</p>}
+      {error && <p className="text-[11px]" style={{ color: "#b91c1c" }}>{error}</p>}
       <div className="flex gap-2">
         <button
           type="button"
           onClick={() => setConfirming(false)}
           disabled={deleting}
           className="flex-1 text-[11px] py-1.5 rounded-lg text-earth-200"
-          style={{ background: "rgba(255,255,255,0.08)" }}
+          style={{ background: "rgba(43,40,30,0.13)" }}
         >
           Annuller
         </button>

@@ -165,14 +165,14 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
 
       {/* Totaler */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
           <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Kroner</p>
           <p className="text-xs text-earth-400">Skøn: {kr(totalEstimatedMoney)}</p>
-          <p className="text-sm font-bold" style={{ color: totalActualMoney >= totalEstimatedMoney ? "#a3e635" : "#f87171" }}>
+          <p className="text-sm font-bold" style={{ color: totalActualMoney >= totalEstimatedMoney ? "#4d7c0f" : "#b91c1c" }}>
             Faktisk: {kr(totalActualMoney)}
           </p>
         </div>
-        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
           <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Arbejdstid</p>
           <p className="text-xs text-earth-400">Skøn: {totalEstimatedHours}t</p>
           <p className="text-sm font-bold text-earth-100">
@@ -183,14 +183,14 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
       </div>
 
       {/* Linjer */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Budgetlinjer</p>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Budgetlinjer</p>
         {rows.length === 0 ? (
           <div className="px-4 py-6 text-center">
             <p className="text-xs text-earth-500">Ingen linjer endnu</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-black/[0.07]">
             {rows.map((r) => (
               <div key={r.line.id} className="flex items-start gap-3 px-4 py-3">
                 <div className="flex-1 min-w-0">
@@ -210,7 +210,7 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
                   </p>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-semibold" style={{ color: r.actual >= r.estimated ? "#a3e635" : "#f87171" }}>
+                  <p className="text-sm font-semibold" style={{ color: r.actual >= r.estimated ? "#4d7c0f" : "#b91c1c" }}>
                     {r.unit === "kr" ? kr(r.actual) : `${r.actual}t`}
                   </p>
                   <p className="text-[10px] text-earth-600">faktisk</p>

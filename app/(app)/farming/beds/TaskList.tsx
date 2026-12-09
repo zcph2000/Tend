@@ -37,7 +37,7 @@ export default function TaskList({ tasks, howTos = {}, initialCount = 5 }: { tas
             estimatedCostDkk={t.estimated_cost_dkk} bedPlantingId={t.bed_planting_id} dueDate={t.due_date} />
           <div className="flex-1 min-w-0">
             <p className="text-sm text-earth-100 leading-tight">{t.title}</p>
-            <p className="text-[11px] mt-0.5" style={{ color: t.due_date && t.due_date < today ? "#f87171" : "var(--text-subtle, #7a7364)" }}>
+            <p className="text-[11px] mt-0.5" style={{ color: t.due_date && t.due_date < today ? "#b91c1c" : "var(--text-subtle, #7a7364)" }}>
               {t.due_date ? fmt(t.due_date) : "Ingen dato"}
               {t.due_date && t.due_date < today ? " · forfalden" : ""}
               {t.estimated_minutes ? ` · ~${t.estimated_minutes} min` : ""}

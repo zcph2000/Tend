@@ -33,7 +33,7 @@ export default function KompostForm({ bedId, farmId }: { bedId: string; farmId: 
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2 border-t border-white/5 pt-3">
+    <form onSubmit={handleSubmit} className="space-y-2 border-t border-black/[0.07] pt-3">
       <p className="text-xs text-earth-400 font-medium">Registrér kompost</p>
       <div className="grid grid-cols-2 gap-2">
         <div>

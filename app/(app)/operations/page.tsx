@@ -34,13 +34,13 @@ function fmtShort(dateStr: string): string {
 }
 
 const CATEGORY_ICON: Record<string, React.ReactNode> = {
-  jordbrug: <Sprout size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#a3e635" }} />,
-  dyr:      <PawPrint size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#fb923c" }} />,
+  jordbrug: <Sprout size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />,
+  dyr:      <PawPrint size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#c2410c" }} />,
   admin:    <ClipboardList size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#94a3b8" }} />,
-  økonomi:  <Euro size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#fbbf24" }} />,
+  økonomi:  <Euro size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#b45309" }} />,
   andet:    <Shovel size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#a8a29e" }} />,
-  harvest:  <Scissors size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#a3e635" }} />,
-  rotation: <RefreshCw size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#fb923c" }} />,
+  harvest:  <Scissors size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />,
+  rotation: <RefreshCw size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#c2410c" }} />,
 };
 
 type UnifiedTask = {
@@ -258,14 +258,14 @@ export default async function DriftPage() {
           </div>
         ) : (
           <div className="rounded-xl px-4 py-3 flex items-center gap-3" style={{ background: "rgba(99,107,60,0.15)" }}>
-            <CheckCircle size={20} className="text-grass-400 flex-shrink-0" style={{ color: "#a3e635" }} />
-            <p className="text-sm font-medium" style={{ color: "#a3e635" }}>Alt ser godt ud i dag</p>
+            <CheckCircle size={20} className="text-grass-400 flex-shrink-0" style={{ color: "#4d7c0f" }} />
+            <p className="text-sm font-medium" style={{ color: "#4d7c0f" }}>Alt ser godt ud i dag</p>
           </div>
         )}
 
         {/* Kommende opgaver (næste 14 dage) */}
         {upcomingTasks.length > 0 && (
-          <div className="pt-1 border-t border-white/5">
+          <div className="pt-1 border-t border-black/[0.07]">
             <p className="text-[10px] text-earth-600 uppercase tracking-widest font-semibold mb-2">Kommende</p>
             <div className="space-y-1.5">
               {upcomingTasks.map(task => (
@@ -333,7 +333,7 @@ export default async function DriftPage() {
               className="card flex items-start gap-4 hover:brightness-110 transition-all group">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
                 style={{ background: "rgba(99,107,60,0.20)" }}>
-                <area.Icon size={20} className="text-grass-400" style={{ color: "#a3e635" }} />
+                <area.Icon size={20} className="text-grass-400" style={{ color: "#4d7c0f" }} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -367,7 +367,7 @@ function TaskRow({ task, today: isToday }: { task: UnifiedTask; today: boolean }
         background: task.urgent
           ? "rgba(196,98,42,0.10)"
           : isToday
-          ? "rgba(255,255,255,0.04)"
+          ? "rgba(43,40,30,0.06)"
           : "transparent",
       }}
     >

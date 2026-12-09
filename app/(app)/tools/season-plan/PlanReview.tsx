@@ -60,9 +60,9 @@ function fmtKg(n: number) {
 }
 
 function coverageStyle(pct: number) {
-  if (pct >= 95) return { bg: "rgba(163,230,53,0.12)", fg: "#a3e635" };
-  if (pct >= 50) return { bg: "rgba(251,191,36,0.12)", fg: "#fbbf24" };
-  return { bg: "rgba(239,68,68,0.1)", fg: "#f87171" };
+  if (pct >= 95) return { bg: "rgba(163,230,53,0.12)", fg: "#4d7c0f" };
+  if (pct >= 50) return { bg: "rgba(251,191,36,0.12)", fg: "#b45309" };
+  return { bg: "rgba(239,68,68,0.1)", fg: "#b91c1c" };
 }
 
 function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
@@ -81,8 +81,8 @@ function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
         return (
           <div key={m} className="flex-1 flex flex-col items-center gap-0.5 min-w-0">
             <div className="flex items-end gap-px h-9 w-full justify-center">
-              <div style={{ height: `${(d / max) * 100}%`, width: 5, background: "rgba(255,255,255,0.28)", borderRadius: 1 }} title={`Behov ${fmtKg(d)} kg`} />
-              <div style={{ height: `${(s / max) * 100}%`, width: 5, background: "#a3e635", borderRadius: 1 }} title={`Høst ${fmtKg(s)} kg`} />
+              <div style={{ height: `${(d / max) * 100}%`, width: 5, background: "rgba(43,40,30,0.45)", borderRadius: 1 }} title={`Behov ${fmtKg(d)} kg`} />
+              <div style={{ height: `${(s / max) * 100}%`, width: 5, background: "#4d7c0f", borderRadius: 1 }} title={`Høst ${fmtKg(s)} kg`} />
             </div>
             <span className="text-[8px] text-earth-600">{SHORT_MONTH[m]}</span>
           </div>
@@ -98,7 +98,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl p-4 space-y-2" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="rounded-2xl p-4 space-y-2" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
         <p className="text-xs font-semibold text-earth-400 uppercase tracking-widest">Samlet plan {year}</p>
         <p className="text-sm text-earth-100">
           Dækker {fmtKg(plan.totalSuppliedKg)} af {fmtKg(plan.totalDemandKg)} kg ({pct} %) med {plan.crops.reduce((s, c) => s + c.batches.length, 0)} partier
@@ -113,7 +113,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
 
       {plan.tradeoffs.length > 0 && (
         <div className="rounded-2xl p-4 space-y-2" style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)" }}>
-          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#fbbf24" }}>Hvor pladsen er knap</p>
+          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#b45309" }}>Hvor pladsen er knap</p>
           {plan.tradeoffs.slice(0, 6).map((t, i) => <p key={i} className="text-[12px] text-earth-200 leading-snug">{t}</p>)}
           {plan.tradeoffs.length > 6 && <p className="text-[11px] text-earth-500">… og {plan.tradeoffs.length - 6} flere afgrøder med samme problem.</p>}
         </div>
@@ -123,7 +123,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
         {plan.crops.map(c => {
           const st = coverageStyle(c.coveragePct);
           return (
-            <div key={c.demandId} className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+            <div key={c.demandId} className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-earth-100">{c.label} <span className="font-normal text-earth-400">· {c.varietyName}</span></p>
@@ -166,7 +166,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
               )}
 
               {c.shortfalls.map((s, i) => (
-                <p key={i} className="text-[11px] leading-snug" style={{ color: s.reason === "plads" ? "#fbbf24" : "#f87171" }}>
+                <p key={i} className="text-[11px] leading-snug" style={{ color: s.reason === "plads" ? "#b45309" : "#b91c1c" }}>
                   {fmtKg(s.kg)} kg mangler i {weekLabel(s.fromWeek)}–{s.toWeek} ({monthName(year, s.fromWeek)}{monthName(year, s.fromWeek) !== monthName(year, s.toWeek) ? `–${monthName(year, s.toWeek)}` : ""}).{" "}
                   <span className="text-earth-400">{reasonText(s, year)}</span>
                 </p>
@@ -185,7 +185,7 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
       </div>
 
       {gaps.length === 0 && (
-        <p className="text-[12px] text-center" style={{ color: "#a3e635" }}>Hele behovet er dækket.</p>
+        <p className="text-[12px] text-center" style={{ color: "#4d7c0f" }}>Hele behovet er dækket.</p>
       )}
     </div>
   );

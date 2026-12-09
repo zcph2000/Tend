@@ -38,12 +38,12 @@ export default function BedLayoutSVG({
         <rect
           x={PAD} y={PAD + LABEL_H}
           width={lCm} height={wCm}
-          rx={4} fill="#1e2a14" stroke="rgba(255,255,255,0.12)" strokeWidth={1.5}
+          rx={4} fill="#1e2a14" stroke="rgba(43,40,30,0.19)" strokeWidth={1.5}
         />
 
         {/* N/S end markers */}
-        <text x={PAD + 4} y={PAD + LABEL_H - 4} fontSize={9} fill="rgba(255,255,255,0.25)">Nord</text>
-        <text x={PAD + lCm - 4} y={PAD + LABEL_H - 4} fontSize={9} fill="rgba(255,255,255,0.25)" textAnchor="end">Syd</text>
+        <text x={PAD + 4} y={PAD + LABEL_H - 4} fontSize={9} fill="rgba(43,40,30,0.4)">Nord</text>
+        <text x={PAD + lCm - 4} y={PAD + LABEL_H - 4} fontSize={9} fill="rgba(43,40,30,0.4)" textAnchor="end">Syd</text>
 
         {allZones.map((zone) => {
           const color = zoneColor(zone.family);
@@ -157,11 +157,11 @@ export default function BedLayoutSVG({
             <line
               x1={PAD + i * 100} y1={PAD + LABEL_H + wCm}
               x2={PAD + i * 100} y2={PAD + LABEL_H + wCm + 5}
-              stroke="rgba(255,255,255,0.2)" strokeWidth={1}
+              stroke="rgba(43,40,30,0.32)" strokeWidth={1}
             />
             <text
               x={PAD + i * 100} y={PAD + LABEL_H + wCm + 13}
-              fontSize={8} fill="rgba(255,255,255,0.25)" textAnchor="middle"
+              fontSize={8} fill="rgba(43,40,30,0.4)" textAnchor="middle"
             >
               {i}m
             </text>

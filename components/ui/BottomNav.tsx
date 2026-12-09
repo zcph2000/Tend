@@ -21,8 +21,8 @@ export default function BottomNav() {
     <nav
       className="fixed bottom-0 left-0 right-0 pb-safe z-10"
       style={{
-        background: "#151a10",
-        borderTop: "1px solid rgba(255,255,255,0.07)",
+        background: "var(--card)",
+        borderTop: "1px solid rgba(43,40,30,0.11)",
       }}
     >
       <div className="max-w-2xl mx-auto flex">

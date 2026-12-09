@@ -42,7 +42,7 @@ export default function ProjectLineForm({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs transition-colors"
-        style={{ background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.1)", color: "var(--text-muted)" }}>
+        style={{ background: "rgba(43,40,30,0.05)", border: "1px dashed rgba(43,40,30,0.16)", color: "var(--text-muted)" }}>
         <Plus size={13} />
         Tilføj budgetlinje
       </button>
@@ -50,7 +50,7 @@ export default function ProjectLineForm({
   }
 
   return (
-    <div className="rounded-xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <div className="rounded-xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">Ny budgetlinje</p>
         <button type="button" onClick={() => setOpen(false)}><X size={14} className="text-earth-500" /></button>

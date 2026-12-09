@@ -60,7 +60,7 @@ export default async function FlockDetailPage({
           </div>
         </div>
         {flock.notes && (
-          <p className="text-earth-200 text-sm mt-3 pt-3 border-t border-white/10">
+          <p className="text-earth-200 text-sm mt-3 pt-3 border-t border-black/10">
             {flock.notes}
           </p>
         )}

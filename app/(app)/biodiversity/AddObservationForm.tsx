@@ -82,8 +82,8 @@ export default function AddObservationForm({
               onClick={() => setCategory(c.key)}
               className={`flex flex-col items-center gap-1.5 py-2.5 rounded-xl border transition-colors ${
                 category === c.key
-                  ? "border-earth-300 bg-white/5 text-earth-100"
-                  : "border-white/10 hover:bg-white/5 text-earth-300"
+                  ? "border-earth-300 bg-black/[0.04] text-earth-100"
+                  : "border-black/10 hover:bg-black/[0.04] text-earth-300"
               }`}
             >
               <c.Icon size={20} strokeWidth={1.5} />

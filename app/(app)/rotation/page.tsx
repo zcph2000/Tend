@@ -142,7 +142,7 @@ export default async function RotationPage() {
               if (!section || !rec) return null;
 
               return (
-                <div key={flock.id} className="rounded-xl p-3 border border-white/10 bg-earth-800/40">
+                <div key={flock.id} className="rounded-xl p-3 border border-black/10 bg-earth-800/40">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-earth-50 text-sm">{flock.name}</p>
@@ -367,7 +367,7 @@ function RotationPlan({ totalHa, totalAnimals, month }: {
               </p>
             </div>
             {rec.altSectionHa !== null && rec.altDensity !== null && rec.altFeasible && (
-              <div className="border-t border-white/10 pt-3">
+              <div className="border-t border-black/10 pt-3">
                 <p className="font-medium mb-1">Alternativ med dit nuværende areal:</p>
                 <p>
                   Hvis du indhegner i sektioner på {haOrM2(rec.altSectionHa)} i stedet for {sectionDisplay},
@@ -392,7 +392,7 @@ function RotationPlan({ totalHa, totalAnimals, month }: {
               </p>
             </div>
             {rec.altSectionHa !== null && rec.altDensity !== null && (
-              <div className="border-t border-white/10 pt-3">
+              <div className="border-t border-black/10 pt-3">
                 {rec.altFeasible ? (
                   <>
                     <p className="font-medium mb-1">Nødløsning med dit nuværende areal:</p>

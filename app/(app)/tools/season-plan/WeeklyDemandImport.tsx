@@ -46,14 +46,14 @@ export default function WeeklyDemandImport({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs transition-colors"
-        style={{ border: "1px dashed rgba(255,255,255,0.15)", color: "var(--text-muted)" }}>
+        style={{ border: "1px dashed rgba(43,40,30,0.24)", color: "var(--text-muted)" }}>
         <Table2 size={14} /> Indsæt et ugeskema fra Excel
       </button>
     );
   }
 
   return (
-    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(43,40,30,0.05)", border: "1px solid rgba(43,40,30,0.13)" }}>
       {!read ? (
         <>
           <p className="text-xs font-semibold text-earth-200">Indsæt dit ugeskema</p>
@@ -64,7 +64,7 @@ export default function WeeklyDemandImport({
           <textarea rows={8} className="input w-full text-xs font-mono" value={text} onChange={e => setText(e.target.value)}
             placeholder={"Afgrøde\tEnhed\tW20\tW21\tW22\nSalat\tkg\t2\t2\t3\nRadiser\tbundt\t0\t5\t5"} />
           {text.trim() && table.rows.length === 0 && (
-            <p className="text-[11px]" style={{ color: "#fbbf24" }}>
+            <p className="text-[11px]" style={{ color: "#b45309" }}>
               Jeg kan ikke finde en række med uger og afgrøder endnu. Sørg for at overskriftsrækken med ugerne er med.
             </p>
           )}
@@ -72,7 +72,7 @@ export default function WeeklyDemandImport({
             <p className="text-[11px] text-earth-400">Fandt {table.rows.length} rækker over {table.weekCount} uger.</p>
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(255,255,255,0.06)" }}>Annuller</button>
+            <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
             <button type="button" disabled={table.rows.length === 0} onClick={() => setRead(true)} className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">Læs skemaet</button>
           </div>
         </>
@@ -117,7 +117,7 @@ export default function WeeklyDemandImport({
                 })}
               </div>
               {missingWeights.length > 0 && (
-                <p className="text-[11px] mt-1.5" style={{ color: "#fbbf24" }}>
+                <p className="text-[11px] mt-1.5" style={{ color: "#b45309" }}>
                   Uden vægt tæller {missingWeights.map(c => c.label).join(", ")} som 0 kg.
                 </p>
               )}
@@ -128,13 +128,13 @@ export default function WeeklyDemandImport({
             <p className="text-[11px] text-earth-500">Holdt uden for bedplanen: {built.heldBack.join(", ")} — frugttræer og bærbuske hører til frugtplantagen.</p>
           )}
           {built.unresolved.length > 0 && (
-            <p className="text-[11px]" style={{ color: "#fbbf24" }}>
+            <p className="text-[11px]" style={{ color: "#b45309" }}>
               Kunne ikke finde i afgrødedatabasen: {built.unresolved.join(", ")} — de springes over. Tilføj dem manuelt, eller opret afgrøden først.
             </p>
           )}
 
           <div className="flex gap-2">
-            <button type="button" onClick={() => setRead(false)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(255,255,255,0.06)" }}>Tilbage</button>
+            <button type="button" onClick={() => setRead(false)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Tilbage</button>
             <button type="button" disabled={built.rows.length === 0} onClick={() => { onLoad(built.rows); reset(); }}
               className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">
               Indlæs {built.rows.length} afgrøder

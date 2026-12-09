@@ -327,7 +327,7 @@ export default function AddPlantingForm({
       <button
         onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm transition-colors"
-        style={{ border: "1px dashed rgba(255,255,255,0.15)", color: "var(--text-muted)" }}
+        style={{ border: "1px dashed rgba(43,40,30,0.24)", color: "var(--text-muted)" }}
         disabled={bedFull}
         title={bedFull ? "Bedet er fuldt — slet en eksisterende planting for at tilføje" : undefined}
       >
@@ -341,7 +341,7 @@ export default function AddPlantingForm({
     <form
       onSubmit={submit}
       className="rounded-2xl p-4 space-y-4"
-      style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.1)" }}
+      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.16)" }}
     >
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-earth-100 text-sm">Ny planting</h3>
@@ -382,12 +382,12 @@ export default function AddPlantingForm({
         {showDropdown && filteredVarieties.length > 0 && !selectedVariety && (
           <div
             className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl"
-            style={{ background: "var(--surface-raised)", border: "1px solid rgba(255,255,255,0.12)" }}
+            style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.19)" }}
           >
             {filteredVarieties.map((v) => (
               <button
                 key={v.id} type="button" onClick={() => selectVariety(v)}
-                className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-white/5 last:border-0"
+                className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-black/[0.07] last:border-0"
                 style={{ background: "transparent" }}
               >
                 <p className="text-sm text-earth-100">{v.name}</p>

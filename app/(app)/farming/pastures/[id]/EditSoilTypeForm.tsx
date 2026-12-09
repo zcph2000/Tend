@@ -109,7 +109,7 @@ export default function EditSoilTypeForm({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="w-full text-left rounded-xl px-3 py-2.5 border border-white/10 hover:bg-white/5 transition-colors flex items-center justify-between"
+        className="w-full text-left rounded-xl px-3 py-2.5 border border-black/10 hover:bg-black/[0.04] transition-colors flex items-center justify-between"
       >
         <span className="text-sm">
           {current ? (
@@ -132,7 +132,7 @@ export default function EditSoilTypeForm({
       {/* Pølsetest-guide */}
       <button
         onClick={() => setShowGuide(g => !g)}
-        className="w-full text-left rounded-xl px-3 py-2.5 bg-white/5 border border-white/10 text-xs text-earth-300"
+        className="w-full text-left rounded-xl px-3 py-2.5 bg-black/[0.04] border border-black/10 text-xs text-earth-300"
       >
         <span className="font-semibold text-earth-200 flex items-center gap-1.5">
           <FlaskConical size={13} className="flex-shrink-0" />
@@ -154,8 +154,8 @@ export default function EditSoilTypeForm({
             onClick={() => setSelected(s.key)}
             className={`w-full text-left rounded-xl px-3 py-2.5 border transition-colors ${
               selected === s.key
-                ? "border-earth-300 bg-white/5"
-                : "border-white/10 hover:bg-white/5"
+                ? "border-earth-300 bg-black/[0.04]"
+                : "border-black/10 hover:bg-black/[0.04]"
             }`}
           >
             <div className="flex items-start gap-2.5">

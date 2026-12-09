@@ -47,7 +47,7 @@ export type PlantingCardData = PlantingForEdit & {
 function PlantingStatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; color: string; bg: string }> = {
     planlagt:  { label: "Planlagt",    color: "var(--text-muted)",  bg: "var(--surface-raised)" },
-    spiret:    { label: "Spiret",      color: "#a3e635",            bg: "rgba(163,230,53,0.1)" },
+    spiret:    { label: "Spiret",      color: "#4d7c0f",            bg: "rgba(163,230,53,0.1)" },
     plantet:   { label: "Plantet ud",  color: "var(--grass)",       bg: "rgba(34,197,94,0.1)" },
     høstet:    { label: "Høstet",      color: "var(--text-subtle)", bg: "var(--surface-raised)" },
     fjernet:   { label: "Fjernet",     color: "var(--text-subtle)", bg: "var(--surface-raised)" },
@@ -92,7 +92,7 @@ export default function PlantingCard({
   return (
     <div
       className="rounded-xl overflow-hidden"
-      style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
     >
       {/* Hoved-række */}
       <div className="p-4 space-y-2">
@@ -135,7 +135,7 @@ export default function PlantingCard({
             </span>
           )}
           {planting.quantity_plants && <span>{planting.quantity_plants} planter</span>}
-          {planting.expected_harvest_at && <span style={{ color: "#a3e635" }}>Høst fra {fmt(planting.expected_harvest_at)}</span>}
+          {planting.expected_harvest_at && <span style={{ color: "#4d7c0f" }}>Høst fra {fmt(planting.expected_harvest_at)}</span>}
         </div>
 
         <button type="button" onClick={() => setDetails(v => !v)}
@@ -186,7 +186,7 @@ export default function PlantingCard({
 
       {/* Hint når høstdato mangler */}
       {!planting.expected_harvest_at && planting.status !== "høstet" && planting.status !== "fjernet" && (
-        <div className="px-4 py-2" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
+        <div className="px-4 py-2" style={{ borderTop: "1px solid rgba(43,40,30,0.08)" }}>
           <p className="text-[10px] text-earth-600 italic">Ingen høstdato — tilføj via Rediger</p>
         </div>
       )}
@@ -197,10 +197,10 @@ export default function PlantingCard({
           className="px-4 py-3 flex items-center gap-3"
           style={{ background: "rgba(163,230,53,0.06)", borderTop: "1px solid rgba(163,230,53,0.12)" }}
         >
-          <CalendarDays size={14} style={{ color: "#a3e635", flexShrink: 0 }} />
+          <CalendarDays size={14} style={{ color: "#4d7c0f", flexShrink: 0 }} />
           <div className="flex-1 min-w-0">
             <p className="text-[11px] text-earth-500">Estimeret høst</p>
-            <p className="text-sm font-semibold" style={{ color: "#a3e635" }}>
+            <p className="text-sm font-semibold" style={{ color: "#4d7c0f" }}>
               {fmt(planting.expected_harvest_at)}
             </p>
           </div>

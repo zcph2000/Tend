@@ -69,9 +69,9 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
   }
 
   return (
-    <div className="rounded-xl" style={{ background: urgent ? "rgba(196,98,42,0.10)" : "rgba(255,255,255,0.04)" }}>
+    <div className="rounded-xl" style={{ background: urgent ? "rgba(196,98,42,0.10)" : "rgba(43,40,30,0.06)" }}>
       <button type="button" onClick={() => setOpen(o => !o)} className="w-full flex items-start gap-3 p-3 text-left">
-        <Sprout size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#a3e635" }} />
+        <Sprout size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />
         <span className="flex-1 min-w-0">
           <span className="block text-sm font-semibold text-earth-50 leading-snug">{title}</span>
           <span className="block text-xs text-earth-300 mt-0.5 leading-snug">
@@ -107,7 +107,7 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
                         ? <span className="text-earth-500 text-[11px]"> · {fmtLong(it.dueDate)} – {fmtLong(it.dueDateEnd)}</span> : null}
                     </p>
                     <HowTo text={it.text} />
-                    {it.link && <Link href={it.link.href} className="text-[11px] mt-1 inline-block" style={{ color: "#a3e635" }}>→ {it.link.label}</Link>}
+                    {it.link && <Link href={it.link.href} className="text-[11px] mt-1 inline-block" style={{ color: "#4d7c0f" }}>→ {it.link.label}</Link>}
                   </div>
                 </div>
               ))}
@@ -115,7 +115,7 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
           ))}
 
           {group.wholeTask && (
-            <div className="pt-2 border-t border-white/5 flex items-center gap-2.5">
+            <div className="pt-2 border-t border-black/[0.07] flex items-center gap-2.5">
               <CheckTaskButton
                 taskId={group.wholeTask.taskId}
                 taskType={group.wholeTask.taskType}
@@ -127,7 +127,7 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
           )}
 
           {perItem.length >= 2 && (
-            <div className="pt-2 border-t border-white/5 space-y-2">
+            <div className="pt-2 border-t border-black/[0.07] space-y-2">
               {!bulk ? (
                 <button type="button" onClick={() => setBulk(true)} className="text-[11px] text-earth-300 hover:text-earth-100 underline">
                   Afkryds alle {perItem.length} på én gang
@@ -138,12 +138,12 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
                     <span className="text-[11px] text-earth-400">Faktisk dato</span>
                     <input type="date" className="input py-1 px-1.5 text-xs" value={date} onChange={e => setDate(e.target.value)} />
                   </div>
-                  {error && <p className="text-[11px]" style={{ color: "#f87171" }}>Kunne ikke gemme: {error}</p>}
+                  {error && <p className="text-[11px]" style={{ color: "#b91c1c" }}>Kunne ikke gemme: {error}</p>}
                   <div className="flex gap-2">
                     <button type="button" onClick={() => { setBulk(false); setError(null); }} disabled={busy}
-                      className="flex-1 text-xs py-1.5 rounded-lg text-earth-300" style={{ background: "rgba(255,255,255,0.06)" }}>Annuller</button>
+                      className="flex-1 text-xs py-1.5 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
                     <button type="button" onClick={checkAll} disabled={busy}
-                      className="flex-1 text-xs py-1.5 rounded-lg disabled:opacity-40" style={{ background: "rgba(163,230,53,0.15)", color: "#a3e635" }}>
+                      className="flex-1 text-xs py-1.5 rounded-lg disabled:opacity-40" style={{ background: "rgba(163,230,53,0.15)", color: "#4d7c0f" }}>
                       {busy ? "Gemmer…" : `Marker alle ${perItem.length} som udført`}
                     </button>
                   </div>

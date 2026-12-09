@@ -98,7 +98,7 @@ export default function PlantingHarvestRow({
   }
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+    <div className="rounded-xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
       {/* Hoved-række */}
       <div className="flex items-center gap-3 px-4 py-3">
         <div className="flex-1 min-w-0">
@@ -118,7 +118,7 @@ export default function PlantingHarvestRow({
                 {totalHarvested % 1 === 0 ? totalHarvested : totalHarvested.toFixed(1)} kg
               </p>
               {totalRevenue > 0 && (
-                <p className="text-[11px]" style={{ color: "#a3e635" }}>
+                <p className="text-[11px]" style={{ color: "#4d7c0f" }}>
                   {Math.round(totalRevenue).toLocaleString("da-DK")} kr
                 </p>
               )}
@@ -147,7 +147,7 @@ export default function PlantingHarvestRow({
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: formOpen ? "var(--clay, #c4622a)" : "rgba(163,230,53,0.12)",
-              color: formOpen ? "#fff" : "#a3e635",
+              color: formOpen ? "#fff" : "#4d7c0f",
             }}
           >
             {formOpen ? <X size={11} /> : <Plus size={11} />}
@@ -158,7 +158,7 @@ export default function PlantingHarvestRow({
 
       {/* Tidligere registreringer */}
       {logsOpen && planting.logs.length > 0 && (
-        <div className="border-t border-white/5 divide-y divide-white/5">
+        <div className="border-t border-black/[0.07] divide-y divide-black/[0.07]">
           {planting.logs.map(log => (
             <div key={log.id} className="flex items-start gap-3 px-4 py-2 text-xs">
               <span className="text-earth-500 w-14 flex-shrink-0 pt-0.5">{fmtShort(log.harvest_date)}</span>
@@ -182,8 +182,8 @@ export default function PlantingHarvestRow({
 
       {/* Registreringsformular */}
       {formOpen && (
-        <form onSubmit={handleSave} className="border-t border-white/5 px-4 py-3 space-y-3"
-          style={{ background: "rgba(255,255,255,0.02)" }}>
+        <form onSubmit={handleSave} className="border-t border-black/[0.07] px-4 py-3 space-y-3"
+          style={{ background: "rgba(43,40,30,0.03)" }}>
 
           {/* Dato + mængde */}
           <div className="grid grid-cols-2 gap-2">
@@ -241,7 +241,7 @@ export default function PlantingHarvestRow({
                   className="px-2.5 py-1 rounded-lg text-xs transition-colors"
                   style={{
                     background: customerType === ct.v ? "rgba(163,230,53,0.15)" : "var(--surface)",
-                    color: customerType === ct.v ? "#a3e635" : "var(--text-muted)",
+                    color: customerType === ct.v ? "#4d7c0f" : "var(--text-muted)",
                     border: customerType === ct.v ? "1px solid rgba(163,230,53,0.3)" : "1px solid transparent",
                   }}>
                   {ct.l}

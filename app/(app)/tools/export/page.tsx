@@ -47,8 +47,8 @@ export default async function ExportPage() {
 
       <ExportActions markdown={fullMarkdown} farmName={farm.name} />
 
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Forhåndsvisning</p>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Forhåndsvisning</p>
         <pre className="px-4 py-3 text-[11px] text-earth-300 whitespace-pre-wrap break-words max-h-[60vh] overflow-y-auto">
           {fullMarkdown}
         </pre>

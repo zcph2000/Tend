@@ -50,8 +50,8 @@ export default async function UngroupedAnimalsPage() {
             <Link
               key={animal.id}
               href={`/animals/${animal.id}`}
-              className={`flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors ${
-                i < animals.length - 1 ? "border-b border-white/5" : ""
+              className={`flex items-center gap-3 px-4 py-3 hover:bg-black/[0.04] transition-colors ${
+                i < animals.length - 1 ? "border-b border-black/[0.07]" : ""
               }`}
             >
               <div className="w-9 h-9 bg-earth-800 rounded-xl flex items-center justify-center flex-shrink-0">

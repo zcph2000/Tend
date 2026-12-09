@@ -191,7 +191,7 @@ export default async function RedigerBedPage({ params }: { params: Promise<{ id:
           <button
             type="submit"
             className="w-full py-2.5 rounded-xl text-sm font-semibold"
-            style={{ background: "rgba(239,68,68,0.15)", color: "#f87171" }}
+            style={{ background: "rgba(239,68,68,0.15)", color: "#b91c1c" }}
           >
             Slet dette bed permanent
           </button>

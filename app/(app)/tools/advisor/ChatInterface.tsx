@@ -194,7 +194,7 @@ export default function ChatInterface({
               className={`max-w-[88%] rounded-2xl px-4 py-3 ${
                 msg.role === "user"
                   ? "bg-clay-600 text-white rounded-br-sm"
-                  : "bg-earth-800 border border-white/10 text-earth-100 rounded-bl-sm"
+                  : "bg-earth-800 border border-black/10 text-earth-100 rounded-bl-sm"
               }`}
             >
               {msg.content ? (
@@ -233,7 +233,7 @@ export default function ChatInterface({
       </div>
 
       {/* Input */}
-      <div className="border-t border-white/10 pt-3">
+      <div className="border-t border-black/10 pt-3">
         <div className="flex gap-2 items-end">
           <textarea
             ref={textareaRef}

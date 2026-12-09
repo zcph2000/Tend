@@ -105,7 +105,7 @@ export default function ExpenseForm({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm transition-colors"
-        style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.12)", color: "var(--text-muted)" }}>
+        style={{ background: "rgba(43,40,30,0.06)", border: "1px dashed rgba(43,40,30,0.19)", color: "var(--text-muted)" }}>
         <Plus size={15} />
         Registrér udgift eller tilskud
       </button>
@@ -114,7 +114,7 @@ export default function ExpenseForm({
 
   return (
     <form onSubmit={handleSave} className="rounded-xl p-4 space-y-3"
-      style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}>
+      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
 
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">{isEdit ? "Rediger udgift / tilskud" : "Ny udgift / tilskud"}</p>
@@ -133,7 +133,7 @@ export default function ExpenseForm({
             className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: isIncome === opt.v ? (opt.v ? "rgba(163,230,53,0.15)" : "rgba(239,68,68,0.12)") : "var(--surface-raised)",
-              color: isIncome === opt.v ? (opt.v ? "#a3e635" : "#f87171") : "var(--text-muted)",
+              color: isIncome === opt.v ? (opt.v ? "#4d7c0f" : "#b91c1c") : "var(--text-muted)",
             }}>
             {opt.l}
           </button>
@@ -220,7 +220,7 @@ export default function ExpenseForm({
         {isEdit && (
           <button type="button" onClick={handleDelete} disabled={deleting}
             className="py-2 px-3 rounded-xl text-sm font-medium transition-colors"
-            style={{ background: confirmDelete ? "#dc2626" : "rgba(239,68,68,0.12)", color: confirmDelete ? "#fff" : "#f87171" }}>
+            style={{ background: confirmDelete ? "#dc2626" : "rgba(239,68,68,0.12)", color: confirmDelete ? "#fff" : "#b91c1c" }}>
             {deleting ? "Sletter…" : confirmDelete ? "Bekræft" : "Slet"}
           </button>
         )}

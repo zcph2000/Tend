@@ -60,7 +60,7 @@ export default async function GroupDetailPage({
           </div>
         </div>
         {group.description && (
-          <p className="text-sm text-earth-300 mt-3 pt-3 border-t border-white/10">
+          <p className="text-sm text-earth-300 mt-3 pt-3 border-t border-black/10">
             {group.description}
           </p>
         )}

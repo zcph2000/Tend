@@ -317,7 +317,7 @@ export default function RotationPlanner({
 
         {/* Jordtype — auto fra markdata */}
         {!isCustom && (
-          <div className="rounded-xl px-3 py-2.5 border border-white/10 text-xs">
+          <div className="rounded-xl px-3 py-2.5 border border-black/10 text-xs">
             <p className="text-earth-400 font-medium uppercase tracking-wide text-[10px] mb-1">Jordtype (fra markkortet)</p>
             {soilLabel ? (
               <p className="text-earth-200">{soilLabel}
@@ -396,7 +396,7 @@ export default function RotationPlanner({
             hint={`→ Sektionsstørrelse: ${fmt(sectionHa)} pr. sektion`}
           />
           {/* Sektionsstørrelse-slider som alternativ måde at styre numSections */}
-          <div className="mt-3 pt-3 border-t border-white/10">
+          <div className="mt-3 pt-3 border-t border-black/10">
             <div className="flex justify-between items-baseline mb-1">
               <span className="text-xs text-earth-300">Eller juster via sektionsstørrelse</span>
               <span className="text-sm font-semibold text-earth-100">{fmt(sectionHa)}</span>
@@ -426,13 +426,13 @@ export default function RotationPlanner({
         {/* Nøgletal — visuel præsentation */}
         <div className="grid grid-cols-2 gap-3">
           {/* Belægningstryk */}
-          <div className="rounded-xl p-3 border border-white/10 space-y-2">
+          <div className="rounded-xl p-3 border border-black/10 space-y-2">
             <p className="text-[10px] font-semibold text-earth-300 uppercase tracking-wide">Belægningstryk</p>
             <p className="text-2xl font-bold text-earth-50 leading-none">
               {Math.round(density)}
               <span className="text-xs font-normal text-earth-300 ml-1">dyr/ha</span>
             </p>
-            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-1.5 rounded-full bg-black/[0.07] overflow-hidden">
               <div className="h-full rounded-full bg-earth-300 transition-all"
                 style={{ width: `${Math.min(100, (density / Math.max(1, maxGoodDensity)) * 80)}%` }} />
             </div>
@@ -440,13 +440,13 @@ export default function RotationPlanner({
           </div>
 
           {/* Hviletid */}
-          <div className="rounded-xl p-3 border border-white/10 space-y-2">
+          <div className="rounded-xl p-3 border border-black/10 space-y-2">
             <p className="text-[10px] font-semibold text-earth-300 uppercase tracking-wide">Hviletid</p>
             <p className="text-2xl font-bold text-earth-50 leading-none">
               {actualRestDays}
               <span className="text-xs font-normal text-earth-300 ml-1">dage</span>
             </p>
-            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-1.5 rounded-full bg-black/[0.07] overflow-hidden">
               <div className="h-full rounded-full bg-earth-300 transition-all"
                 style={{ width: `${Math.min(100, restRatio * 100)}%` }} />
             </div>
@@ -477,7 +477,7 @@ export default function RotationPlanner({
         </div>
 
         {/* Genveje */}
-        <div className="space-y-2 pt-1 border-t border-white/10">
+        <div className="space-y-2 pt-1 border-t border-black/10">
           <p className="text-xs font-medium text-earth-300 uppercase tracking-wide mb-2">Hop til</p>
 
           <ShortcutButton
@@ -500,7 +500,7 @@ export default function RotationPlanner({
 
         {/* Opret sektioner */}
         {!isCustom && selectedFields.length > 0 && (
-          <div className="pt-2 border-t border-white/10">
+          <div className="pt-2 border-t border-black/10">
             <CreateSectionsPanel
               farmId={farmId}
               selectedFields={selectedFields}
@@ -678,7 +678,7 @@ function ShortcutButton({ title, sub, onClick }: {
 }) {
   return (
     <button onClick={onClick}
-      className="w-full text-left px-4 py-2.5 rounded-xl border border-earth-700 hover:border-earth-600 hover:bg-white/5 transition-colors">
+      className="w-full text-left px-4 py-2.5 rounded-xl border border-earth-700 hover:border-earth-600 hover:bg-black/[0.04] transition-colors">
       <p className="text-sm font-medium text-earth-100">{title}</p>
       <p className="text-xs mt-0.5 text-earth-300">{sub}</p>
     </button>

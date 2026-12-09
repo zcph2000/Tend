@@ -69,7 +69,7 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
           </div>
           <span className="text-xs font-medium text-earth-300 flex-shrink-0">{STATUS_LABEL[plant.status] ?? plant.status}</span>
         </div>
-        <div className="flex flex-wrap gap-3 mt-3 pt-3 border-t border-white/5 text-xs text-earth-400">
+        <div className="flex flex-wrap gap-3 mt-3 pt-3 border-t border-black/[0.07] text-xs text-earth-400">
           {plant.quantity > 1 && <span>{plant.quantity} stk</span>}
           {plant.planted_year && <span>Plantet {plant.planted_year}</span>}
           {plant.location_note && <span>{plant.location_note}</span>}
@@ -87,14 +87,14 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
       {variety?.pruning_month_from && variety?.pruning_month_to && (
         <div className="card space-y-3" style={{ borderColor: "rgba(163,230,53,0.25)" }}>
           <div className="flex items-center gap-2">
-            <Scissors size={16} style={{ color: "#a3e635" }} />
+            <Scissors size={16} style={{ color: "#4d7c0f" }} />
             <p className="font-semibold text-earth-50 text-sm">
               Beskæring: {monthRange(variety.pruning_month_from, variety.pruning_month_to)}
             </p>
           </div>
           {variety.pruning_notes && <p className="text-sm text-earth-300">{variety.pruning_notes}</p>}
           {existingTask ? (
-            <p className="text-xs" style={{ color: "#a3e635" }}>✓ Opgave allerede oprettet i kalenderen</p>
+            <p className="text-xs" style={{ color: "#4d7c0f" }}>✓ Opgave allerede oprettet i kalenderen</p>
           ) : (
             <PruneTaskButton
               farmId={farm.id}
@@ -110,7 +110,7 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
       {(variety?.establishment_notes || variety?.years_to_first_harvest || variety?.establishment_years) && (
         <div className="card space-y-1.5">
           <div className="flex items-center gap-2">
-            <Sprout size={16} style={{ color: "#a3e635" }} />
+            <Sprout size={16} style={{ color: "#4d7c0f" }} />
             <p className="font-semibold text-earth-50 text-sm">Etablering</p>
           </div>
           {variety.years_to_first_harvest && (
@@ -123,7 +123,7 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
       {variety?.animal_integration && (
         <div className="card space-y-1.5">
           <div className="flex items-center gap-2">
-            <Bird size={16} style={{ color: "#fb923c" }} />
+            <Bird size={16} style={{ color: "#c2410c" }} />
             <p className="font-semibold text-earth-50 text-sm">Dyreintegration</p>
           </div>
           <p className="text-sm text-earth-300">{variety.animal_integration}</p>

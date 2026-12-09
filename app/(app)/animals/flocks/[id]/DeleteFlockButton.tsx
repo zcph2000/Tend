@@ -56,7 +56,7 @@ export default function DeleteFlockButton({ flockId, animalCount }: { flockId: s
         className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors"
         style={{
           background: confirmDelete ? "#dc2626" : "rgba(239,68,68,0.12)",
-          color: confirmDelete ? "#fff" : "#f87171",
+          color: confirmDelete ? "#fff" : "#b91c1c",
         }}
       >
         {deleting ? "Sletter…" : confirmDelete ? "Tryk igen for at bekræfte sletning" : "Slet flok"}

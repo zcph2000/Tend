@@ -74,17 +74,17 @@ export default async function FroPage() {
           </div>
 
           {toBuyLines.length === 0 ? (
-            <p className="text-sm" style={{ color: "#a3e635" }}>Alle planlagte plantninger er dækket af dit lager.</p>
+            <p className="text-sm" style={{ color: "#4d7c0f" }}>Alle planlagte plantninger er dækket af dit lager.</p>
           ) : (
-            <div className="divide-y divide-white/5">
+            <div className="divide-y divide-black/[0.07]">
               {toBuyLines.map((l) => (
                 <div key={l.key} className="py-2 first:pt-0 last:pb-0">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="text-sm text-earth-100">{l.label}</p>
                     {l.seedsNeeded > 0 ? (
-                      <p className="text-sm font-semibold flex-shrink-0" style={{ color: "#a3e635" }}>{l.toBuy} frø</p>
+                      <p className="text-sm font-semibold flex-shrink-0" style={{ color: "#4d7c0f" }}>{l.toBuy} frø</p>
                     ) : (
-                      <p className="text-sm flex-shrink-0" style={{ color: "#fbbf24" }}>antal ukendt</p>
+                      <p className="text-sm flex-shrink-0" style={{ color: "#b45309" }}>antal ukendt</p>
                     )}
                   </div>
                   <p className="text-[11px] text-earth-500 mt-0.5">
@@ -94,7 +94,7 @@ export default async function FroPage() {
                     {l.buyBy && ` · køb senest ${fmtBuyBy(l.buyBy)}`}
                   </p>
                   {l.missingQuantity > 0 && (
-                    <p className="text-[11px] mt-0.5" style={{ color: "#fbbf24" }}>
+                    <p className="text-[11px] mt-0.5" style={{ color: "#b45309" }}>
                       {l.missingQuantity} plantning{l.missingQuantity > 1 ? "er" : ""} mangler antal planter — behovet er undervurderet
                     </p>
                   )}

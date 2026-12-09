@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   if (!value && value !== 0) return null;
   return (
-    <div className="flex items-start justify-between gap-4 py-1.5 border-b border-white/5 last:border-0">
+    <div className="flex items-start justify-between gap-4 py-1.5 border-b border-black/[0.07] last:border-0">
       <span className="text-sm text-earth-400 flex-shrink-0">{label}</span>
       <span className="text-sm text-earth-100 text-right">{value}</span>
     </div>
@@ -118,7 +118,7 @@ export default async function AfgrodePage({ params }: { params: Promise<{ id: st
           {v.polytunnel_benefit === "krævet" && (
             <span
               className="px-2 py-0.5 rounded text-xs flex items-center gap-1"
-              style={{ background: "rgba(251,191,36,0.15)", color: "#fbbf24" }}
+              style={{ background: "rgba(251,191,36,0.15)", color: "#b45309" }}
             >
               <Wind size={10} />
               Polytunnel krævet

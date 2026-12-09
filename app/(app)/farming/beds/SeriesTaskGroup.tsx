@@ -51,12 +51,12 @@ export default function SeriesTaskGroup({
   if (ended) return null;
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center gap-2 px-3 py-2.5 text-left"
-        style={{ background: "rgba(255,255,255,0.03)" }}
+        style={{ background: "rgba(43,40,30,0.05)" }}
       >
         <Repeat size={13} className="text-earth-400 flex-shrink-0" />
         <div className="flex-1 min-w-0">
@@ -100,7 +100,7 @@ export default function SeriesTaskGroup({
               onClick={handleEnd}
               disabled={ending}
               className="text-[11px] font-medium"
-              style={{ color: "#f87171" }}
+              style={{ color: "#b91c1c" }}
             >
               {ending ? "Afslutter…" : `Afslut serie (dropper ${summary.pending} resterende)`}
             </button>

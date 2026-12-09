@@ -115,7 +115,7 @@ export default async function FieldDetailPage({
           )}
         </div>
         {field.geo_data?.soil && (
-          <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-x-4 gap-y-1">
+          <div className="mt-3 pt-3 border-t border-black/10 grid grid-cols-2 gap-x-4 gap-y-1">
             <div>
               <p className="text-earth-400 text-xs">Jordtype (auto)</p>
               <p className="text-earth-200 text-sm font-medium">{field.geo_data.soil.texture}</p>
@@ -150,7 +150,7 @@ export default async function FieldDetailPage({
               {remainingArea.toFixed(2)} ha
             </span>
           </div>
-          <div className="w-full bg-white/10 rounded-full h-1.5 mt-2">
+          <div className="w-full bg-black/[0.07] rounded-full h-1.5 mt-2">
             <div
               className="h-1.5 bg-earth-300 rounded-full"
               style={{ width: `${Math.min(100, (totalSectionArea / field.area_ha) * 100)}%` }}
@@ -188,7 +188,7 @@ export default async function FieldDetailPage({
                       disabled={isActive}
                       title={isActive ? "Flyt flokken væk fra sektionen først" : undefined}
                       className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg transition-colors disabled:opacity-30"
-                      style={{ color: "#f87171", background: "rgba(239,68,68,0.1)" }}
+                      style={{ color: "#b91c1c", background: "rgba(239,68,68,0.1)" }}
                     >
                       <Trash2 size={11} />Slet
                     </button>
@@ -214,7 +214,7 @@ export default async function FieldDetailPage({
             <p className="text-xs text-earth-400">Seneste observation: {shortDate(latest.observed_at)}</p>
             <div className="grid grid-cols-2 gap-3">
               {latest.ph != null && (
-                <div className="rounded-xl p-3 border border-white/10">
+                <div className="rounded-xl p-3 border border-black/10">
                   <p className="text-xs text-earth-400">pH</p>
                   <p className="text-xl font-bold text-earth-50 mt-0.5">{latest.ph}</p>
                   <p className="text-xs text-earth-400 mt-0.5">
@@ -223,7 +223,7 @@ export default async function FieldDetailPage({
                 </div>
               )}
               {latest.organic_matter_pct != null && (
-                <div className="rounded-xl p-3 border border-white/10">
+                <div className="rounded-xl p-3 border border-black/10">
                   <p className="text-xs text-earth-400">Organisk stof</p>
                   <p className="text-xl font-bold text-earth-50 mt-0.5">{latest.organic_matter_pct}%</p>
                   <p className="text-xs text-earth-400 mt-0.5">
@@ -232,7 +232,7 @@ export default async function FieldDetailPage({
                 </div>
               )}
               {latest.earthworm_count != null && (
-                <div className="rounded-xl p-3 border border-white/10">
+                <div className="rounded-xl p-3 border border-black/10">
                   <p className="text-xs text-earth-400">Regnorme pr. m²</p>
                   <p className="text-xl font-bold text-earth-50 mt-0.5">{latest.earthworm_count}</p>
                   <p className="text-xs text-earth-400 mt-0.5">
@@ -241,7 +241,7 @@ export default async function FieldDetailPage({
                 </div>
               )}
               {latest.water_retention != null && (
-                <div className="rounded-xl p-3 border border-white/10">
+                <div className="rounded-xl p-3 border border-black/10">
                   <p className="text-xs text-earth-400">Vandretention</p>
                   <p className="text-xl font-bold text-earth-50 mt-0.5">{latest.water_retention}/5</p>
                   <p className="text-xs text-earth-400 mt-0.5">{WATER_LABELS[latest.water_retention]}</p>
@@ -249,7 +249,7 @@ export default async function FieldDetailPage({
               )}
             </div>
             {latest.compaction != null && (
-              <div className="rounded-xl px-3 py-2.5 border border-white/10 flex items-center justify-between">
+              <div className="rounded-xl px-3 py-2.5 border border-black/10 flex items-center justify-between">
                 <span className="text-xs text-earth-300">Kompaktering</span>
                 <span className="text-sm font-medium text-earth-100">
                   {latest.compaction}/5 — {COMPACT_LABELS[latest.compaction]}
@@ -262,7 +262,7 @@ export default async function FieldDetailPage({
 
             {/* Historik */}
             {soilObs && soilObs.length > 1 && (
-              <div className="pt-2 border-t border-white/10 space-y-2">
+              <div className="pt-2 border-t border-black/10 space-y-2">
                 <p className="text-xs font-semibold text-earth-400 uppercase tracking-wide">Tidligere målinger</p>
                 {soilObs.slice(1).map(obs => (
                   <div key={obs.id} className="flex items-center justify-between text-xs text-earth-300">

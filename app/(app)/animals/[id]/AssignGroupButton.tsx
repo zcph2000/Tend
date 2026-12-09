@@ -56,7 +56,7 @@ export default function AssignGroupButton({
             <button key={group.id} onClick={() => assign(group.id)}
               disabled={loading}
               className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${
-                isActive ? "border-earth-300 bg-white/5" : "border-earth-700 hover:border-earth-500"
+                isActive ? "border-earth-300 bg-black/[0.04]" : "border-earth-700 hover:border-earth-500"
               }`}>
               <span className={`w-3 h-3 rounded-full ${colors.dot}`} />
               <span className="font-medium text-earth-100 text-sm">{group.name}</span>

@@ -70,7 +70,7 @@ export default function ExpenseListRow({
         </p>
       </div>
       <span className="text-xs font-semibold flex-shrink-0 flex items-center gap-1.5"
-        style={{ color: expense.amount_dkk >= 0 ? "#a3e635" : "#f87171" }}>
+        style={{ color: expense.amount_dkk >= 0 ? "#4d7c0f" : "#b91c1c" }}>
         {expense.amount_dkk >= 0 ? "+" : ""}{Math.round(expense.amount_dkk).toLocaleString("da-DK")} kr
         <Pencil size={11} className="text-earth-600" />
       </span>

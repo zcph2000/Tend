@@ -117,7 +117,7 @@ export default function YearVarietiesImport({
   const total = foundCount + ambCount + createCount;
 
   return (
-    <div className="rounded-xl" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <div className="rounded-xl" style={{ background: "rgba(43,40,30,0.05)", border: "1px solid rgba(43,40,30,0.13)" }}>
       <button type="button" onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-3 py-2.5 text-left">
         <span>
@@ -140,7 +140,7 @@ export default function YearVarietiesImport({
                   <span className="text-[10px] uppercase tracking-wider text-earth-500 w-24 flex-shrink-0">{sp}</span>
                   {vs.map(v => (
                     <span key={v.id} className="inline-flex items-center gap-1 text-[11px] text-earth-200 rounded-full pl-2 pr-1 py-0.5"
-                      style={{ background: "rgba(255,255,255,0.07)" }}>
+                      style={{ background: "rgba(43,40,30,0.11)" }}>
                       {v.name}
                       <button type="button" onClick={() => remove(v.id)} className="text-earth-500 hover:text-red-400" title="Fjern fra årets sorter">
                         <X size={11} />
@@ -155,7 +155,7 @@ export default function YearVarietiesImport({
           {!pasting && (
             <button type="button" onClick={() => setPasting(true)}
               className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs"
-              style={{ border: "1px dashed rgba(255,255,255,0.15)", color: "var(--text-muted)" }}>
+              style={{ border: "1px dashed rgba(43,40,30,0.24)", color: "var(--text-muted)" }}>
               <ClipboardPaste size={13} /> Indsæt liste, links eller hele kurv-siden
             </button>
           )}
@@ -169,7 +169,7 @@ export default function YearVarietiesImport({
               <textarea rows={8} className="input w-full text-xs font-mono" value={text} onChange={e => setText(e.target.value)}
                 placeholder={"Black Krim\nGardeners Delight\nhttps://froebutikken.dk/shop/…\nChioggia"} />
               <div className="flex gap-2">
-                <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(255,255,255,0.06)" }}>Annuller</button>
+                <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
                 <button type="button" onClick={handleRead} disabled={!text.trim()} className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">Find sorter</button>
               </div>
             </div>
@@ -196,7 +196,7 @@ export default function YearVarietiesImport({
               )}
 
               {result.ambiguous.map((a, i) => (
-                <div key={i} className="rounded-lg p-2 space-y-1" style={{ background: "rgba(255,255,255,0.04)" }}>
+                <div key={i} className="rounded-lg p-2 space-y-1" style={{ background: "rgba(43,40,30,0.06)" }}>
                   <p className="text-[11px] text-earth-400">Flere sorter hedder det samme: "{a.raw}"</p>
                   <select className="input text-xs py-1.5 w-full" value={ambChoice[i] ?? ""} onChange={e => setAmbChoice(c => ({ ...c, [i]: e.target.value }))}>
                     <option value="">— spring over —</option>
@@ -211,7 +211,7 @@ export default function YearVarietiesImport({
                     Findes ikke i databasen. Vælg art for at oprette dem som egne sorter (tal kopieres fra artens bedst beskrevne sort og markeres som artsgennemsnit).
                   </p>
                   {unknownRows.map(u => (
-                    <div key={u.key} className="rounded-lg p-2 space-y-1.5" style={{ background: "rgba(255,255,255,0.04)" }}>
+                    <div key={u.key} className="rounded-lg p-2 space-y-1.5" style={{ background: "rgba(43,40,30,0.06)" }}>
                       <div className="flex items-center gap-2">
                         <input type="checkbox" checked={u.create}
                           onChange={e => setUnknownRows(rs => rs.map(r => r.key === u.key ? { ...r, create: e.target.checked } : r))} />
@@ -232,10 +232,10 @@ export default function YearVarietiesImport({
               {result.ignoredLines > 0 && (
                 <p className="text-[10px] text-earth-600">{result.ignoredLines} andre linjer i teksten blev ignoreret (ikke sortnavne).</p>
               )}
-              {error && <p className="text-[11px]" style={{ color: "#f87171" }}>{error}</p>}
+              {error && <p className="text-[11px]" style={{ color: "#b91c1c" }}>{error}</p>}
 
               <div className="flex gap-2">
-                <button type="button" onClick={() => setResult(null)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(255,255,255,0.06)" }}>Tilbage</button>
+                <button type="button" onClick={() => setResult(null)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Tilbage</button>
                 <button type="button" onClick={save} disabled={busy || total === 0} className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">
                   {busy ? "Gemmer…" : `Gem ${total} ${total === 1 ? "sort" : "sorter"}`}
                 </button>

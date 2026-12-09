@@ -10,13 +10,24 @@ const DA_MONTHS = ["januar","februar","marts","april","maj","juni","juli","augus
 const DA_WEEKDAYS_SHORT = ["Man","Tir","Ons","Tor","Fre","Lør","Søn"];
 
 const DOT_COLOR: Record<string, string> = {
-  jordbrug: "#a3e635",
-  harvest:  "#a3e635",
-  dyr:      "#fb923c",
-  rotation: "#fb923c",
+  jordbrug: "#4d7c0f",
+  harvest:  "#4d7c0f",
+  dyr:      "#c2410c",
+  rotation: "#c2410c",
   admin:    "#94a3b8",
-  økonomi:  "#fbbf24",
+  økonomi:  "#b45309",
   andet:    "#a8a29e",
+};
+
+// Periode-bjælker: lys flade, mørk tekst og en tydelig kant til venstre (let at læse, i modsætning til hvid tekst på skarp farve)
+const BAR_STYLE: Record<string, { bg: string; fg: string }> = {
+  jordbrug: { bg: "#e3efc9", fg: "#33500d" },
+  harvest:  { bg: "#e3efc9", fg: "#33500d" },
+  dyr:      { bg: "#fbe0cc", fg: "#7c2d0a" },
+  rotation: { bg: "#fbe0cc", fg: "#7c2d0a" },
+  admin:    { bg: "#e4e8ee", fg: "#334155" },
+  økonomi:  { bg: "#fbebc2", fg: "#6b3e07" },
+  andet:    { bg: "#ece8e1", fg: "#44403c" },
 };
 
 const ICON: Record<string, React.ReactNode> = {
@@ -189,7 +200,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
           gridTemplateColumns: "repeat(7,1fr)",
           gridTemplateRows: rowTracks.join(" "),
           background: "var(--surface)",
-          border: "1px solid rgba(255,255,255,0.07)",
+          border: "1px solid rgba(43,40,30,0.11)",
         }}
       >
         {DA_WEEKDAYS_SHORT.map((d, i) => (
@@ -212,7 +223,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
                     gridColumn: di + 1,
                     gridRow: `${wl.startRow} / span ${1 + wl.laneCount}`,
                     minHeight: "var(--cal-day-min-h)",
-                    borderTop: wi > 0 ? "1px solid rgba(255,255,255,0.06)" : undefined,
+                    borderTop: wi > 0 ? "1px solid rgba(43,40,30,0.1)" : undefined,
                   }}
                   className={`flex flex-col gap-1 px-1.5 pt-1.5 pb-2 hover:brightness-125 transition-all print-border ${di < 6 ? "border-r" : ""}`}
                   aria-label={toISODate(day)}
@@ -250,7 +261,9 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
                   gridColumnStart: bar.startCol + 1,
                   gridColumnEnd: bar.endCol + 2,
                   gridRow: wl.startRow + 1 + bar.lane,
-                  background: DOT_COLOR[bar.event.iconKind] ?? "#a8a29e",
+                  background: (BAR_STYLE[bar.event.iconKind] ?? BAR_STYLE.andet).bg,
+                  color: (BAR_STYLE[bar.event.iconKind] ?? BAR_STYLE.andet).fg,
+                  borderLeft: bar.continuesLeft ? undefined : `3px solid ${DOT_COLOR[bar.event.iconKind] ?? "#a8a29e"}`,
                   marginLeft: bar.continuesLeft ? 0 : 2,
                   marginRight: bar.continuesRight ? 0 : 2,
                   borderTopLeftRadius: bar.continuesLeft ? 0 : 4,
@@ -258,10 +271,10 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
                   borderTopRightRadius: bar.continuesRight ? 0 : 4,
                   borderBottomRightRadius: bar.continuesRight ? 0 : 4,
                 }}
-                className="text-[10px] text-white font-medium px-1.5 flex items-center truncate hover:brightness-110 transition-all"
+                className="text-[11px] font-medium px-1.5 flex items-center truncate hover:brightness-95 transition-all"
                 title={bar.event.label}
               >
-                {!bar.continuesLeft && bar.event.label}
+                {bar.event.label}
               </Link>
             ))}
           </div>

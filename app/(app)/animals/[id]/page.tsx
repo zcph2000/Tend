@@ -127,7 +127,7 @@ export default async function AnimalDetailPage({
 
         {/* Gruppe- og flok-badges */}
         {(group || currentFlock) && (
-          <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-2">
+          <div className="mt-3 pt-3 border-t border-black/10 flex flex-wrap gap-2">
             {group && (
               <span className="badge bg-earth-800 text-earth-100">
                 {group.name}
@@ -173,7 +173,7 @@ export default async function AnimalDetailPage({
                 <div className="flex gap-2">
                   {mother && (
                     <Link href={`/animals/${mother.id}`}
-                      className="flex-1 bg-earth-800/60 border border-white/10 rounded-xl p-2.5 hover:bg-earth-700/60 transition-colors">
+                      className="flex-1 bg-earth-800/60 border border-black/10 rounded-xl p-2.5 hover:bg-earth-700/60 transition-colors">
                       <p className="text-xs text-earth-300">Mor ♀</p>
                       <p className="font-semibold text-earth-100 text-sm">
                         {mother.name ?? mother.ear_tag}
@@ -183,7 +183,7 @@ export default async function AnimalDetailPage({
                   )}
                   {father && (
                     <Link href={`/animals/${father.id}`}
-                      className="flex-1 bg-earth-800/60 border border-white/10 rounded-xl p-2.5 hover:bg-earth-700/60 transition-colors">
+                      className="flex-1 bg-earth-800/60 border border-black/10 rounded-xl p-2.5 hover:bg-earth-700/60 transition-colors">
                       <p className="text-xs text-earth-300">Far ♂</p>
                       <p className="font-semibold text-earth-100 text-sm">
                         {father.name ?? father.ear_tag}
@@ -252,7 +252,7 @@ export default async function AnimalDetailPage({
             {events.map(event => {
               const label = eventTypeLabel(event.event_type as EventType, species);
               return (
-                <div key={event.id} className="flex items-start gap-3 py-3 border-b border-white/5 last:border-0">
+                <div key={event.id} className="flex items-start gap-3 py-3 border-b border-black/[0.07] last:border-0">
                   <EventIcon type={event.event_type} size={18} className="mt-0.5 text-earth-200 flex-shrink-0" />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">

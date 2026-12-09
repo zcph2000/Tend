@@ -11,7 +11,7 @@ function Principle({ icon: Icon, title, children }: {
 }) {
   return (
     <div className="flex gap-4">
-      <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0 mt-0.5">
+      <div className="w-9 h-9 rounded-xl bg-black/[0.04] flex items-center justify-center flex-shrink-0 mt-0.5">
         <Icon size={18} className="text-earth-300" />
       </div>
       <div>

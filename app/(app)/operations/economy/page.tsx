@@ -300,7 +300,7 @@ export default async function OkonomiPage({
           <Link
             href="/operations/economy/budget"
             className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}
+            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}
           >
             <Wallet size={13} />
             Budget
@@ -308,7 +308,7 @@ export default async function OkonomiPage({
           <Link
             href="/operations/economy/departments"
             className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}
+            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}
           >
             <Building2 size={13} />
             Afdelinger
@@ -348,10 +348,10 @@ export default async function OkonomiPage({
       {/* Årsresultat */}
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label:"Udgifter", value:totalExpenses, icon:<TrendingDown size={13}/>, color:"#f87171", bg:"rgba(239,68,68,0.08)" },
-          { label:"Indtægt",  value:totalRevenue,  icon:<TrendingUp  size={13}/>, color:"#a3e635", bg:"rgba(163,230,53,0.08)" },
+          { label:"Udgifter", value:totalExpenses, icon:<TrendingDown size={13}/>, color:"#b91c1c", bg:"rgba(239,68,68,0.08)" },
+          { label:"Indtægt",  value:totalRevenue,  icon:<TrendingUp  size={13}/>, color:"#4d7c0f", bg:"rgba(163,230,53,0.08)" },
           { label:"Resultat", value:netResult, icon:<Euro size={13}/>,
-            color: netResult >= 0 ? "#a3e635" : "#f87171",
+            color: netResult >= 0 ? "#4d7c0f" : "#b91c1c",
             bg:    netResult >= 0 ? "rgba(163,230,53,0.08)" : "rgba(239,68,68,0.08)" },
         ].map(({ label, value, icon, color, bg }) => (
           <div key={label} className="rounded-xl p-3 text-center" style={{ background: bg }}>
@@ -387,7 +387,7 @@ export default async function OkonomiPage({
       {tab === "planter" && (
         <div className="space-y-3">
           {plantingRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(255,255,255,0.1)" }}>
+            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(43,40,30,0.16)" }}>
               <p className="text-xs text-earth-500">Ingen aktive plantinger at høste fra</p>
               <Link href="/farming/beds" className="text-xs text-earth-400 underline mt-1 block">Gå til bede →</Link>
             </div>
@@ -408,22 +408,22 @@ export default async function OkonomiPage({
           {/* Per-flok P&L */}
           {flockPL.length > 0 && (
             <div className="rounded-2xl overflow-hidden"
-              style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
               <p className="px-4 pt-3 pb-2 text-[10px] font-semibold text-earth-500 uppercase tracking-widest">
                 Flok-økonomi {currentYear}
               </p>
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 {flockPL.map(f => (
                   <div key={f.id} className="flex items-center gap-3 px-4 py-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-earth-100">{f.name}</p>
                       <div className="flex gap-3 mt-0.5 text-[11px] text-earth-500">
-                        {f.revenue > 0 && <span style={{ color: "#a3e635" }}>+{Math.round(f.revenue).toLocaleString("da-DK")} kr</span>}
-                        {f.costs > 0 && <span style={{ color: "#f87171" }}>−{Math.round(f.costs).toLocaleString("da-DK")} kr</span>}
+                        {f.revenue > 0 && <span style={{ color: "#4d7c0f" }}>+{Math.round(f.revenue).toLocaleString("da-DK")} kr</span>}
+                        {f.costs > 0 && <span style={{ color: "#b91c1c" }}>−{Math.round(f.costs).toLocaleString("da-DK")} kr</span>}
                       </div>
                     </div>
                     <span className="text-sm font-semibold flex-shrink-0"
-                      style={{ color: f.net >= 0 ? "#a3e635" : "#f87171" }}>
+                      style={{ color: f.net >= 0 ? "#4d7c0f" : "#b91c1c" }}>
                       {f.net >= 0 ? "+" : ""}{Math.round(f.net).toLocaleString("da-DK")} kr
                     </span>
                   </div>
@@ -448,8 +448,8 @@ export default async function OkonomiPage({
           <BulkExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} />
 
           <div className="rounded-2xl overflow-hidden"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
+            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Udgifter & tilskud {currentYear}
             </p>
             {filteredExpenses.length === 0 ? (
@@ -457,7 +457,7 @@ export default async function OkonomiPage({
                 <p className="text-xs text-earth-500">Ingen udgifter registreret endnu</p>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 {filteredExpenses.map(e => (
                   <ExpenseListRow
                     key={e.id}
@@ -478,7 +478,7 @@ export default async function OkonomiPage({
       {/* ── Arbejdstid ── */}
       {tab === "arbejdstid" && (
         <div className="space-y-3">
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
             <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-2">
               Logget arbejdstid {currentYear}
             </p>
@@ -489,7 +489,7 @@ export default async function OkonomiPage({
               <p className="text-xs text-earth-400">({totalMinutesLogged} min)</p>
             </div>
             {hourlyRate ? (
-              <p className="text-sm mt-1" style={{ color: "#a3e635" }}>
+              <p className="text-sm mt-1" style={{ color: "#4d7c0f" }}>
                 ≈ {Math.round(totalMinutesLogged / 60 * hourlyRate).toLocaleString("da-DK")} kr til {hourlyRate} kr/time
               </p>
             ) : (
@@ -500,16 +500,16 @@ export default async function OkonomiPage({
           </div>
 
           {taskTypeRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(255,255,255,0.1)" }}>
+            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(43,40,30,0.16)" }}>
               <p className="text-xs text-earth-500">Ingen tidsregistreringer endnu i år</p>
               <p className="text-[11px] text-earth-600 mt-1">Logges når du afkrydser en opgave med opgavetype i kalenderen eller på et bed</p>
             </div>
           ) : (
-            <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
+            <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+              <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
                 Fordelt pr. opgavetype
               </p>
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 {taskTypeRows.map(([type, { minutes, count }]) => (
                   <div key={type} className="flex items-center gap-3 px-4 py-3">
                     <div className="flex-1 min-w-0">
@@ -536,8 +536,8 @@ export default async function OkonomiPage({
           </p>
 
           {/* Pr. afdeling */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
+          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Pr. afdeling {currentYear}
             </p>
             {deptRentability.length === 0 ? (
@@ -545,18 +545,18 @@ export default async function OkonomiPage({
                 <p className="text-xs text-earth-500">Ingen data endnu — tildel flokke/afgrøder til afdelinger under <Link href="/operations/economy/departments" className="underline">Afdelinger</Link></p>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 {deptRentability.map(d => (
                   <div key={d.id} className="px-4 py-3">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium text-earth-100">{d.name}</p>
-                      <span className="text-sm font-semibold" style={{ color: d.net >= 0 ? "#a3e635" : "#f87171" }}>
+                      <span className="text-sm font-semibold" style={{ color: d.net >= 0 ? "#4d7c0f" : "#b91c1c" }}>
                         {d.net >= 0 ? "+" : ""}{Math.round(d.net).toLocaleString("da-DK")} kr
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-earth-500">
-                      {d.revenue > 0 && <span style={{ color: "#a3e635" }}>+{Math.round(d.revenue).toLocaleString("da-DK")} kr</span>}
-                      {d.expense > 0 && <span style={{ color: "#f87171" }}>−{Math.round(d.expense).toLocaleString("da-DK")} kr</span>}
+                      {d.revenue > 0 && <span style={{ color: "#4d7c0f" }}>+{Math.round(d.revenue).toLocaleString("da-DK")} kr</span>}
+                      {d.expense > 0 && <span style={{ color: "#b91c1c" }}>−{Math.round(d.expense).toLocaleString("da-DK")} kr</span>}
                       {d.minutes > 0 && <span>{Math.round(d.minutes / 60 * 10) / 10}t logget</span>}
                       {d.perHour !== null && <span>{Math.round(d.perHour).toLocaleString("da-DK")} kr/time</span>}
                     </div>
@@ -567,8 +567,8 @@ export default async function OkonomiPage({
           </div>
 
           {/* Pr. sort */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
+          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Pr. sort {currentYear}
             </p>
             {varietyRentability.length === 0 ? (
@@ -576,7 +576,7 @@ export default async function OkonomiPage({
                 <p className="text-xs text-earth-500">Ingen høst eller tidsregistrering endnu i år</p>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 {varietyRentability.map(v => (
                   <div key={v.label} className="flex items-center gap-3 px-4 py-3">
                     <div className="flex-1 min-w-0">
@@ -587,7 +587,7 @@ export default async function OkonomiPage({
                       </p>
                     </div>
                     {v.perHour !== null ? (
-                      <span className="text-sm font-semibold flex-shrink-0" style={{ color: v.perHour >= 0 ? "#a3e635" : "#f87171" }}>
+                      <span className="text-sm font-semibold flex-shrink-0" style={{ color: v.perHour >= 0 ? "#4d7c0f" : "#b91c1c" }}>
                         {Math.round(v.perHour).toLocaleString("da-DK")} kr/time
                       </span>
                     ) : (

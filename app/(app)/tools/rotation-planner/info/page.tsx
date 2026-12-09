@@ -50,12 +50,12 @@ export default function PlannerInfoPage() {
           Planlæggeren balancerer to ting som altid er i spænding med hinanden:
         </p>
         <div className="space-y-2 mt-1">
-          <div className="rounded-xl p-3 border border-white/10 bg-white/5">
+          <div className="rounded-xl p-3 border border-black/10 bg-black/[0.04]">
             <p className="font-medium text-earth-100">1. Hviletid</p>
             <p className="mt-1">Græsset skal have tid nok til at gro fuldt ud igen, inden dyren vender tilbage. For kort hvile = udtømt mark. For lang hvile = gammelt, næringsfattigt græs.</p>
             <p className="mt-1 text-earth-300">Anbefalet hvile varierer med sæsonen — om sommeren vokser græs hurtigt (30 dage), om vinteren langsomt (90 dage).</p>
           </div>
-          <div className="rounded-xl p-3 border border-white/10 bg-white/5">
+          <div className="rounded-xl p-3 border border-black/10 bg-black/[0.04]">
             <p className="font-medium text-earth-100">2. Belægningstryk</p>
             <p className="mt-1">Flokken skal være tæt nok til at afgræsse en sektion ordentligt — ikke selektivt plukke de bedste totter og efterlade resten. Det kræver min. 5–20 dyr/ha pr. sektion.</p>
             <p className="mt-1 text-earth-300">Meget høj tæthed (mob-græsning, 50–300+ dyr/ha) kræver til gengæld meget hyppige flytninger — dagligt eller hvert andet dag.</p>
@@ -111,7 +111,7 @@ export default function PlannerInfoPage() {
 
       <Section icon={BarChart2} title="Sådan beregner algoritmen">
         <p>Formlen er gennemsigtig — der er ingen skjulte variabler:</p>
-        <div className="rounded-xl p-3 border border-white/10 bg-white/5 font-mono text-xs space-y-1 text-earth-100">
+        <div className="rounded-xl p-3 border border-black/10 bg-black/[0.04] font-mono text-xs space-y-1 text-earth-100">
           <p>hviledage = (sektioner − 1) × dage pr. sektion</p>
           <p>tæthed = dyr ÷ (samlet ha ÷ sektioner)</p>
         </div>

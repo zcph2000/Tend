@@ -337,7 +337,7 @@ export default function ForspiringsTool({
         {/* Variety search */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             1. Hvad vil du dyrke?
@@ -358,13 +358,13 @@ export default function ForspiringsTool({
             {showDropdown && filteredVarieties.length > 0 && !selectedVariety && (
               <div
                 className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl"
-                style={{ background: "var(--surface-raised)", border: "1px solid rgba(255,255,255,0.12)" }}
+                style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.19)" }}
               >
                 {filteredVarieties.map((v) => (
                   <button
                     key={v.id} type="button"
                     onClick={() => selectVariety(v)}
-                    className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-white/5 last:border-0"
+                    className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-black/[0.07] last:border-0"
                   >
                     <p className="text-sm text-earth-100">{v.name}</p>
                     <p className="text-[10px] text-earth-500">
@@ -383,7 +383,7 @@ export default function ForspiringsTool({
                 {family && (
                   <span
                     className="px-2 py-0.5 rounded-full"
-                    style={{ background: "rgba(163,230,53,0.1)", color: "#a3e635" }}
+                    style={{ background: "rgba(163,230,53,0.1)", color: "#4d7c0f" }}
                   >
                     {family}
                   </span>
@@ -394,7 +394,7 @@ export default function ForspiringsTool({
                 {family && PREFERS_WARMTH.has(family) && (
                   <span
                     className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px]"
-                    style={{ background: "rgba(251,191,36,0.12)", color: "#fbbf24" }}
+                    style={{ background: "rgba(251,191,36,0.12)", color: "#b45309" }}
                   >
                     <Sun size={9} />Foretrækker varme
                   </span>
@@ -428,7 +428,7 @@ export default function ForspiringsTool({
         {/* Dates */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             2. Hvornår?
@@ -445,7 +445,7 @@ export default function ForspiringsTool({
                 className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors"
                 style={{
                   background: planMode === opt.v ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
-                  color:      planMode === opt.v ? "#a3e635" : "var(--text-muted)",
+                  color:      planMode === opt.v ? "#4d7c0f" : "var(--text-muted)",
                 }}
               >
                 {opt.l}
@@ -469,9 +469,9 @@ export default function ForspiringsTool({
               className="rounded-xl px-3 py-2.5 flex items-start gap-2"
               style={{ background: "rgba(163,230,53,0.06)", border: "1px solid rgba(163,230,53,0.2)" }}
             >
-              <Lightbulb size={13} className="flex-shrink-0 mt-0.5" style={{ color: "#a3e635" }} />
+              <Lightbulb size={13} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium" style={{ color: "#a3e635" }}>
+                <p className="text-xs font-medium" style={{ color: "#4d7c0f" }}>
                   Optimalt: høst i {optimalSuggestion.monthName}
                 </p>
                 <p className="text-[11px] text-earth-400 mt-0.5">
@@ -479,7 +479,7 @@ export default function ForspiringsTool({
                 </p>
                 <button type="button"
                   className="text-[11px] mt-1 underline"
-                  style={{ color: "#a3e635" }}
+                  style={{ color: "#4d7c0f" }}
                   onClick={() => { setPlanMode("fra_udplantning"); setInputDate(optimalSuggestion.transplant); }}
                 >
                   Brug denne dato →
@@ -490,8 +490,8 @@ export default function ForspiringsTool({
 
           {/* Forspiringsoversigt */}
           {transplantDate && (
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-              <div className="divide-y divide-white/5">
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
+              <div className="divide-y divide-black/[0.07]">
                 {sowDate && (
                   <div className="flex items-center justify-between px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
@@ -523,7 +523,7 @@ export default function ForspiringsTool({
                         <p className="text-[10px] text-earth-500">ca. {daysToHarvest} dage efter udplantning</p>
                       </div>
                     </div>
-                    <p className="text-sm font-semibold" style={{ color: "#a3e635" }}>{fmtDate(harvestDate)}</p>
+                    <p className="text-sm font-semibold" style={{ color: "#4d7c0f" }}>{fmtDate(harvestDate)}</p>
                   </div>
                 )}
               </div>
@@ -542,7 +542,7 @@ export default function ForspiringsTool({
         {/* Size planning */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             3. Hvor meget?
@@ -559,7 +559,7 @@ export default function ForspiringsTool({
                 className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors"
                 style={{
                   background: sizeMode === opt.v ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
-                  color:      sizeMode === opt.v ? "#a3e635" : "var(--text-muted)",
+                  color:      sizeMode === opt.v ? "#4d7c0f" : "var(--text-muted)",
                 }}
               >
                 {opt.l}
@@ -591,7 +591,7 @@ export default function ForspiringsTool({
                 <span className="text-sm text-earth-500 flex-shrink-0">kg</span>
               </div>
               {requiredZoneM !== null && (
-                <p className="text-xs mt-1.5" style={{ color: "#a3e635" }}>
+                <p className="text-xs mt-1.5" style={{ color: "#4d7c0f" }}>
                   Du skal bruge ca. <strong>{requiredZoneM} m</strong> af bedet
                 </p>
               )}
@@ -605,12 +605,12 @@ export default function ForspiringsTool({
 
           {/* Results */}
           {layout.total > 0 && (
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
               <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500"
                 style={{ background: "var(--surface-raised)" }}>
                 Hvad du skal bruge
               </p>
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-black/[0.07]">
                 <div className="flex items-center justify-between px-3 py-2.5">
                   <p className="text-xs text-earth-300">
                     Antal planter
@@ -626,7 +626,7 @@ export default function ForspiringsTool({
                       <p className="text-xs text-earth-300">Frø at købe</p>
                       <p className="text-[10px] text-earth-600">+30% spiringsbuffer</p>
                     </div>
-                    <p className="text-sm font-bold" style={{ color: "#a3e635" }}>{seedsToBuy} frø</p>
+                    <p className="text-sm font-bold" style={{ color: "#4d7c0f" }}>{seedsToBuy} frø</p>
                   </div>
                 )}
                 {yieldKg !== null && (
@@ -635,7 +635,7 @@ export default function ForspiringsTool({
                       <p className="text-xs text-earth-300">Forventet udbytte</p>
                       <p className="text-[10px] text-earth-600">groft estimat</p>
                     </div>
-                    <p className="text-sm font-bold" style={{ color: "#a3e635" }}>
+                    <p className="text-sm font-bold" style={{ color: "#4d7c0f" }}>
                       {yieldKg}–{Math.round(yieldKg * 1.5 * 10) / 10} kg
                     </p>
                   </div>
@@ -685,7 +685,7 @@ export default function ForspiringsTool({
       {/* Plan summary chip */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
       >
         <p className="text-xs font-semibold text-earth-400 uppercase tracking-widest">Din plan</p>
         <div className="flex items-start gap-3">
@@ -700,18 +700,18 @@ export default function ForspiringsTool({
             </div>
             <div className="flex flex-wrap gap-2 text-[11px]">
               <span className="px-2 py-0.5 rounded-full"
-                style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                style={{ background: "rgba(43,40,30,0.1)", color: "var(--text-muted)" }}>
                 {layout.total > 0 ? `${layout.total} planter` : `${zoneLengthM} m`}
               </span>
               {seedsToBuy !== null && (
                 <span className="px-2 py-0.5 rounded-full font-semibold"
-                  style={{ background: "rgba(163,230,53,0.1)", color: "#a3e635" }}>
+                  style={{ background: "rgba(163,230,53,0.1)", color: "#4d7c0f" }}>
                   {seedsToBuy} frø at købe
                 </span>
               )}
               {yieldKg !== null && (
                 <span className="px-2 py-0.5 rounded-full"
-                  style={{ background: "rgba(163,230,53,0.08)", color: "#a3e635" }}>
+                  style={{ background: "rgba(163,230,53,0.08)", color: "#4d7c0f" }}>
                   ~{yieldKg}–{Math.round(yieldKg * 1.5 * 10) / 10} kg
                 </span>
               )}
@@ -724,9 +724,9 @@ export default function ForspiringsTool({
       {needsWarmth && (
         <div className="rounded-xl px-3 py-2.5 flex items-start gap-2"
           style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)" }}>
-          <Wind size={13} className="flex-shrink-0 mt-0.5" style={{ color: "#fbbf24" }} />
+          <Wind size={13} className="flex-shrink-0 mt-0.5" style={{ color: "#b45309" }} />
           <div>
-            <p className="text-xs font-medium" style={{ color: "#fbbf24" }}>
+            <p className="text-xs font-medium" style={{ color: "#b45309" }}>
               {cropName} foretrækker varme
             </p>
             <p className="text-[11px] text-earth-400 mt-0.5">
@@ -739,7 +739,7 @@ export default function ForspiringsTool({
       {/* Bed list */}
       <div
         className="rounded-2xl overflow-hidden"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
       >
         <p className="px-4 pt-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500 flex items-center justify-between">
           <span>
@@ -758,7 +758,7 @@ export default function ForspiringsTool({
             <p className="text-xs text-earth-500">Ingen bede registreret endnu</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-black/[0.07]">
             {(selectedBedId ? sortedBeds.filter(b => b.id === selectedBedId) : sortedBeds).map(bed => {
               const freeM       = bedFreeM(bed);
               const isSelected  = bed.id === selectedBedId;
@@ -786,7 +786,7 @@ export default function ForspiringsTool({
                         )}
                         {isWarm && (
                           <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full"
-                            style={{ background: "rgba(251,191,36,0.15)", color: "#fbbf24" }}>
+                            style={{ background: "rgba(251,191,36,0.15)", color: "#b45309" }}>
                             {bed.location_type === "polytunnel" ? <Wind size={8} /> : <Sun size={8} />}
                             {warmLocationLabel(bed.location_type)}
                           </span>
@@ -795,14 +795,14 @@ export default function ForspiringsTool({
                       <p className="text-[11px] text-earth-500 mt-0.5">
                         {bed.length_m && bed.width_m ? `${bed.length_m}×${bed.width_m} m · ` : ""}
                         {hasRoom
-                          ? <span style={{ color: freeM >= zoneLengthM ? "#a3e635" : "var(--text-muted)" }}>{freeM} m ledigt</span>
+                          ? <span style={{ color: freeM >= zoneLengthM ? "#4d7c0f" : "var(--text-muted)" }}>{freeM} m ledigt</span>
                           : "Ingen plads"
                         }
                       </p>
                     </div>
                     <div className="flex-shrink-0">
                       {isSelected
-                        ? <span className="text-xs font-semibold" style={{ color: "#a3e635" }}>✓ Valgt</span>
+                        ? <span className="text-xs font-semibold" style={{ color: "#4d7c0f" }}>✓ Valgt</span>
                         : hasRoom && <ChevronRight size={14} className="text-earth-600" />
                       }
                     </div>
@@ -852,12 +852,12 @@ export default function ForspiringsTool({
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer select-none"
             style={{
               background: addToCalendar ? "rgba(163,230,53,0.06)" : "var(--surface-raised)",
-              border: `1px solid ${addToCalendar ? "rgba(163,230,53,0.2)" : "rgba(255,255,255,0.06)"}`,
+              border: `1px solid ${addToCalendar ? "rgba(163,230,53,0.2)" : "rgba(43,40,30,0.1)"}`,
             }}
             onClick={() => setAddCal(!addToCalendar)}
           >
             <div className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center transition-colors"
-              style={{ background: addToCalendar ? "#a3e635" : "rgba(255,255,255,0.1)" }}>
+              style={{ background: addToCalendar ? "#4d7c0f" : "rgba(43,40,30,0.16)" }}>
               {addToCalendar && <span className="text-[8px] text-black font-bold leading-none">✓</span>}
             </div>
             <div className="flex-1 min-w-0">
@@ -868,7 +868,7 @@ export default function ForspiringsTool({
                 </p>
               )}
             </div>
-            <CalendarDays size={14} style={{ color: addToCalendar ? "#a3e635" : "var(--text-muted)" }} />
+            <CalendarDays size={14} style={{ color: addToCalendar ? "#4d7c0f" : "var(--text-muted)" }} />
           </div>
 
           {addToCalendar && harvestDate && (
@@ -876,12 +876,12 @@ export default function ForspiringsTool({
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer select-none"
               style={{
                 background: multiHarvest ? "rgba(163,230,53,0.06)" : "var(--surface-raised)",
-                border: `1px solid ${multiHarvest ? "rgba(163,230,53,0.2)" : "rgba(255,255,255,0.06)"}`,
+                border: `1px solid ${multiHarvest ? "rgba(163,230,53,0.2)" : "rgba(43,40,30,0.1)"}`,
               }}
               onClick={() => setMultiHarvest(!multiHarvest)}
             >
               <div className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center transition-colors"
-                style={{ background: multiHarvest ? "#a3e635" : "rgba(255,255,255,0.1)" }}>
+                style={{ background: multiHarvest ? "#4d7c0f" : "rgba(43,40,30,0.16)" }}>
                 {multiHarvest && <span className="text-[8px] text-black font-bold leading-none">✓</span>}
               </div>
               <div className="flex-1 min-w-0" onClick={e => e.stopPropagation()}>

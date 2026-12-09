@@ -76,7 +76,7 @@ export default async function BiodiversitetPage() {
               <p className="text-2xl font-bold text-earth-50">{totalCount}</p>
               <p className="text-xs text-earth-400 mt-0.5">observationer</p>
             </div>
-            <div className="text-center border-x border-white/10">
+            <div className="text-center border-x border-black/10">
               <p className="text-2xl font-bold text-earth-50">{uniqueSpecies}</p>
               <p className="text-xs text-earth-400 mt-0.5">registrerede arter</p>
             </div>
@@ -87,12 +87,12 @@ export default async function BiodiversitetPage() {
           </div>
 
           {topCats.length > 0 && (
-            <div className="pt-3 border-t border-white/10 flex flex-wrap gap-2">
+            <div className="pt-3 border-t border-black/10 flex flex-wrap gap-2">
               {topCats.map(([cat, n]) => {
                 const c = CATEGORIES[cat];
                 const CatIcon = c?.Icon;
                 return (
-                  <span key={cat} className="flex items-center gap-1.5 text-xs bg-white/5 rounded-full px-2.5 py-1 text-earth-200">
+                  <span key={cat} className="flex items-center gap-1.5 text-xs bg-black/[0.04] rounded-full px-2.5 py-1 text-earth-200">
                     {CatIcon && <CatIcon size={12} strokeWidth={1.5} />}
                     <span>{c?.label ?? cat}</span>
                     <span className="text-earth-400">{n}</span>
@@ -126,7 +126,7 @@ export default async function BiodiversitetPage() {
                 <div
                   key={o.id}
                   className="flex items-start gap-3 py-3 border-b last:border-0 -mx-4 px-4"
-                  style={{ borderColor: "rgba(255,255,255,0.06)" }}
+                  style={{ borderColor: "rgba(43,40,30,0.1)" }}
                 >
                   <CatIcon size={18} strokeWidth={1.5} className="flex-shrink-0 mt-0.5 text-earth-300" />
                   <div className="flex-1 min-w-0">

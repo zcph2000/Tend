@@ -33,19 +33,19 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-grass-900 via-grass-800 to-earth-800 flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: "var(--bg)" }}>
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-grass-500 rounded-2xl mb-4 shadow-lg">
             <span className="text-3xl">🌿</span>
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Tend</h1>
-          <p className="text-grass-300 mt-1 text-sm">Regenerativ gårdsstyring</p>
+          <h1 className="text-3xl font-bold text-earth-50 tracking-tight">Tend</h1>
+          <p className="text-earth-400 mt-1 text-sm">Regenerativ gårdsstyring</p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-6">
+        <div className="bg-white rounded-2xl p-6 border border-black/10">
           <h2 className="text-lg font-semibold text-earth-50 mb-5">
             {isSignUp ? "Opret konto" : "Log ind"}
           </h2>

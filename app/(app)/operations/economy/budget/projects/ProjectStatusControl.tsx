@@ -36,7 +36,7 @@ export default function ProjectStatusControl({ projectId, status }: { projectId:
           className="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
           style={{
             background: current === s.v ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
-            color: current === s.v ? "#a3e635" : "var(--text-muted)",
+            color: current === s.v ? "#4d7c0f" : "var(--text-muted)",
           }}
         >
           {s.l}

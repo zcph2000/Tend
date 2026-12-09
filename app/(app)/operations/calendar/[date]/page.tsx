@@ -27,12 +27,12 @@ function parseISODate(s: string): Date | null {
 }
 
 const ICON: Record<string, React.ReactNode> = {
-  jordbrug: <Sprout size={14} style={{ color: "#a3e635" }} />,
-  harvest:  <Scissors size={14} style={{ color: "#a3e635" }} />,
-  dyr:      <PawPrint size={14} style={{ color: "#fb923c" }} />,
-  rotation: <RefreshCw size={14} style={{ color: "#fb923c" }} />,
+  jordbrug: <Sprout size={14} style={{ color: "#4d7c0f" }} />,
+  harvest:  <Scissors size={14} style={{ color: "#4d7c0f" }} />,
+  dyr:      <PawPrint size={14} style={{ color: "#c2410c" }} />,
+  rotation: <RefreshCw size={14} style={{ color: "#c2410c" }} />,
   admin:    <ClipboardList size={14} style={{ color: "#94a3b8" }} />,
-  økonomi:  <Euro size={14} style={{ color: "#fbbf24" }} />,
+  økonomi:  <Euro size={14} style={{ color: "#b45309" }} />,
   andet:    <Shovel size={14} style={{ color: "#a8a29e" }} />,
 };
 
@@ -80,7 +80,7 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
           <ChevronLeft size={16} />
         </Link>
         <div className="text-center">
-          {isToday && <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "#a3e635" }}>I dag</p>}
+          {isToday && <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "#4d7c0f" }}>I dag</p>}
           <p className="font-bold text-earth-50 leading-none mt-0.5">{fullDate(day)}</p>
           {!isToday && (
             <Link href={`/operations/calendar/${toISODate(today)}`} className="text-xs text-earth-300 hover:text-earth-100">I dag</Link>
@@ -101,8 +101,8 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
           </div>
         ) : (
           <div className="flex items-center gap-2 rounded-xl px-4 py-3" style={{ background: "rgba(99,107,60,0.15)" }}>
-            <CheckCircle size={18} style={{ color: "#a3e635" }} className="flex-shrink-0" />
-            <p className="text-sm font-medium" style={{ color: "#a3e635" }}>Ingen opgaver denne dag</p>
+            <CheckCircle size={18} style={{ color: "#4d7c0f" }} className="flex-shrink-0" />
+            <p className="text-sm font-medium" style={{ color: "#4d7c0f" }}>Ingen opgaver denne dag</p>
           </div>
         )}
 
@@ -121,7 +121,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
   const inner = (
     <div
       className="flex items-start gap-2.5 rounded-xl transition-colors p-2.5"
-      style={{ background: ev.urgent ? "rgba(196,98,42,0.10)" : "rgba(255,255,255,0.04)" }}
+      style={{ background: ev.urgent ? "rgba(196,98,42,0.10)" : "rgba(43,40,30,0.06)" }}
     >
       {ev.farmTaskId ? (
         <CheckTaskButton
@@ -152,7 +152,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
           <Link
             href={`/operations/economy?planting=${ev.bedPlantingId}`}
             className="text-[11px] mt-1 inline-block"
-            style={{ color: "#a3e635" }}
+            style={{ color: "#4d7c0f" }}
           >
             → Log den høstede mængde
           </Link>

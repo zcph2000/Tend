@@ -59,7 +59,7 @@ export default function AssignFlockButton({
                 disabled={loading}
                 className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${
                   isActive
-                    ? "border-earth-300 bg-white/5"
+                    ? "border-earth-300 bg-black/[0.04]"
                     : "border-earth-700 hover:border-earth-500"
                 }`}>
                 <PawPrint size={18} className="text-earth-200 flex-shrink-0" />

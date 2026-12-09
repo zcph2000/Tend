@@ -75,7 +75,7 @@ export default function ManageGroupAnimals({
         onClick={() => toggle(animal.id)}
         disabled={isToggling}
         className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left ${
-          inThis ? "bg-white/5 hover:bg-white/10" : "hover:bg-white/5"
+          inThis ? "bg-black/[0.04] hover:bg-black/[0.07]" : "hover:bg-black/[0.04]"
         }`}
       >
         {/* Checkbox */}
@@ -121,11 +121,11 @@ export default function ManageGroupAnimals({
         </span>
       </div>
 
-      <div className="card p-0 overflow-hidden divide-y divide-white/5">
+      <div className="card p-0 overflow-hidden divide-y divide-black/[0.07]">
         {/* Dyr i denne gruppe */}
         {inThisGroup.length > 0 && (
           <div>
-            <div className="px-4 py-2 bg-white/5">
+            <div className="px-4 py-2 bg-black/[0.04]">
               <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">I denne gruppe</p>
             </div>
             {inThisGroup.map(renderAnimal)}
@@ -135,7 +135,7 @@ export default function ManageGroupAnimals({
         {/* Dyr uden gruppe */}
         {noGroup.length > 0 && (
           <div>
-            <div className="px-4 py-2 bg-white/5">
+            <div className="px-4 py-2 bg-black/[0.04]">
               <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">Ingen gruppe</p>
             </div>
             {noGroup.map(renderAnimal)}
@@ -145,7 +145,7 @@ export default function ManageGroupAnimals({
         {/* Dyr i andre grupper */}
         {inOtherGroup.length > 0 && (
           <div>
-            <div className="px-4 py-2 bg-white/5">
+            <div className="px-4 py-2 bg-black/[0.04]">
               <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">I andre grupper</p>
             </div>
             {inOtherGroup.map(renderAnimal)}

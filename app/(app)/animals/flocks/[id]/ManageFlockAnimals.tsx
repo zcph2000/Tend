@@ -83,8 +83,8 @@ export default function ManageFlockAnimals({
         disabled={isToggling}
         className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left ${
           inThisFlock
-            ? "bg-white/5 hover:bg-white/10"
-            : "hover:bg-white/5"
+            ? "bg-black/[0.04] hover:bg-black/[0.07]"
+            : "hover:bg-black/[0.04]"
         }`}
       >
         {/* Checkbox */}
@@ -133,11 +133,11 @@ export default function ManageFlockAnimals({
         </span>
       </div>
 
-      <div className="card p-0 overflow-hidden divide-y divide-white/5">
+      <div className="card p-0 overflow-hidden divide-y divide-black/[0.07]">
         {/* Dyr per gruppe */}
         {grouped.map(({ group, animals: groupAnimals }) => (
           <div key={group.id}>
-            <div className="px-4 py-2 bg-white/5">
+            <div className="px-4 py-2 bg-black/[0.04]">
               <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">
                 {group.name}
               </p>
@@ -150,7 +150,7 @@ export default function ManageFlockAnimals({
         {ungrouped.length > 0 && (
           <div>
             {grouped.length > 0 && (
-              <div className="px-4 py-2 bg-white/5">
+              <div className="px-4 py-2 bg-black/[0.04]">
                 <p className="text-xs font-semibold text-earth-300 uppercase tracking-wide">
                   Ingen gruppe
                 </p>

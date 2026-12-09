@@ -24,16 +24,16 @@ const config: Config = {
         },
         // Varme jordfarver — tekst, grænser, lette flader
         earth: {
-          50:  "#faf4ec",
-          100: "#f0e5d4",
-          200: "#e2cbb0",  // creme/linned (swatch) — primær tekst
-          300: "#d4b090",
-          400: "#c0966e",  // karamel (swatch) — sekundær tekst
-          500: "#a07848",
-          600: "#7e5c30",
-          700: "#5c4220",
-          800: "#3d2e16",  // bark/mørk brun (swatch)
-          900: "#261a0a",
+          50:  "#2a281f",
+          100: "#352f23",
+          200: "#4a4333",  // creme/linned (swatch) — primær tekst
+          300: "#5b5444",
+          400: "#6b6354",  // karamel (swatch) — sekundær tekst
+          500: "#7d7461",
+          600: "#8c8370",
+          700: "#d9d0bb",
+          800: "#e9e2d0",  // bark/mørk brun (swatch)
+          900: "#f3eee2",
         },
         // Terrakotta — primær knap, varme accenter
         clay: {

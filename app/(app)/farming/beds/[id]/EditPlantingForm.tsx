@@ -144,7 +144,7 @@ export default function EditPlantingForm({
     <form
       onSubmit={handleSave}
       className="rounded-xl p-3 space-y-3 mt-2"
-      style={{ background: "var(--surface-raised)", border: "1px solid rgba(255,255,255,0.08)" }}
+      style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.13)" }}
     >
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">
@@ -327,7 +327,7 @@ export default function EditPlantingForm({
           className="px-3 py-2 rounded-xl text-xs font-semibold transition-colors"
           style={{
             background: confirmDelete ? "rgba(239,68,68,0.2)" : "var(--surface)",
-            color: confirmDelete ? "#f87171" : "var(--text-muted)",
+            color: confirmDelete ? "#b91c1c" : "var(--text-muted)",
           }}
         >
           {deleting ? "…" : confirmDelete ? "Bekræft slet" : "Fjern"}

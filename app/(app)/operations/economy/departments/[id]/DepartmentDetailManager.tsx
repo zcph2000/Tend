@@ -169,7 +169,7 @@ export default function DepartmentDetailManager({
                   className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors"
                   style={{
                     background: assignedHere ? "rgba(163,230,53,0.12)" : "var(--surface-raised)",
-                    color: assignedHere ? "#a3e635" : "var(--text-primary, #f5f0e8)",
+                    color: assignedHere ? "#4d7c0f" : "var(--text-primary, #f5f0e8)",
                   }}
                 >
                   <span>{f.name}</span>
@@ -224,7 +224,7 @@ export default function DepartmentDetailManager({
         </button>
 
         {showCatalog && (
-          <div className="space-y-3 max-h-96 overflow-y-auto pr-1 pt-2 border-t border-white/5">
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-1 pt-2 border-t border-black/[0.07]">
             {catalogByFamily.map(([family, list]) => (
               <SpeciesFamilyGroup
                 key={family}
@@ -253,7 +253,7 @@ export default function DepartmentDetailManager({
           className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
           style={{
             background: confirmDelete ? "#dc2626" : "rgba(239,68,68,0.12)",
-            color: confirmDelete ? "#fff" : "#f87171",
+            color: confirmDelete ? "#fff" : "#b91c1c",
           }}
         >
           {deleting ? "Sletter..." : confirmDelete ? "Tryk igen for at bekræfte sletning" : "Slet afdeling"}
@@ -296,8 +296,8 @@ function SpeciesFamilyGroup({
               className="px-2.5 py-1 rounded-full text-xs transition-colors"
               style={{
                 background: assignedHere ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
-                color: assignedHere ? "#a3e635" : assignedElsewhere ? "var(--text-muted)" : "var(--text-primary, #f5f0e8)",
-                border: assignedElsewhere ? "1px dashed rgba(255,255,255,0.15)" : "1px solid transparent",
+                color: assignedHere ? "#4d7c0f" : assignedElsewhere ? "var(--text-muted)" : "var(--text-primary, #f5f0e8)",
+                border: assignedElsewhere ? "1px dashed rgba(43,40,30,0.24)" : "1px solid transparent",
               }}
             >
               {s.name_da}

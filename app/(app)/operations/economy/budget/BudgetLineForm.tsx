@@ -187,7 +187,7 @@ export default function BudgetLineForm({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs transition-colors"
-        style={{ background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.1)", color: "var(--text-muted)" }}>
+        style={{ background: "rgba(43,40,30,0.05)", border: "1px dashed rgba(43,40,30,0.16)", color: "var(--text-muted)" }}>
         <Plus size={13} />
         Tilføj budgetlinje
       </button>
@@ -195,7 +195,7 @@ export default function BudgetLineForm({
   }
 
   return (
-    <div className="rounded-xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <div className="rounded-xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">Ny budgetlinje</p>
         <button type="button" onClick={() => setOpen(false)}><X size={14} className="text-earth-500" /></button>
@@ -211,7 +211,7 @@ export default function BudgetLineForm({
             className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors"
             style={{
               background: source === opt.v ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
-              color: source === opt.v ? "#a3e635" : "var(--text-muted)",
+              color: source === opt.v ? "#4d7c0f" : "var(--text-muted)",
             }}>
             {opt.l}
           </button>
@@ -254,7 +254,7 @@ export default function BudgetLineForm({
           )}
           {!loadingSuggestion && suggestedHours !== null && (
             <button type="button" onClick={() => setHours(String(suggestedHours))}
-              className="flex items-center gap-1 text-[10px] mt-1" style={{ color: "#a3e635" }}>
+              className="flex items-center gap-1 text-[10px] mt-1" style={{ color: "#4d7c0f" }}>
               <Lightbulb size={10} />
               Sidste tilsvarende periode: {suggestedHours}t — brugt som forslag, ret gerne til
             </button>
@@ -278,7 +278,7 @@ export default function BudgetLineForm({
                 <p className="text-[10px] text-earth-600 mt-1">Kigger på plantede bede…</p>
               )}
               {!loadingCropSuggestion && cropSuggestionNote && (
-                <p className="flex items-start gap-1 text-[10px] mt-1" style={{ color: "#a3e635" }}>
+                <p className="flex items-start gap-1 text-[10px] mt-1" style={{ color: "#4d7c0f" }}>
                   <Lightbulb size={10} className="flex-shrink-0 mt-0.5" />
                   {cropSuggestionNote}
                 </p>

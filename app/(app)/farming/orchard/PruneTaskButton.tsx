@@ -43,7 +43,7 @@ export default function PruneTaskButton({
 
   if (done) {
     return (
-      <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "#a3e635" }}>
+      <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "#4d7c0f" }}>
         <CheckCircle size={14} /> Lagt i kalenderen
       </div>
     );

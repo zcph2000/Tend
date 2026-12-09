@@ -101,7 +101,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       </div>
 
       {/* Investering */}
-      <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
         <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Investering</p>
         <p className="text-xs text-earth-400">Skøn: {kr(totalEstimated)}</p>
         <p className="text-sm font-bold text-earth-100">
@@ -115,9 +115,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       {/* Tilbagebetalingstid */}
       {(impacts ?? []).length > 0 && (
         <div className="rounded-xl p-3 flex items-start gap-2.5" style={{ background: "rgba(163,230,53,0.06)", border: "1px solid rgba(163,230,53,0.15)" }}>
-          <TrendingUp size={16} className="flex-shrink-0 mt-0.5" style={{ color: "#a3e635" }} />
+          <TrendingUp size={16} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#a3e635" }}>Forventet tilbagebetalingstid</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#4d7c0f" }}>Forventet tilbagebetalingstid</p>
             {paybackYears !== null ? (
               <p className="text-sm text-earth-100 mt-0.5">
                 {kr(totalEstimated)} ÷ {kr(netAnnualImpact)}/år ≈ <strong>{Math.round(paybackYears * 10) / 10} år</strong>
@@ -132,12 +132,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       )}
 
       {/* Budgetlinjer */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Budgetlinjer</p>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Budgetlinjer</p>
         {lineRows.length === 0 ? (
           <div className="px-4 py-6 text-center"><p className="text-xs text-earth-500">Ingen linjer endnu</p></div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-black/[0.07]">
             {lineRows.map((r) => (
               <div key={r.line.id} className="flex items-start gap-3 px-4 py-3">
                 <div className="flex-1 min-w-0">
@@ -146,7 +146,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   <p className="text-[11px] text-earth-500 mt-0.5">Skøn: {kr(r.estimated)}</p>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-semibold" style={{ color: r.actual <= r.estimated ? "#a3e635" : "#f87171" }}>{kr(r.actual)}</p>
+                  <p className="text-sm font-semibold" style={{ color: r.actual <= r.estimated ? "#4d7c0f" : "#b91c1c" }}>{kr(r.actual)}</p>
                   <p className="text-[10px] text-earth-600">faktisk</p>
                 </div>
                 <DeleteRowButton table="budget_lines" id={r.line.id} />
@@ -161,22 +161,22 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       </p>
 
       {/* Driftspåvirkning */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Forventet driftspåvirkning pr. år</p>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Forventet driftspåvirkning pr. år</p>
         {(impacts ?? []).length === 0 ? (
           <div className="px-4 py-6 text-center"><p className="text-xs text-earth-500">Ingen tilføjet endnu</p></div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-black/[0.07]">
             {(impacts ?? []).map((i) => (
               <div key={i.id} className="flex items-start gap-3 px-4 py-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-earth-100">{i.description ?? "Uden beskrivelse"}</p>
                   <div className="flex gap-3 mt-0.5 text-[11px]">
                     {i.estimated_annual_revenue_delta_dkk > 0 && (
-                      <span style={{ color: "#a3e635" }}>+{kr(i.estimated_annual_revenue_delta_dkk)}/år</span>
+                      <span style={{ color: "#4d7c0f" }}>+{kr(i.estimated_annual_revenue_delta_dkk)}/år</span>
                     )}
                     {i.estimated_annual_cost_delta_dkk > 0 && (
-                      <span style={{ color: "#f87171" }}>−{kr(i.estimated_annual_cost_delta_dkk)}/år</span>
+                      <span style={{ color: "#b91c1c" }}>−{kr(i.estimated_annual_cost_delta_dkk)}/år</span>
                     )}
                   </div>
                 </div>

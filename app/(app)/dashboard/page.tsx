@@ -235,7 +235,7 @@ export default async function DashboardPage() {
 
       {/* ── Om Tend ── */}
       <Link href="/about"
-        className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-white/10 hover:bg-white/5 transition-colors"
+        className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-black/10 hover:bg-black/[0.04] transition-colors"
       >
         <Leaf size={15} className="flex-shrink-0 text-earth-400" />
         <p className="text-sm text-earth-300 flex-1">
@@ -271,7 +271,7 @@ export default async function DashboardPage() {
           </div>
         </div>
         {weather && (
-          <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <div className="mt-3 pt-3 border-t border-black/10 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <span className="text-earth-200">🌧️ {weather.precipitation} mm</span>
             <span className="text-earth-200">💨 {Math.round(weather.wind_speed)} km/t</span>
             {weather.humidity != null && (
@@ -286,7 +286,7 @@ export default async function DashboardPage() {
 
       {/* ── Gårdkort ── */}
       <Link href="/map"
-        className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-white/10 hover:bg-white/5 transition-colors"
+        className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-black/10 hover:bg-black/[0.04] transition-colors"
       >
         <Map size={15} className="flex-shrink-0 text-earth-400" />
         <p className="text-sm text-earth-300 flex-1">
@@ -324,7 +324,7 @@ export default async function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="flex items-center gap-2 rounded-xl px-4 py-3 bg-white/5">
+          <div className="flex items-center gap-2 rounded-xl px-4 py-3 bg-black/[0.04]">
             <CheckCircle size={16} className="text-earth-300 flex-shrink-0" />
             <p className="text-sm text-earth-300">Ingen gøremål planlagt</p>
           </div>
@@ -341,7 +341,7 @@ export default async function DashboardPage() {
               const dayName = d.toLocaleDateString("da-DK", { weekday: "short" });
               return (
                 <div key={day.date}
-                  className="flex-shrink-0 flex flex-col items-center gap-1 bg-white/5 rounded-xl p-2.5 min-w-[64px]">
+                  className="flex-shrink-0 flex flex-col items-center gap-1 bg-black/[0.04] rounded-xl p-2.5 min-w-[64px]">
                   <p className="text-xs text-earth-300 capitalize">{dayName}</p>
                   <p className="text-xl">{weatherIcon(day.weather_code)}</p>
                   <p className="text-xs font-semibold text-earth-100">{Math.round(day.temp_max)}° / {Math.round(day.temp_min)}°</p>
@@ -371,7 +371,7 @@ export default async function DashboardPage() {
         {hasSoilData ? (
           <div className="space-y-3">
             {totalCO2 > 0 && (
-              <div className="rounded-xl p-3 border border-white/10">
+              <div className="rounded-xl p-3 border border-black/10">
                 <p className="text-xs text-earth-400">Estimeret CO₂ bundet i jord</p>
                 <p className="text-2xl font-bold text-earth-50 mt-0.5">{totalCO2.toFixed(1)} t</p>
                 <p className="text-xs text-earth-400 mt-0.5">
@@ -382,7 +382,7 @@ export default async function DashboardPage() {
             {(avgOm != null || avgWorms != null) && (
               <div className="grid grid-cols-2 gap-3">
                 {avgOm != null && (
-                  <div className="rounded-xl p-3 border border-white/10">
+                  <div className="rounded-xl p-3 border border-black/10">
                     <p className="text-xs text-earth-400">Gns. organisk stof</p>
                     <p className="text-xl font-bold text-earth-50 mt-0.5">{avgOm.toFixed(1)}%</p>
                     <p className="text-xs text-earth-400 mt-0.5">
@@ -391,7 +391,7 @@ export default async function DashboardPage() {
                   </div>
                 )}
                 {avgWorms != null && (
-                  <div className="rounded-xl p-3 border border-white/10">
+                  <div className="rounded-xl p-3 border border-black/10">
                     <p className="text-xs text-earth-400">Gns. orme/m²</p>
                     <p className="text-xl font-bold text-earth-50 mt-0.5">{avgWorms}</p>
                     <p className="text-xs text-earth-400 mt-0.5">
@@ -447,8 +447,8 @@ export default async function DashboardPage() {
           <div>
             {topActivities.map((act) => (
               <Link key={act.id} href={act.href}
-                className="flex items-center gap-3 py-2.5 border-b last:border-0 -mx-4 px-4 transition-colors hover:bg-white/5"
-                style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+                className="flex items-center gap-3 py-2.5 border-b last:border-0 -mx-4 px-4 transition-colors hover:bg-black/[0.04]"
+                style={{ borderColor: "rgba(43,40,30,0.1)" }}>
                 <EventIcon type={act.type} size={18} className="flex-shrink-0 text-earth-200" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-earth-100 truncate">

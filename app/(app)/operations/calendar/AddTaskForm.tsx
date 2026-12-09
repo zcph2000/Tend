@@ -69,7 +69,7 @@ export default function AddTaskForm({
         type="button"
         onClick={() => setOpen(true)}
         className="w-full py-2 rounded-xl border-2 border-dashed text-xs transition-colors flex items-center justify-center gap-1.5"
-        style={{ borderColor: "rgba(255,255,255,0.12)", color: "var(--text-muted, #a8a29e)" }}
+        style={{ borderColor: "rgba(43,40,30,0.19)", color: "var(--text-muted, #a8a29e)" }}
       >
         <Plus size={13} />
         Tilføj opgave
@@ -78,7 +78,7 @@ export default function AddTaskForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2.5 rounded-xl p-3" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <form onSubmit={handleSubmit} className="space-y-2.5 rounded-xl p-3" style={{ background: "rgba(43,40,30,0.06)", border: "1px solid rgba(43,40,30,0.13)" }}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">Ny opgave</p>
         <button type="button" onClick={() => setOpen(false)}>
@@ -138,7 +138,7 @@ export default function AddTaskForm({
           if (!next) setDueDateEnd("");
         }}
         className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs"
-        style={{ background: isRange ? "rgba(163,230,53,0.1)" : "var(--surface-raised)", color: isRange ? "#a3e635" : "var(--text-muted)" }}
+        style={{ background: isRange ? "rgba(163,230,53,0.1)" : "var(--surface-raised)", color: isRange ? "#4d7c0f" : "var(--text-muted)" }}
       >
         <span>Strækker sig over flere dage</span>
         <span>{isRange ? "✓" : ""}</span>

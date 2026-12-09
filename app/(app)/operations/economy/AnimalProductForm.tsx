@@ -178,13 +178,13 @@ export default function AnimalProductForm({
       {!open ? (
         <button type="button" onClick={() => setOpen(true)}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm transition-colors"
-          style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.12)", color: "var(--text-muted)" }}>
+          style={{ background: "rgba(43,40,30,0.06)", border: "1px dashed rgba(43,40,30,0.19)", color: "var(--text-muted)" }}>
           <Plus size={15} />
           Registrér dyreprodukt eller salg
         </button>
       ) : (
         <form onSubmit={handleSave} className="rounded-xl p-4 space-y-3"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}>
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
 
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-earth-300">Ny registrering</p>
@@ -238,7 +238,7 @@ export default function AnimalProductForm({
                 </label>
                 {/* Løbende total */}
                 {selectedAnimals.length > 0 && (
-                  <span className="text-xs font-semibold" style={{ color: totalSlaughterWeight > 0 ? "#a3e635" : "var(--text-muted)" }}>
+                  <span className="text-xs font-semibold" style={{ color: totalSlaughterWeight > 0 ? "#4d7c0f" : "var(--text-muted)" }}>
                     {totalSlaughterWeight > 0
                       ? `${totalSlaughterWeight % 1 === 0 ? totalSlaughterWeight : totalSlaughterWeight.toFixed(1)} kg i alt`
                       : "Udfyld kg →"}
@@ -246,8 +246,8 @@ export default function AnimalProductForm({
                 )}
               </div>
 
-              <div className="rounded-lg overflow-hidden divide-y divide-white/5"
-                style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+              <div className="rounded-lg overflow-hidden divide-y divide-black/[0.07]"
+                style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
                 {flockAnimals.map(a => {
                   const isSelected = selectedAnimals.includes(a.id);
                   return (
@@ -260,10 +260,10 @@ export default function AnimalProductForm({
                       <button type="button" onClick={() => toggleAnimal(a.id)}
                         className="w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors"
                         style={{
-                          borderColor: isSelected ? "#a3e635" : "rgba(255,255,255,0.2)",
+                          borderColor: isSelected ? "#4d7c0f" : "rgba(43,40,30,0.32)",
                           background:  isSelected ? "rgba(163,230,53,0.2)" : "transparent",
                         }}>
-                        {isSelected && <Check size={11} style={{ color: "#a3e635" }} />}
+                        {isSelected && <Check size={11} style={{ color: "#4d7c0f" }} />}
                       </button>
 
                       {/* Navn + øremærke */}
@@ -300,10 +300,10 @@ export default function AnimalProductForm({
                 <label className="flex items-center gap-2 cursor-pointer">
                   <div
                     className="w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors"
-                    style={{ borderColor: markSlaughtered ? "#fb923c" : "rgba(255,255,255,0.2)", background: markSlaughtered ? "rgba(251,146,60,0.15)" : "transparent" }}
+                    style={{ borderColor: markSlaughtered ? "#c2410c" : "rgba(43,40,30,0.32)", background: markSlaughtered ? "rgba(251,146,60,0.15)" : "transparent" }}
                     onClick={() => setMarkSlaughtered(v => !v)}
                   >
-                    {markSlaughtered && <Check size={10} style={{ color: "#fb923c" }} />}
+                    {markSlaughtered && <Check size={10} style={{ color: "#c2410c" }} />}
                   </div>
                   <span className="text-xs text-earth-400">Markér de valgte dyr som slagtet i dyreregistret</span>
                 </label>
@@ -371,7 +371,7 @@ export default function AnimalProductForm({
                   className="px-2.5 py-1 rounded-lg text-xs transition-colors"
                   style={{
                     background: customerType === ct.v ? "rgba(163,230,53,0.15)" : "var(--surface)",
-                    color: customerType === ct.v ? "#a3e635" : "var(--text-muted)",
+                    color: customerType === ct.v ? "#4d7c0f" : "var(--text-muted)",
                     border: customerType === ct.v ? "1px solid rgba(163,230,53,0.3)" : "1px solid transparent",
                   }}>
                   {ct.l}
@@ -410,8 +410,8 @@ export default function AnimalProductForm({
       {/* Historik */}
       {recentLogs.length > 0 && (
         <div className="rounded-xl overflow-hidden"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-          <div className="divide-y divide-white/5">
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+          <div className="divide-y divide-black/[0.07]">
             {recentLogs.map(log => {
               const revenue = log.price_per_unit ? log.quantity * log.price_per_unit : 0;
               const flockName = flocks.find(f => f.id === log.flock_id)?.name;
@@ -438,7 +438,7 @@ export default function AnimalProductForm({
                   </div>
                   {revenue > 0 && (
                     <div className="text-right flex-shrink-0">
-                      <p className="text-xs font-semibold" style={{ color: "#a3e635" }}>
+                      <p className="text-xs font-semibold" style={{ color: "#4d7c0f" }}>
                         {Math.round(revenue).toLocaleString("da-DK")} kr
                       </p>
                       {log.vat_included === false && (

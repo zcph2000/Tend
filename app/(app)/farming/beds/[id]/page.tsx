@@ -169,7 +169,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
       {/* Header */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
       >
         <div className="flex items-start gap-3">
           <Rows3 size={20} className="text-earth-400 flex-shrink-0 mt-0.5" />
@@ -207,19 +207,19 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
             </span>
           )}
           {(bed as any).location_type && (bed as any).location_type !== "friland" && (
-            <span className="px-2 py-1 rounded-lg flex items-center gap-1" style={{ background: "rgba(251,191,36,0.12)", color: "#fbbf24" }}>
+            <span className="px-2 py-1 rounded-lg flex items-center gap-1" style={{ background: "rgba(251,191,36,0.12)", color: "#b45309" }}>
               {(bed as any).location_type === "polytunnel" ? <Wind size={10} /> : <Sun size={10} />}
               {(bed as any).location_type === "polytunnel" ? "Polytunnel" : "Opvarmet drivhus"}
             </span>
           )}
           {nextHarvest && (
-            <span className="px-2 py-1 rounded-lg flex items-center gap-1" style={{ background: "rgba(163,230,53,0.1)", color: "#a3e635" }}>
+            <span className="px-2 py-1 rounded-lg flex items-center gap-1" style={{ background: "rgba(163,230,53,0.1)", color: "#4d7c0f" }}>
               <CalendarDays size={10} />Høst ca. {fmt(nextHarvest)}
             </span>
           )}
         </div>
         {bed.location_note && (
-          <p className="text-xs text-earth-500 border-t border-white/5 pt-2">{bed.location_note}</p>
+          <p className="text-xs text-earth-500 border-t border-black/[0.07] pt-2">{bed.location_note}</p>
         )}
         {bed.notes && (
           <p className="text-xs text-earth-500">{bed.notes}</p>
@@ -229,7 +229,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
       {/* Opgaver */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
       >
         <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400 flex items-center gap-1.5">
           <ClipboardList size={13} /> Opgaver
@@ -269,7 +269,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
       {bedLengthM > 0 && bedWidthM > 0 && (
         <div
           className="rounded-2xl p-4 space-y-2"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             Bedvisning
@@ -288,11 +288,11 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
       {sortedSeasons.length > 0 && (
         <div
           className="rounded-2xl p-4 space-y-2"
-          style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">Sædskifte</h2>
           {familyWarnings.length > 0 && (
-            <div className="rounded-lg px-3 py-2 text-xs" style={{ background: "rgba(239,68,68,0.12)", color: "#f87171" }}>
+            <div className="rounded-lg px-3 py-2 text-xs" style={{ background: "rgba(239,68,68,0.12)", color: "#b91c1c" }}>
               ⚠ Samme familie to år i træk: {familyWarnings.join(", ")}
             </div>
           )}
@@ -326,7 +326,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
         {active.length === 0 ? (
           <div
             className="rounded-xl p-6 text-center"
-            style={{ border: "1px dashed rgba(255,255,255,0.1)" }}
+            style={{ border: "1px dashed rgba(43,40,30,0.16)" }}
           >
             <Sprout size={20} className="text-earth-600 mx-auto mb-2" />
             <p className="text-xs text-earth-500">Ingen aktive plantinger</p>
@@ -345,7 +345,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
               ));
               if (g.items.length === 1) return cards[0];
               return (
-                <details key={g.key} className="rounded-xl group" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                <details key={g.key} className="rounded-xl group" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
                   <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3">
                     <span className="min-w-0">
                       <span className="text-sm text-earth-100">{g.cropName}{g.varietyName ? ` · ${g.varietyName}` : ""}</span>
@@ -378,14 +378,14 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
       {/* Kompost-log */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
       >
         <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">Kompost og jordopbygning</h2>
 
         {(compostLog ?? []).length > 0 && (
           <div className="space-y-1.5">
             {compostLog!.map((c) => (
-              <div key={c.id} className="flex items-start gap-2 text-xs border-b border-white/5 pb-1.5 last:border-0">
+              <div key={c.id} className="flex items-start gap-2 text-xs border-b border-black/[0.07] pb-1.5 last:border-0">
                 <span className="text-earth-500 w-16 flex-shrink-0">{fmt(c.applied_date)}</span>
                 <div className="flex-1">
                   <span className="text-earth-200">{c.source ?? "Kompost"}</span>
@@ -406,7 +406,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
           <h2 className="font-semibold text-earth-100 text-sm mb-2 px-1">Historik</h2>
           <div
             className="rounded-xl overflow-hidden"
-            style={{ border: "1px solid rgba(255,255,255,0.07)" }}
+            style={{ border: "1px solid rgba(43,40,30,0.11)" }}
           >
             {past.map((p, i) => {
               const family = (p as any).crop_varieties?.crop_species?.crop_families?.name_da;
@@ -417,7 +417,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
                   className="flex items-center gap-3 px-4 py-3"
                   style={{
                     background: "var(--surface)",
-                    borderBottom: isLast ? "none" : "1px solid rgba(255,255,255,0.05)",
+                    borderBottom: isLast ? "none" : "1px solid rgba(43,40,30,0.08)",
                     opacity: 0.65,
                   }}
                 >

@@ -26,7 +26,7 @@ export default function DeleteProjectButton({ projectId }: { projectId: string }
       className="w-full py-2.5 rounded-xl text-sm font-medium transition-colors"
       style={{
         background: confirming ? "#dc2626" : "rgba(239,68,68,0.12)",
-        color: confirming ? "#fff" : "#f87171",
+        color: confirming ? "#fff" : "#b91c1c",
       }}
     >
       {deleting ? "Sletter…" : confirming ? "Tryk igen for at bekræfte sletning" : "Slet projekt"}
