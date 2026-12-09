@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import {
   Sun, Droplets, Thermometer, Leaf, Calendar, Ruler,
-  Wind, ArrowUpDown, FlaskConical, Info, CircleAlert, Bird
+  Wind, ArrowUpDown, FlaskConical, Info, CircleAlert, Bird, ExternalLink
 } from "lucide-react";
 
 const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "Maj", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"];
@@ -137,6 +137,13 @@ export default async function AfgrodePage({ params }: { params: Promise<{ id: st
 
         {v.description && (
           <p className="text-sm text-earth-300 mt-3 leading-relaxed">{v.description}</p>
+        )}
+
+        {typeof v.source_url === "string" && /^https:\/\//.test(v.source_url) && (
+          <a href={v.source_url} target="_blank" rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-clay-400 hover:text-clay-300 mt-3 transition-colors">
+            <ExternalLink size={12} /> Køb frø (forhandlerens side)
+          </a>
         )}
 
         {v.heritage && v.heritage_source && (
