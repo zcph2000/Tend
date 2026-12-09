@@ -130,6 +130,7 @@ export function expandDemand(rows: DemandRow[], varieties: VarietyOption[]): Pla
         variety: v,
         weeklyKg: Object.fromEntries(Object.entries(row.weeklyKg).map(([w, kg]) => [w, kg * shares[i]])),
         priority: 0,
+        tier: LEVEL_ORDER[row.level ?? "mellem"],
         overrides: p.overrides,
       });
     });

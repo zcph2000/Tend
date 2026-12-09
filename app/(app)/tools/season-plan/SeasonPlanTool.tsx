@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { DA_MONTHS, type VarietyOption, type BedOption } from "@/lib/cropPlanning";
 import { dateToWeek, resolveProfile, spreadKgOverSeason, weekMonth } from "@/lib/cropTiming";
-import { planSeason, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
+import { planSeasonFair, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
 import {
   expandDemand, newRow, setShare, evenShares, candidatesFor, suggestPicks, sharesOf, yearPicks, applyYearVarieties,
   LEVELS, type DemandRow, type Level,
@@ -233,7 +233,7 @@ export default function SeasonPlanTool({
     const active = expandDemand(demand.filter(r => totalOf(r) > 0), varieties);
     const nowWeek = dateToWeek(year, toISODate(new Date()));
     setPlanDemand(active);
-    setPlan(planSeason(active, planBeds.beds, { nowWeek, year }));
+    setPlan(planSeasonFair(active, planBeds.beds, { nowWeek, year }));
     setStep("review");
   }
 

@@ -46,6 +46,8 @@ function reasonText(s: Shortfall, year: number): string {
         : "Skulle have været sået eller plantet før i dag.";
     case "fordeling":
       return "Høsten fra de partier, der passer, rækker ikke helt til den jævne fordeling i den periode (små huller kan købes ind).";
+    case "delt":
+      return "Pladsen er delt ligeligt med andre afgrøder på samme prioritet. Sæt denne højere, hvis den skal dækkes først.";
     case "ingen-tunnel":
       return "Kræver polytunnel, men der er ingen bede oprettet som polytunnel.";
     case "ingen-data":

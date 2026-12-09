@@ -19,6 +19,8 @@ export type PlanDemand = {
   priority: number;
   /** Brugerens egne rettelser af databasens/standardens tal */
   overrides?: { yieldKgPerM2?: number; startWeeks?: number };
+  /** Prioritetsniveau (0 = høj, 1 = mellem, 2 = lav). Afgrøder på samme niveau deler pladsen ligeligt, hvis den ikke rækker. */
+  tier?: number;
 };
 
 /** En periode hvor en del af et bed allerede er optaget (fx af en eksisterende plantning) */
@@ -58,6 +60,7 @@ export type ShortfallReason =
   | "sent"         // plantevinduet er lukket / sæsonen er slut
   | "passeret"     // skulle have været sået/plantet før i dag
   | "fordeling"    // partierne passer ikke helt med månedens behov (høsten er jævn, behovet er det ikke)
+  | "delt"         // pladsen er delt ligeligt med andre afgrøder på samme prioritetsniveau
   | "ingen-tunnel" // kræver polytunnel, men ingen findes
   | "ingen-data";  // mangler udbytte
 
@@ -217,7 +220,7 @@ export function seasonDemand(
 export function planSeason(
   demand: PlanDemand[],
   beds: PlanBed[],
-  opts: { nowWeek: number; year: number }
+  opts: { nowWeek: number; year: number; /** Andel (0–1) af behovet pr. række, som planen højst må dække — bruges til at dele pladsen */ caps?: Record<string, number> }
 ): PlanResult {
   // Arbejdskopi af bedene, så kaldets egne data ikke ændres
   const work: PlanBed[] = beds.map(b => ({ ...b, busy: b.busy.map(x => ({ ...x })) }));
@@ -248,6 +251,8 @@ export function planSeason(
     const unmet: Record<number, number> = {};
     for (const w of demandWeeks) unmet[w] = smooth[w];
     const totalDemandKg = demandWeeks.reduce((a, w) => a + smooth[w], 0);
+    const capShare = Math.min(1, Math.max(0, opts.caps?.[row.id] ?? 1));
+    const surplusFactor = MAX_SURPLUS_FACTOR * capShare;
     const supply: Record<number, number> = {};
     const batches: Batch[] = [];
     const weekReason: Record<number, { reason: ShortfallReason; detailWeek?: number; spaceIn?: Shortfall["spaceIn"] }> = {};
@@ -313,9 +318,9 @@ export function planSeason(
           let targetKg = weeklyTarget * effSpan;
           // Loft: samlet forventet høst må ikke løbe langt fra behovet, uanset hvor ujævnt det ligger
           const producedSoFar = batches.reduce((a, b) => a + b.expectedKg, 0);
-          targetKg = Math.min(targetKg, MAX_SURPLUS_FACTOR * totalDemandKg - producedSoFar);
+          targetKg = Math.min(targetKg, surplusFactor * totalDemandKg - producedSoFar);
           if (targetKg <= EPS * effSpan) {
-            failure = failure ?? { reason: "fordeling" };
+            failure = failure ?? { reason: capShare < 1 ? "delt" : "fordeling" };
             continue;
           }
           const yieldPerPlant = yieldPerPlantFull * spanFactor;
@@ -457,6 +462,70 @@ export function planSeason(
     peakUtilizationWeek: peakWeek,
     tradeoffs: explainSpaceTradeoffs(crops, work, new Map(ordered.map((d, i) => [d.id, i]))),
   };
+}
+
+// ─── Ligelig deling af pladsen ───────────────────────────────────────────────
+
+/** Hvor stor en del af en afgrødes behov må mangle på grund af plads, før pladsen regnes for for knap */
+const SPACE_TOLERANCE = 0.05;
+
+/**
+ * Som planSeason, men afgrøder på samme prioritetsniveau (og samme slags: varmekrævende eller ej) deler
+ * pladsen ligeligt, hvis den ikke rækker til dem alle — de dækker samme procent af deres behov. Uden det
+ * tog den først planlagte afgrøde al pladsen (70 kg tomater fyldte tunnellen, og 19 kg peber fik 0 %).
+ * Højere niveau går stadig forud for lavere, og er pladsen nok, ændres intet.
+ */
+export function planSeasonFair(
+  demand: PlanDemand[],
+  beds: PlanBed[],
+  opts: { nowWeek: number; year: number }
+): PlanResult {
+  const groupKey = (d: PlanDemand) => `${resolveProfile(d.label, d.variety).warm ? 0 : 1}:${d.tier ?? 1}`;
+  const keys = [...new Set(demand.map(groupKey))].sort();
+  const caps: Record<string, number> = {};
+  const shared: { labels: string[]; share: number }[] = [];
+
+  for (const k of keys) {
+    const group = demand.filter(d => groupKey(d) === k);
+    const labels = [...new Set(group.map(d => d.label))];
+    if (labels.length < 2) continue;
+    const upTo = demand.filter(d => groupKey(d) <= k);
+
+    const lacksSpace = (share: number) => {
+      const c = { ...caps };
+      for (const d of group) c[d.id] = share;
+      const res = planSeason(upTo, beds, { ...opts, caps: c });
+      return group.some(d => {
+        const cp = res.crops.find(x => x.demandId === d.id);
+        if (!cp || cp.demandKg <= 0) return false;
+        const missing = cp.shortfalls.filter(sf => sf.reason === "plads").reduce((a, sf) => a + sf.kg, 0);
+        return missing > SPACE_TOLERANCE * cp.demandKg;
+      });
+    };
+
+    if (!lacksSpace(1)) continue;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      if (lacksSpace(mid)) hi = mid; else lo = mid;
+    }
+    // Er der næsten ingen plads tilbage (højere niveauer har taget den), deles intet — så er det bare plads-mangel
+    if (lo < 0.05) continue;
+    for (const d of group) caps[d.id] = lo;
+    shared.push({ labels, share: lo });
+  }
+
+  const result = planSeason(demand, beds, { ...opts, caps });
+  const notes = shared.map(g => {
+    const cover = g.labels.map(label => {
+      const cs = result.crops.filter(c => c.label === label);
+      const dem = cs.reduce((a, c) => a + c.demandKg, 0), sup = cs.reduce((a, c) => a + c.suppliedKg, 0);
+      return `${label} ${dem > 0 ? Math.round((sup / dem) * 100) : 0} %`;
+    }).join(", ");
+    return `Pladsen rækker ikke til alle på samme prioritet, så ${g.labels.join(", ")} deler den ligeligt (dækning: ${cover}). ` +
+      `Sæt en af dem til højere prioritet, hvis den skal dækkes først.`;
+  });
+  return { ...result, tradeoffs: [...notes, ...result.tradeoffs] };
 }
 
 // ─── Afvejninger: hvem optager pladsen hvor der mangler? ────────────────────
