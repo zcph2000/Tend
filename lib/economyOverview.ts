@@ -26,6 +26,7 @@ export type RawAnimalLog = {
 export type RawExpense = {
   id: string; date: string; category: string; description: string | null;
   amount_dkk: number; flock_id: string | null; product_name: string | null;
+  project_id?: string | null;
 };
 export type RawTask = { actual_minutes: number | null; flock_id: string | null; bed_planting_id: string | null };
 
@@ -103,8 +104,11 @@ export function buildOverview(args: {
 }) {
   const ownValue = args.entries.filter(e => e.use === "eget").reduce((s, e) => s + e.amount, 0);
   const sales = args.entries.filter(e => e.use === "solgt").reduce((s, e) => s + e.amount, 0);
-  const costs = args.expenses.filter(e => e.amount_dkk < 0).reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
-  const subsidies = args.expenses.filter(e => e.amount_dkk > 0).reduce((s, e) => s + e.amount_dkk, 0);
+  // Udgifter knyttet til et opstartsbudget er engangsinvesteringer og holdes uden for drift
+  const driftExpenses = args.expenses.filter(e => !e.project_id);
+  const startupCosts = args.expenses.filter(e => e.project_id && e.amount_dkk < 0).reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
+  const costs = driftExpenses.filter(e => e.amount_dkk < 0).reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
+  const subsidies = driftExpenses.filter(e => e.amount_dkk > 0).reduce((s, e) => s + e.amount_dkk, 0);
   const minutes = args.tasks.reduce((s, t) => s + (t.actual_minutes ?? 0), 0);
   const missingPrice = args.entries.filter(e => e.missingPrice).length;
 
@@ -123,7 +127,7 @@ export function buildOverview(args: {
     if (e.use === "eget") r.ownValue += e.amount; else r.sales += e.amount;
   }
   let sharedCosts = 0;
-  for (const x of args.expenses) {
+  for (const x of driftExpenses) {
     if (x.amount_dkk >= 0) continue;
     const label = x.flock_id ? args.flockName[x.flock_id] : x.product_name?.trim();
     if (!label) { sharedCosts += Math.abs(x.amount_dkk); continue; }
@@ -145,7 +149,7 @@ export function buildOverview(args: {
     });
 
   return {
-    ownValue, sales, costs, subsidies, minutes, missingPrice, sharedCosts,
+    ownValue, sales, costs, startupCosts, subsidies, minutes, missingPrice, sharedCosts,
     gain: ownValue + sales + subsidies - costs,
     ranking,
   };

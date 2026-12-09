@@ -66,7 +66,7 @@ export default async function BudgetListPage({
         <div>
           <h1 className="text-2xl font-bold text-earth-50">Budget</h1>
           <p className="text-earth-300 text-sm mt-0.5">
-            Skøn sammenholdt med det faktiske regnskab
+            Drift: det løbende år. Opstart: engangsindkøb
           </p>
         </div>
       </div>
@@ -75,7 +75,7 @@ export default async function BudgetListPage({
       <div className="flex gap-1 p-1 rounded-xl" style={{ background: "var(--surface)" }}>
         {([
           { v: "drift", l: "Driftsbudget", Icon: Wallet },
-          { v: "projekter", l: "Projekter", Icon: Rocket },
+          { v: "projekter", l: "Opstartsbudgetter", Icon: Rocket },
         ] as const).map(({ v, l, Icon }) => (
           <Link key={v} href={`/operations/economy/budget?mode=${v}`}
             className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-colors"
@@ -153,8 +153,8 @@ export default async function BudgetListPage({
           ) : (
             <div className="card text-center py-8">
               <div className="flex justify-center mb-3"><Rocket size={36} className="text-earth-400" /></div>
-              <p className="text-earth-300 font-medium">Intet projekt endnu</p>
-              <p className="text-earth-200 text-sm mt-1">Opret et opstartsprojekt, fx en investering du overvejer</p>
+              <p className="text-earth-300 font-medium">Intet opstartsbudget endnu</p>
+              <p className="text-earth-200 text-sm mt-1">Til engangsindkøb, når du starter noget nyt: rugemaskine, foderautomater, hegn. Løbende foder og dyrlæge hører i driftsbudgettet.</p>
             </div>
           )}
 

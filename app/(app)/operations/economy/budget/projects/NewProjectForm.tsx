@@ -59,14 +59,14 @@ export default function NewProjectForm({
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="btn-primary w-full">
-        + Nyt projekt
+        + Nyt opstartsbudget
       </button>
     );
   }
 
   return (
     <div className="card space-y-4">
-      <h3 className="font-semibold text-earth-50">Nyt opstartsprojekt</h3>
+      <h3 className="font-semibold text-earth-50">Nyt opstartsbudget</h3>
 
       <div>
         <label className="label">Navn *</label>
@@ -96,7 +96,7 @@ export default function NewProjectForm({
       <div>
         <label className="label">Beskrivelse</label>
         <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)}
-          placeholder="Hvad går projektet ud på?" />
+          placeholder="Hvad skal der til for at komme i gang? Fx høns: rugemaskine, foderautomater, kyllingemor" />
       </div>
 
       <div>

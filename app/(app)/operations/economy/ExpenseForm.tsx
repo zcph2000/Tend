@@ -234,9 +234,9 @@ export default function ExpenseForm({
         {/* Projekt-tilknytning */}
         {projects.length > 0 && (
           <div>
-            <label className="label text-[10px]">Projekt (valgfrit)</label>
+            <label className="label text-[10px]">Opstartsbudget (valgfrit)</label>
             <select className="input w-full mt-0.5 text-sm" value={projectId} onChange={e => setProjectId(e.target.value)}>
-              <option value="">Ingen</option>
+              <option value="">Nej, almindelig drift</option>
               {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>

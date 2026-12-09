@@ -60,7 +60,7 @@ export default function ImpactLineForm({
         <button type="button" onClick={() => setOpen(false)}><X size={14} className="text-earth-500" /></button>
       </div>
       <p className="text-[11px] text-earth-500">
-        Hvad ændrer projektet ved den løbende drift pr. år? Fx "100 flere høns: mere foder, mere ægsalg".
+        Hvad ændrer opstarten ved den løbende drift pr. år? Fx "100 flere høns: mere foder, mere ægsalg".
       </p>
 
       <div>

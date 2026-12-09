@@ -102,8 +102,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Investering */}
       <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Investering</p>
+        <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Skøn mod faktisk</p>
         <p className="text-xs text-earth-400">Skøn: {kr(totalEstimated)}</p>
+        {totalEstimated > 0 && (
+          <div className="h-1.5 rounded-full my-1.5 overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <div className="h-full rounded-full" style={{ width: `${Math.min(100, (totalActualAll / totalEstimated) * 100)}%`, background: totalActualAll <= totalEstimated ? "#a3e635" : "#f87171" }} />
+          </div>
+        )}
         <p className="text-sm font-bold text-earth-100">
           Faktisk brugt: {kr(totalActualAll)}
           {totalActualAll !== totalActualByCategory && (
@@ -157,7 +162,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       </div>
       <ProjectLineForm farmId={farm.id} projectId={id} />
       <p className="text-[10px] text-earth-600 px-1">
-        Log faktisk forbrug som en almindelig udgift under Udgifter-fanen — vælg dette projekt der, så tælles det med her automatisk.
+        Her tilføjer du de rigtige tal: Registrér en udgift på forsiden og vælg dette opstartsbudget i feltet "Opstartsbudget". Så tæller den med her, og ikke i det løbende driftsbudget.
       </p>
 
       {/* Driftspåvirkning */}

@@ -102,7 +102,7 @@ export default async function OkonomiPage({
       .eq("status", "done")
       .not("actual_minutes", "is", null)
       .gte("done_at", yearStart),
-    // Aktive projekter — til at kunne knytte en udgift til et projekts forbrug
+    // Aktive opstartsbudgetter — til at kunne knytte en udgift til dem
     supabase
       .from("budget_projects")
       .select("id, name")
@@ -387,6 +387,11 @@ export default async function OkonomiPage({
         <p className="text-[11px] text-earth-400 mt-0.5">
           Tid brugt: {hoursText}{hourlyRate ? ` (≈ ${kr(overview.minutes / 60 * hourlyRate)})` : ""}
         </p>
+        {overview.startupCosts > 0 && (
+          <p className="text-[11px] text-earth-400 mt-1">
+            Opstart: {kr(overview.startupCosts)} brugt på opstartsbudgetter (rugemaskine og lignende). Ikke med i gevinsten, se <Link href="/operations/economy/budget?mode=projekter" className="underline">Opstartsbudgetter</Link>.
+          </p>
+        )}
         {overview.missingPrice > 0 && (
           <p className="text-[11px] mt-1" style={{ color: "#fbbf24" }}>
             {overview.missingPrice} registrering{overview.missingPrice > 1 ? "er" : ""} fra eget køkken mangler indkøbspris og tæller 0 kr.
@@ -399,7 +404,7 @@ export default async function OkonomiPage({
           <div className="text-[11px] text-earth-400 mt-1.5 space-y-1">
             <p><span className="text-earth-200">Egen produktion:</span> mængde brugt i eget køkken × hvad det ville koste at købe ind. Det er det, firmaet sparer.</p>
             <p><span className="text-earth-200">Salg:</span> det, du har fået betalt for direkte salg.</p>
-            <p><span className="text-earth-200">Udgifter:</span> det, du har registreret som udgift, som frø, foder og dyrlæge. {overview.subsidies > 0 && `Tilskud på ${kr(overview.subsidies)} er lagt til gevinsten.`}</p>
+            <p><span className="text-earth-200">Udgifter:</span> løbende drift, som frø, foder og dyrlæge. Udgifter til et opstartsbudget (rugemaskine, foderautomater) er holdt uden for. {overview.subsidies > 0 && `Tilskud på ${kr(overview.subsidies)} er lagt til gevinsten.`}</p>
             <p><span className="text-earth-200">Samlet gevinst:</span> egen produktion + salg + tilskud − udgifter. Arbejdstiden er ikke trukket fra, men vises ved siden af.</p>
           </div>
         </details>
@@ -467,7 +472,7 @@ export default async function OkonomiPage({
             { href: "/operations/economy?tab=udgifter", icon: FileText, label: "Alle udgifter og tilskud", sub: "Se, ret og slet" },
             { href: "/operations/economy?tab=arbejdstid", icon: Clock3, label: "Arbejdstid", sub: "Fordelt på opgavetype" },
             { href: "/operations/economy?tab=afdelinger", icon: Building2, label: "Pr. afdeling", sub: "Grøntsager, høns, får …" },
-            { href: "/operations/economy/budget", icon: Wallet, label: "Budget og projekter", sub: "Planlagt mod virkeligt" },
+            { href: "/operations/economy/budget", icon: Wallet, label: "Budget", sub: "Driftsbudget og opstartsbudgetter" },
             { href: "/operations/economy/departments", icon: Building2, label: "Opret og ret afdelinger", sub: "" },
           ].map(({ href, icon: Icon, label, sub }) => (
             <Link key={href} href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-white/5">

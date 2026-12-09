@@ -120,6 +120,7 @@ Oversigt med links til undermoduler:
 - Migrering `supabase/economy_production_migration.sql`: `harvest_logs.product_name/use_type/value_per_unit`, `animal_product_logs.value_per_unit`, `farm_expenses.product_name`
 - **Moms:** alle økonomital er eks. moms (`VAT_FACTOR` 1,25 og `exVat()` i `lib/economyOverview.ts`). Produktionsformularerne har "Eks./Inkl. moms" ved både indkøbspris og salgspris (gemmes i `vat_included`, regnes om ved visning, standard eks.). Udgiftsformularen gemmer ALTID `amount_dkk` eks. moms (inkl.-beløb deles med 1,25 ved gem), så budget og regnskab ligner hinanden. Ældre udgifter er uændrede. Driftsbudgettets "faktisk salg" bruger samme `exVat`
 - **Ret/slet:** "Seneste" (`RecentList.tsx`) kan rettes og slettes pr. række, både produktion (`ProductionEdit`) og udgifter (`ExpenseForm` med `existing`). Vis ældre = op til 60
+- **Opstartsbudgetter (hed før "projekter"; tabeller og ruter `budget_projects`/`budget/projects` er uændrede):** engangsindkøb ved opstart (rugemaskine, foderautomater, hegn). En udgift knyttes til dem med feltet "Opstartsbudget" i udgiftsformularen (`farm_expenses.project_id`). Sådanne udgifter tælles IKKE med i forsidens Udgifter/gevinst, rangeringen eller driftsbudgettets faktiske tal, men vises som en egen linje "Opstart" på forsiden og som skøn mod faktisk (med bjælke) på opstartsbudgettets side. Løbende foder, dyrlæge osv. er drift
 - Den gamle lange liste over alle plantninger (`PlantingHarvestRow`) og de fem faner er fjernet
 
 ### Biodiversitet (`/biodiversity`)

@@ -79,7 +79,7 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
       ? supabase.from("departments").select("name").eq("id", budget.department_id).single()
       : Promise.resolve({ data: null }),
     supabase.from("budget_lines").select("*").eq("operating_budget_id", id).order("created_at"),
-    supabase.from("farm_expenses").select("category, amount_dkk, flock_id, department_id")
+    supabase.from("farm_expenses").select("category, amount_dkk, flock_id, department_id, project_id")
       .eq("farm_id", farm.id).gte("date", budget.period_start).lte("date", budget.period_end),
     supabase.from("harvest_logs").select("planting_id, quantity_kg, price_per_kg, vat_included")
       .eq("farm_id", farm.id).gte("harvest_date", budget.period_start).lte("harvest_date", budget.period_end),
@@ -107,7 +107,7 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
 
   function actualExpenseForCategory(category: string): number {
     return (expenses ?? [])
-      .filter((e) => e.category === category && e.amount_dkk < 0 && matchesDept(resolvers.deptForExpense(e)))
+      .filter((e) => !e.project_id && e.category === category && e.amount_dkk < 0 && matchesDept(resolvers.deptForExpense(e)))
       .reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
   }
 

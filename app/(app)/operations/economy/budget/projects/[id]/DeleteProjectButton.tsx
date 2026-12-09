@@ -29,7 +29,7 @@ export default function DeleteProjectButton({ projectId }: { projectId: string }
         color: confirming ? "#fff" : "#f87171",
       }}
     >
-      {deleting ? "Sletter…" : confirming ? "Tryk igen for at bekræfte sletning" : "Slet projekt"}
+      {deleting ? "Sletter…" : confirming ? "Tryk igen for at bekræfte sletning" : "Slet opstartsbudget"}
     </button>
   );
 }
