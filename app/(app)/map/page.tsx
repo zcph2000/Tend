@@ -16,6 +16,7 @@ export default async function FarmMapPage() {
     { data: activeGrazing },
     { data: bedSectionRows },
     { data: bedRows },
+    { data: plantRows },
   ] = farm
     ? await Promise.all([
         supabase
@@ -44,8 +45,13 @@ export default async function FarmMapPage() {
           .eq("farm_id", farm.id)
           .is("section_id", null)
           .not("center_lat", "is", null),
+        supabase
+          .from("fruit_plants")
+          .select("id, name, plant_type, quantity, placement, geojson, crown_m")
+          .eq("farm_id", farm.id)
+          .not("geojson", "is", null),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const activeSectionIds = new Set((activeGrazing ?? []).map((g) => g.section_id));
   const paddocks = (paddockRows ?? []).map((p) => ({
@@ -65,6 +71,7 @@ export default async function FarmMapPage() {
         paddocks={(paddocks as any) ?? []}
         bedSections={(bedSectionRows as any) ?? []}
         beds={(bedRows as any) ?? []}
+        plants={((plantRows as any[]) ?? []).map(p => ({ ...p, crown_m: p.crown_m ? Number(p.crown_m) : null }))}
         mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN!}
       />
     </div>

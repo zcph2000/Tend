@@ -10,6 +10,7 @@ import {
   type SectionConfig,
 } from "@/lib/bedGeometry";
 import { ChevronLeft } from "lucide-react";
+import { addPlantLayers, type PlacedPlant } from "@/lib/orchardGeometry";
 
 type GeoField = {
   id: string;
@@ -74,6 +75,7 @@ export default function FarmOverviewMap({
   paddocks,
   bedSections,
   beds,
+  plants = [],
   mapboxToken,
 }: {
   farmLat: number;
@@ -82,6 +84,7 @@ export default function FarmOverviewMap({
   paddocks: Paddock[];
   bedSections: PlacedSection[];
   beds: PlacedBed[];
+  plants?: PlacedPlant[];
   mapboxToken: string;
 }) {
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -260,6 +263,9 @@ export default function FarmOverviewMap({
           map.on("mouseenter", `${bid}-fill-l`, () => { map.getCanvas().style.cursor = "pointer"; });
           map.on("mouseleave", `${bid}-fill-l`, () => { map.getCanvas().style.cursor = ""; });
         });
+
+        // Træer, buske og flerårige
+        addPlantLayers(map, plants, id => router.push(`/farming/orchard/${id}`));
 
         if (boundsPoints.length > 0) {
           let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;

@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { Scissors, Sprout, Bird } from "lucide-react";
 import { nextPruningWindow, pruningTaskDates } from "@/lib/pruningWindow";
 import PruneTaskButton from "../PruneTaskButton";
+import PlantPlacementCard from "../PlantPlacementCard";
+import { outerRingOf } from "@/lib/fieldRings";
+import { representativePoint, type LngLat, type PlacedPlant } from "@/lib/orchardGeometry";
 
 const MONTHS = ["", "jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const STATUS_LABEL: Record<string, string> = { planlagt: "Planlagt", etableret: "Etableret", producerer: "Producerer" };
@@ -15,7 +18,7 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
   const { id } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
+  const { data: farm } = await supabase.from("farms").select("id, lat, lng").eq("user_id", user!.id).single();
   if (!farm) notFound();
 
   const { data: plant } = await supabase
@@ -30,6 +33,15 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
     .single();
 
   if (!plant) notFound();
+
+  const [{ data: fieldRows }, { data: otherRows }] = await Promise.all([
+    supabase.from("fields").select("id, name, geojson").eq("farm_id", farm.id),
+    supabase.from("fruit_plants").select("id, name, plant_type, quantity, placement, geojson, crown_m").eq("farm_id", farm.id).not("geojson", "is", null),
+  ]);
+  const fields = (fieldRows ?? []).map((f: any) => ({ id: f.id as string, name: f.name as string, ring: outerRingOf(f.geojson) }));
+  const others: PlacedPlant[] = (otherRows ?? []).map((p: any) => ({ id: p.id, name: p.name, plant_type: p.plant_type, quantity: p.quantity, placement: p.placement, geojson: p.geojson, crown_m: p.crown_m ? Number(p.crown_m) : null }));
+  const center: LngLat = plant.geojson ? representativePoint(plant.geojson)
+    : fields.find((f: any) => f.ring)?.ring?.[0] ?? [Number((farm as any).lng ?? 11.0), Number((farm as any).lat ?? 55.75)];
 
   const variety = plant.crop_varieties as any;
   const species = variety?.crop_species;
@@ -72,6 +84,12 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
         </div>
         {plant.notes && <p className="text-sm text-earth-300 mt-2">{plant.notes}</p>}
       </div>
+
+      <PlantPlacementCard
+        plant={{ id: plant.id, name: plant.name, plant_type: plant.plant_type ?? "andet", quantity: plant.quantity ?? 1, placement: plant.placement ?? null, geojson: plant.geojson ?? null,
+          spacing_m: plant.spacing_m ? Number(plant.spacing_m) : null, row_spacing_m: plant.row_spacing_m ? Number(plant.row_spacing_m) : null, crown_m: plant.crown_m ? Number(plant.crown_m) : null }}
+        token={process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ""} center={center} fields={fields} others={others}
+        fieldName={fields.find((f: any) => f.id === plant.field_id)?.name ?? null} />
 
       {variety?.description && (
         <div className="card">

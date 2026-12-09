@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, X, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import type { LngLat, PlacedPlant } from "@/lib/orchardGeometry";
+import type { FieldOutline, PlacementValue } from "./PlacementEditor";
+
+const PlacementEditor = dynamic(() => import("./PlacementEditor"), { ssr: false, loading: () => <div className="w-full rounded-xl text-[11px] text-earth-500 flex items-center justify-center" style={{ height: 80, background: "#111" }}>Indlæser...</div> });
 
 export type OrchardVarietyOption = {
   id: string;
@@ -16,6 +21,7 @@ const PLANT_TYPES = [
   { v: "busk", l: "Busk" },
   { v: "bærplante", l: "Bærplante" },
   { v: "slyngplante", l: "Slyngplante" },
+  { v: "staude", l: "Flerårig urt/grønt" },
   { v: "andet", l: "Andet" },
 ] as const;
 
@@ -27,9 +33,11 @@ const SPECIES_PLANT_TYPE: Record<string, (typeof PLANT_TYPES)[number]["v"]> = {
   "Havtorn": "busk", "Ildtorn": "busk",
   "Hindbær": "bærplante", "Jordbær": "bærplante",
   "Vindrue": "slyngplante",
+  "Rosmarin": "staude", "Timian": "staude", "Salvie": "staude", "Asparges": "staude", "Rabarber": "staude", "Løvstikke": "staude", "Purløg": "staude",
 };
 
-export default function AddFruitPlantForm({ farmId, varieties }: { farmId: string; varieties: OrchardVarietyOption[] }) {
+export default function AddFruitPlantForm({ farmId, varieties, token, center, fields, others }: { farmId: string; varieties: OrchardVarietyOption[]; token: string; center: LngLat; fields: FieldOutline[]; others: PlacedPlant[] }) {
+  const [pv, setPv] = useState<PlacementValue | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
@@ -48,6 +56,10 @@ export default function AddFruitPlantForm({ farmId, varieties }: { farmId: strin
   const [notes, setNotes] = useState("");
   const [freeSpecies, setFreeSpecies] = useState("");
   const [freeVariety, setFreeVariety] = useState("");
+
+  // Antal følger placeringen (række/område), men kan rettes bagefter
+  const suggested = pv?.quantity ?? null;
+  useEffect(() => { if (suggested) setQuantity(String(suggested)); }, [suggested]);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -75,7 +87,7 @@ export default function AddFruitPlantForm({ farmId, varieties }: { farmId: strin
   function reset() {
     setQuery(""); setSelectedVariety(null); setName(""); setPlantType("træ");
     setQuantity("1"); setPlantedYear(""); setStatus("planlagt"); setLocationNote("");
-    setNotes(""); setFreeSpecies(""); setFreeVariety(""); setOpen(false);
+    setNotes(""); setFreeSpecies(""); setFreeVariety(""); setPv(null); setOpen(false);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -92,6 +104,12 @@ export default function AddFruitPlantForm({ farmId, varieties }: { farmId: strin
       planted_year: plantedYear ? Number(plantedYear) : null,
       quantity: quantity ? Number(quantity) : 1,
       location_note: locationNote.trim() || null,
+      placement: pv?.placement ?? null,
+      geojson: pv?.geometry ?? null,
+      spacing_m: pv?.placement && pv.placement !== "punkt" ? pv.spacing : null,
+      row_spacing_m: pv?.placement === "område" ? pv.rowSpacing : null,
+      crown_m: pv?.placement === "punkt" ? pv.crown : null,
+      field_id: pv?.fieldId ?? null,
       status,
       notes: notes.trim() || null,
     });
@@ -193,7 +211,13 @@ export default function AddFruitPlantForm({ farmId, varieties }: { farmId: strin
       </div>
 
       <div>
-        <label className="label">Placering</label>
+        <label className="label">Placering på kortet</label>
+        <div className="mt-1">
+          <PlacementEditor token={token} center={center} fields={fields} others={others} plantType={plantType} onChange={setPv} />
+        </div>
+      </div>
+      <div>
+        <label className="label">Om stedet (valgfrit)</label>
         <input className="input w-full mt-1" value={locationNote} onChange={e => setLocationNote(e.target.value)} placeholder="Sydmuren, langs hegnet…" />
       </div>
       <div>

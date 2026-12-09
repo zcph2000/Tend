@@ -2,10 +2,11 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Apple } from "lucide-react";
 import AddFruitPlantForm from "./AddFruitPlantForm";
+import OrchardOverviewMap from "./OrchardOverviewMap";
+import { outerRingOf } from "@/lib/fieldRings";
+import { PLACEMENT_LABEL, PLANT_TYPE_COLOR, PLANT_TYPE_LABEL, representativePoint, type LngLat, type PlacedPlant, type Placement } from "@/lib/orchardGeometry";
 
-const TYPE_LABEL: Record<string, string> = {
-  træ: "Træ", busk: "Busk", bærplante: "Bærplante", slyngplante: "Slyngplante", andet: "Andet",
-};
+const TYPE_LABEL = PLANT_TYPE_LABEL;
 const STATUS_LABEL: Record<string, string> = { planlagt: "Planlagt", etableret: "Etableret", producerer: "Producerer" };
 const STATUS_COLOR: Record<string, string> = {
   planlagt: "text-earth-400", etableret: "text-earth-300", producerer: "text-grass-400",
@@ -14,9 +15,9 @@ const STATUS_COLOR: Record<string, string> = {
 export default async function FrugtplantagePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
+  const { data: farm } = await supabase.from("farms").select("id, lat, lng").eq("user_id", user!.id).single();
 
-  const [{ data: plants }, { data: varieties }] = await Promise.all([
+  const [{ data: plants }, { data: varieties }, { data: fieldRows }] = await Promise.all([
     farm
       ? supabase.from("fruit_plants").select("*").eq("farm_id", farm.id).order("plant_type").order("name")
       : Promise.resolve({ data: [] as any[] }),
@@ -24,7 +25,28 @@ export default async function FrugtplantagePage() {
       .from("crop_varieties")
       .select("id, name, crop_species(name_da, crop_families(name_da))")
       .order("name"),
+    farm ? supabase.from("fields").select("id, name, geojson").eq("farm_id", farm.id).order("name") : Promise.resolve({ data: [] as any[] }),
   ]);
+
+  const fields = (fieldRows ?? []).map((f: any) => ({ id: f.id as string, name: f.name as string, ring: outerRingOf(f.geojson) }));
+  const fieldName = new Map(fields.map(f => [f.id, f.name]));
+  const placed: PlacedPlant[] = (plants ?? []).filter((p: any) => p.geojson).map((p: any) => ({
+    id: p.id, name: p.name, plant_type: p.plant_type, quantity: p.quantity, placement: p.placement as Placement | null, geojson: p.geojson, crown_m: p.crown_m ? Number(p.crown_m) : null,
+  }));
+  const center: LngLat = placed[0]?.geojson ? representativePoint(placed[0].geojson)
+    : fields.find(f => f.ring)?.ring?.[0] ?? [Number((farm as any)?.lng ?? 11.0), Number((farm as any)?.lat ?? 55.75)];
+  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
+
+  // Antal pr. type og pr. mark (sum af antal, ikke antal registreringer)
+  const totalByType: Record<string, number> = {};
+  const totalByField: Record<string, number> = {};
+  for (const p of plants ?? []) {
+    const q = Number(p.quantity ?? 1) || 1;
+    totalByType[p.plant_type ?? "andet"] = (totalByType[p.plant_type ?? "andet"] ?? 0) + q;
+    const k = p.field_id ? (fieldName.get(p.field_id) ?? "Ukendt mark") : p.geojson ? "Uden for de tegnede marker" : "Ikke på kortet";
+    totalByField[k] = (totalByField[k] ?? 0) + q;
+  }
+  const totalQty = Object.values(totalByType).reduce((a, b) => a + b, 0);
 
   const byType: Record<string, typeof plants> = {};
   for (const p of plants ?? []) {
@@ -38,9 +60,33 @@ export default async function FrugtplantagePage() {
       <div>
         <h1 className="text-xl font-bold text-earth-50">Frugtplantage</h1>
         <p className="text-sm text-earth-300 mt-0.5">
-          {(plants ?? []).length === 0 ? "Ingen flerårige planter registreret" : `${(plants ?? []).length} planter registreret`}
+          {(plants ?? []).length === 0 ? "Ingen flerårige planter registreret" : `${totalQty} planter i ${(plants ?? []).length} registreringer, ${placed.length} på kortet`}
         </p>
       </div>
+
+      {placed.length > 0 && token && <OrchardOverviewMap token={token} center={center} fields={fields} plants={placed} />}
+
+      {(plants ?? []).length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(totalByType).map(([t, n]) => (
+            <span key={t} className="text-xs px-2.5 py-1 rounded-full" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+              <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: PLANT_TYPE_COLOR[t] ?? "#94a3b8" }} />
+              {TYPE_LABEL[t] ?? t} {n}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {Object.keys(totalByField).length > 1 && (
+        <details className="group">
+          <summary className="text-xs text-earth-400 cursor-pointer list-none"><span className="group-open:hidden">Fordelt på marker ›</span><span className="hidden group-open:inline">Skjul ‹</span></summary>
+          <div className="mt-1.5 space-y-0.5">
+            {Object.entries(totalByField).sort((a, b) => b[1] - a[1]).map(([k, n]) => (
+              <p key={k} className="text-xs text-earth-300 flex justify-between"><span>{k}</span><span className="text-earth-500">{n}</span></p>
+            ))}
+          </div>
+        </details>
+      )}
 
       {Object.entries(byType).map(([type, group]) => (
         <div key={type}>
@@ -57,6 +103,9 @@ export default async function FrugtplantagePage() {
                     <div className="flex flex-wrap gap-3 mt-1 text-xs text-earth-400">
                       {p.quantity && p.quantity > 1 && <span>{p.quantity} stk</span>}
                       {p.planted_year && <span>Plantet {p.planted_year}</span>}
+                      {p.placement && <span>{PLACEMENT_LABEL[p.placement as Placement]}</span>}
+                      {p.field_id && fieldName.get(p.field_id) && <span>{fieldName.get(p.field_id)}</span>}
+                      {!p.geojson && <span style={{ color: "#fbbf24" }}>Ikke på kortet</span>}
                       {p.location_note && <span>{p.location_note}</span>}
                     </div>
                     {p.notes && <p className="text-xs text-earth-500 mt-1">{p.notes}</p>}
@@ -81,7 +130,7 @@ export default async function FrugtplantagePage() {
         </div>
       )}
 
-      <AddFruitPlantForm farmId={farm?.id ?? ""} varieties={(varieties as any) ?? []} />
+      <AddFruitPlantForm farmId={farm?.id ?? ""} varieties={(varieties as any) ?? []} token={token} center={center} fields={fields} others={placed} />
     </div>
   );
 }
