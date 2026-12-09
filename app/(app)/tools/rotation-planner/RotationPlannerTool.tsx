@@ -15,7 +15,7 @@ type FlockState = {
   id: string; name: string; species: Species; count: number;
   startFieldId: string | null; startSectionId: string | null; startSince: string | null;
   locks: LockedMove[]; changes: FlockChange[]; allowed: string[]; // tom = alle
-  mode: "følger" | "egen"; follows: string | null;
+  mode: "følger" | "egen"; follows: string | null; from: string | null;
 };
 
 const LEVEL = { lav: 0.6, middel: 0.8, høj: 1.0 } as const;
@@ -23,6 +23,7 @@ const STANDING = { lav: 1300, middel: 1800, høj: 2500 } as const;
 const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 const SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const KIND_LABEL: Record<ChangeKind, string> = { lam: "Lam født", købt: "Købt", slagtet: "Slagtet", død: "Død", andet: "Andet" };
+const fmtHa = (ha: number) => (ha < 0.1 ? `${Math.round(ha * 10000)} m²` : `${ha.toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha`);
 const fmtNum = (n: number) => Math.round(n).toLocaleString("da-DK");
 const fmtDay = (iso: string) => { const d = new Date(iso + "T12:00:00Z"); return `${d.getUTCDate()}. ${SHORT[d.getUTCMonth()]}`; };
 
@@ -38,7 +39,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
   const [use, setUse] = useState<Record<string, number>>(() => Object.fromEntries(fields.map(f => [f.id, f.sections.length > 0 || f.areaHa >= 0.5 ? f.areaHa : 0])));
   const [flockState, setFlockState] = useState<FlockState[]>(() => flocks.map(f => ({
     id: f.id, name: f.name, species: asSpecies(f.species), count: f.count, startFieldId: f.startFieldId, startSectionId: f.startSectionId,
-    startSince: f.startSince, locks: [], changes: [], allowed: [], mode: "følger", follows: null,
+    startSince: f.startSince, locks: [], changes: [], allowed: [], mode: "følger", follows: null, from: null,
   })));
   const [productivity, setProductivity] = useState<keyof typeof LEVEL>("middel");
   const [standing, setStanding] = useState<keyof typeof STANDING>("middel");
@@ -63,7 +64,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
   useEffect(() => {
     if (!hydrated) return;
     const f: Record<string, Partial<FlockState>> = {};
-    for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, startFieldId: s.startFieldId };
+    for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, from: s.from, startFieldId: s.startFieldId };
     try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year })); } catch { /* ignorer */ }
   }, [hydrated, storageKey, use, flockState, productivity, standing, year]);
 
@@ -73,7 +74,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
       id: f.id, name: f.name, species: f.species, count: f.count, changes: f.changes.filter(c => c.date && c.delta),
       startFieldId: f.startFieldId, startSectionId: f.startSectionId, startSince: f.startSince,
       locks: f.locks.filter(l => l.date && l.fieldId), allowedFieldIds: f.allowed,
-      chickenMode: f.mode, followsFlockId: f.follows,
+      chickenMode: f.mode, followsFlockId: f.follows, fromDate: f.from,
     }));
     return {
       fields: fieldInputs, flocks: flockInputs, startDate: today, endDate: `${year}-12-31`,
@@ -185,6 +186,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
   const maxBar = Math.max(1, ...r.months.map(m => m.demandKg));
   const flockById = new Map(flockState.map(f => [f.id, f]));
   const secLabel = new Map(r.sections.map(s => [s.key, s]));
+  const hasGrazers = r.totalDemandKg > 0;
   const hayPct = r.totalDemandKg > 0 ? Math.round((r.totalHayKg / r.totalDemandKg) * 100) : 0;
 
   return (
@@ -195,12 +197,21 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
       </button>
 
       {/* Overblik */}
-      <div className="grid grid-cols-2 gap-2">
-        <Tile label="Tilskudsfoder" value={r.totalHayKg < 20 ? "Ingen" : `ca. ${r.hayBales} baller`} sub={r.totalHayKg < 20 ? "græsset rækker" : `${hayPct} % af dyrenes behov`} warn={hayPct > 15} />
-        <Tile label="Græs bruges" value={`${Math.round(r.utilization * 100)} %`} sub="af det, der gror" warn={false} />
-        <Tile label="Flytninger" value={`${r.moves}`} sub={`${r.sections.length} sektioner à ca. ${r.sectionHa.toLocaleString("da-DK")} ha`} warn={false} />
-        <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub="på en sektion der ikke er hvilet nok" warn={r.shortDays > 0} />
-      </div>
+      {hasGrazers ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Tile label="Tilskudsfoder" value={r.totalHayKg < 20 ? "Ikke nødvendigt" : `ca. ${r.hayBales} baller hø`} sub={r.totalHayKg < 20 ? "græsset rækker hele året" : `${hayPct} % af dyrenes foder skal købes eller slås`} warn={hayPct > 15} />
+          <Tile label="Græsset udnyttes" value={`${Math.round(r.utilization * 100)} %`} sub={r.utilization < 0.4 ? "der er meget ubrugt græs" : "af det der gror"} warn={false} />
+          <Tile label="Flytninger" value={`${r.moves}`} sub={`mellem ${r.sections.length} sektioner à ca. ${fmtHa(r.sectionHa)}`} warn={false} />
+          <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub={r.shortDays === 0 ? "alle sektioner når at hvile" : "dyrene er tilbage, før græsset er klar"} warn={r.shortDays > 0} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <Tile label="Sektioner" value={`${r.sections.length}`} sub={`à ca. ${fmtHa(r.sectionHa)} hver`} warn={false} />
+          <Tile label="Flytninger" value={`${r.moves}`} sub="hele perioden" warn={false} />
+          <Tile label="Hvile mellem besøg" value={`ca. ${r.avgRestDays} dage`} sub="før høns er tilbage på samme sted" warn={r.avgRestDays < 35} />
+          <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub={r.shortDays === 0 ? "alle sektioner når at hvile" : "tilbage, før jorden er hvilet"} warn={r.shortDays > 0} />
+        </div>
+      )}
 
       {r.warnings.map((w, i) => <p key={i} className="text-xs flex gap-1.5" style={{ color: "#fbbf24" }}><AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />{w}</p>)}
 
@@ -219,7 +230,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
       )}
 
       {/* Måned for måned */}
-      <section className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      {hasGrazers && <section className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
         <p className="text-sm font-semibold text-earth-100">Græs og foder måned for måned</p>
         <div className="flex items-end gap-1 h-28 mt-3">
           {r.months.map(m => {
@@ -237,14 +248,13 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
           })}
         </div>
         <p className="text-[10px] text-earth-500 mt-2"><span style={{ color: "#a3e635" }}>Grøn</span> = græs dyrene æder · <span style={{ color: "#fbbf24" }}>gul</span> = tilskudsfoder (hø) · søjlens højde = dyrenes behov</p>
-      </section>
+      </section>}
 
       {/* Plan pr. flok */}
       <section className="space-y-2">
         <p className="text-sm font-semibold text-earth-100 px-1">Flytteplan</p>
         {input.flocks.map(f => (
-          <FlockPlan key={f.id} name={f.name} species={f.species} stays={r.stays.filter(s => s.flockId === f.id)} secLabel={secLabel}
-            locked={flockById.get(f.id)?.locks.length ? true : false} />
+          <FlockPlan key={f.id} name={f.name} species={f.species} count={f.count} from={f.fromDate ?? null} stays={r.stays.filter(s => s.flockId === f.id)} secLabel={secLabel} />
         ))}
       </section>
 
@@ -256,7 +266,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
         <div className="px-4 pb-4 border-t border-white/5 pt-3 space-y-1">
           {usedFields.map(f => {
             const secs = r.sections.filter(s => s.fieldId === f.id);
-            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {secs.length} {secs.length === 1 ? "sektion" : "sektioner"} à ca. {(secs[0]?.ha ?? 0).toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha</p>;
+            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {secs.length} {secs.length === 1 ? "sektion" : "sektioner"} à ca. {fmtHa(secs[0]?.ha ?? 0)}</p>;
           })}
           <p className="text-[11px] text-earth-500 pt-1">Størrelsen er valgt, så der er mest muligt græs, færrest mulige flytninger og nok hvile.</p>
         </div>
@@ -300,10 +310,17 @@ function Tile({ label, value, sub, warn }: { label: string; value: string; sub: 
   );
 }
 
-function FlockPlan({ name, species, stays, secLabel }: { name: string; species: Species; stays: Stay[]; secLabel: Map<string, { label: string; fieldName: string }>; locked: boolean }) {
+function FlockPlan({ name, species, count, from, stays, secLabel }: { name: string; species: Species; count: number; from: string | null; stays: Stay[]; secLabel: Map<string, { label: string; fieldName: string }> }) {
   const byMonth = new Map<string, Stay[]>();
   for (const s of stays) { const k = s.from.slice(0, 7); byMonth.set(k, [...(byMonth.get(k) ?? []), s]); }
-  const first = stays[0], now = first ? `${secLabel.get(first.sectionKey)?.label ?? ""}` : "";
+  const first = stays[0];
+  const used = new Set(stays.map(s => s.sectionKey));
+  const fieldsUsed = [...new Set(stays.map(s => secLabel.get(s.sectionKey)?.fieldName).filter(Boolean))];
+  const avgStay = stays.length > 1 ? Math.round(stays.slice(0, -1).reduce((a, x) => a + x.days, 0) / (stays.length - 1)) : 0;
+  const avgRest = stays.length > 1 ? Math.round(stays.slice(1).reduce((a, x) => a + Math.min(x.restBefore, 120), 0) / (stays.length - 1)) : 0;
+  const summary = !first ? "Ingen ophold i perioden."
+    : stays.length === 1 ? `${count} ${SPECIES_LABEL[species]} bliver på ${secLabel.get(first.sectionKey)?.label} hele perioden.`
+    : `${count} ${SPECIES_LABEL[species]} flyttes ca. hver ${avgStay}. dag mellem ${used.size} sektioner på ${fieldsUsed.join(" og ")}. Hver sektion hviler i snit ca. ${avgRest} dage, før de er tilbage${from ? ` Første dag på græs: ${fmtDay(from)}.` : "."}`;
   return (
     <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
       <summary className="list-none cursor-pointer px-4 py-3 select-none">
@@ -311,7 +328,7 @@ function FlockPlan({ name, species, stays, secLabel }: { name: string; species: 
           <span className="text-sm font-semibold text-earth-100">{name} <span className="font-normal text-earth-400">· {SPECIES_LABEL[species]}</span></span>
           <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
         </div>
-        <p className="text-[11px] text-earth-400 mt-0.5">{stays.length} ophold{first ? ` · starter på ${now}` : ""}</p>
+        <p className="text-[12px] text-earth-300 leading-snug mt-1">{summary}</p>
       </summary>
       <div className="border-t border-white/5 divide-y divide-white/5">
         {[...byMonth.entries()].map(([k, list]) => {
@@ -369,14 +386,24 @@ function FlockEditor({ f, fields, others, onChange, today }: { f: FlockState; fi
           </div>
         </div>
 
+        <div>
+          <label className="label text-[10px]">På græs fra (valgfrit)</label>
+          <input type="date" className="input w-full mt-0.5 text-sm" value={f.from ?? ""} onChange={e => onChange({ from: e.target.value || null })} />
+          <p className="text-[10px] text-earth-500 mt-1">Tom = på græs fra i dag. Fx 1. marts for høns, der først kommer ud i foråret.</p>
+        </div>
+
         {chickens && (
           <div className="space-y-2">
             <label className="label text-[10px]">Sådan går høns</label>
-            <div className="flex gap-1">
-              <Pill on={f.mode === "følger"} onClick={() => onChange({ mode: "følger" })}>Følger efter fårene</Pill>
-              <Pill on={f.mode === "egen"} onClick={() => onChange({ mode: "egen" })}>Egen plan</Pill>
-            </div>
-            {f.mode === "følger" && others.length > 1 && (
+            {others.some(o => o.count > 0) ? (
+              <div className="flex gap-1">
+                <Pill on={f.mode === "følger"} onClick={() => onChange({ mode: "følger" })}>Følger efter fårene</Pill>
+                <Pill on={f.mode === "egen"} onClick={() => onChange({ mode: "egen" })}>Egen plan</Pill>
+              </div>
+            ) : (
+              <p className="text-[11px] text-earth-400">Du har ingen andre dyr, så hønsene får deres egen plan: de flyttes hver 4. dag, og hver plet hviler mindst 35 dage.</p>
+            )}
+            {f.mode === "følger" && others.filter(o => o.count > 0).length > 1 && (
               <select className="input w-full text-sm" value={f.follows ?? ""} onChange={e => onChange({ follows: e.target.value || null })}>
                 <option value="">Den første flok</option>
                 {others.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}

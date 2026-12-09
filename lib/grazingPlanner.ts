@@ -52,6 +52,7 @@ export type FlockInput = {
   startSince?: string | null;
   locks: LockedMove[];                             // allerede besluttede flytninger til en mark
   allowedFieldIds: string[];                       // marker flokken må bruge (tomt = alle brugte)
+  fromDate?: string | null;                        // på græs fra (før det er flokken ikke på marken)
   chickenMode?: "følger" | "egen";
   followsFlockId?: string | null;
 };
@@ -85,7 +86,7 @@ export type PlanResult = {
   totalDemandKg: number; totalGrassKg: number; totalHayKg: number; hayBales: number;
   utilization: number;        // andel af den samlede græsvækst, der blev spist
   moves: number; shortDays: number; days: number;
-  usedHa: number; sectionHa: number;
+  usedHa: number; sectionHa: number; avgRestDays: number;
   warnings: string[];
 };
 
@@ -145,8 +146,8 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
   const byKey = new Map(secs.map(s => [s.key, s]));
   const warnings: string[] = [];
 
-  type State = { flock: FlockInput; secKey: string | null; stayStart: number; stayLocked: boolean; lockIdx: number; rec: Stay | null };
-  const states: State[] = input.flocks.filter(f => f.count > 0 || f.changes.length > 0).map(f => ({ flock: f, secKey: null, stayStart: startDay, stayLocked: false, lockIdx: 0, rec: null }));
+  type State = { flock: FlockInput; active: boolean; secKey: string | null; stayStart: number; stayLocked: boolean; lockIdx: number; rec: Stay | null };
+  const states: State[] = input.flocks.filter(f => f.count > 0 || f.changes.length > 0).map(f => ({ flock: f, active: false, secKey: null, stayStart: startDay, stayLocked: false, lockIdx: 0, rec: null }));
   const stays: Stay[] = [];
   const monthMap = new Map<string, MonthRow & { restSum: number; restN: number }>();
   const row = (d: number) => {
@@ -174,13 +175,15 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
   const usable = (s: Sec) => Math.max(0, s.standing - RESIDUAL) * s.ha * UTIL;
   const restOf = (s: Sec, day: number) => day - s.lastEnd;
 
+  const restNeed = (f: FlockInput, m: number) => (f.species === "chickens" ? (MIN_REST_DAYS[m] > 0 ? Math.max(35, MIN_REST_DAYS[m]) : 0) : MIN_REST_DAYS[m]);
+
   function chooseSection(st: State, day: number, demand: number, avoidKey: string | null, followerOnly?: boolean): { sec: Sec; short: boolean } | null {
     const m = monthOf(day);
     const allowed = new Set(allowedFor(st, day));
     const cands = secs.filter(s => allowed.has(s.fieldId) && s.key !== avoidKey && (s.occupiedBy === null || s.occupiedBy === st.flock.id));
     if (cands.length === 0) return null;
     const curField = avoidKey ? byKey.get(avoidKey)?.fieldId : null;
-    const need = MIN_REST_DAYS[m];
+    const need = restNeed(st.flock, m);
     const ready = cands.filter(s => restOf(s, day) >= need);
     const pool = ready.length > 0 ? ready : cands;
     const best = pool.reduce((a, b) => {
@@ -195,20 +198,22 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
     if (st.rec) { st.rec.to = isoOfDay(endDay); st.rec.days = endDay - dayNum(st.rec.from) + 1; stays.push(st.rec); st.rec = null; }
   };
 
-  // Hvor flokken står ved start
-  for (const st of states) {
+  // Placér en flok på en sektion (ved start, eller den dag den kommer på græs)
+  const place = (st: State, day: number) => {
     const f = st.flock;
     let sec: Sec | undefined;
-    if (f.startSectionId) sec = byKey.get(f.startSectionId);
+    if (day === startDay && f.startSectionId) sec = byKey.get(f.startSectionId);
     if (!sec && f.startFieldId) sec = secs.find(s => s.fieldId === f.startFieldId && s.occupiedBy === null);
-    if (!sec) { const c = chooseSection(st, startDay, 0, null); sec = c?.sec; }
-    if (!sec) { warnings.push(`${f.name} har ingen mark at gå på — vælg mindst én mark til dyr.`); continue; }
-    st.secKey = sec.key; sec.occupiedBy = f.id;
-    st.stayStart = f.startSince ? Math.min(startDay, dayNum(f.startSince)) : startDay;
-    st.rec = { flockId: f.id, sectionKey: sec.key, from: isoOfDay(startDay), to: isoOfDay(startDay), days: 1, count: f.count, eatenKg: 0, deficitKg: 0, restBefore: restOf(sec, startDay), short: false, locked: false };
+    if (!sec) { const c = chooseSection(st, day, 0, null); sec = c?.sec; }
+    if (!sec) { warnings.push(`${f.name} har ingen mark at gå på. Vælg mindst én mark til dyr.`); st.active = true; return; }
+    st.active = true; st.secKey = sec.key; sec.occupiedBy = f.id;
+    st.rec = { flockId: f.id, sectionKey: sec.key, from: isoOfDay(day), to: isoOfDay(day), days: 1, count: f.count, eatenKg: 0, deficitKg: 0, restBefore: restOf(sec, day), short: false, locked: false };
+  };
+  for (const st of states) {
+    if (!st.flock.fromDate || dayNum(st.flock.fromDate) <= startDay) place(st, startDay);
   }
+  const hasLeader = states.some(x => x.flock.species !== "chickens");
 
-  const followers = states.filter(s => s.flock.species === "chickens" && s.flock.chickenMode !== "egen");
   const vacated: { key: string; day: number; flockId: string; taken: Set<string> }[] = [];
 
   for (let day = startDay; day <= endDay; day++) {
@@ -226,11 +231,13 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
     // 2. Flokke: først drøvtyggere/egne, så følgere
     for (const st of states) {
       const f = st.flock;
+      if (!st.active && f.fromDate && dayNum(f.fromDate) <= day) place(st, day);
       if (!st.secKey) continue;
-      const isFollower = f.species === "chickens" && f.chickenMode !== "egen";
-      const isChickenOwn = f.species === "chickens" && f.chickenMode === "egen";
+      const isFollower = f.species === "chickens" && f.chickenMode !== "egen" && hasLeader;
+      const isChickenOwn = f.species === "chickens" && !isFollower;
       const cur = byKey.get(st.secKey)!;
       const units = unitsOn(f, day, startDay);
+      const need = restNeed(f, m);
       const demand = f.species === "chickens" ? 0 : units * INTAKE_KG_DM[f.species];
       const stay = day - dayNum(st.rec!.from);
 
@@ -247,6 +254,7 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
         move = stay >= maxStay(m) || (stay > 0 && left < demand);
       }
 
+      let moved = false;
       if (move && day > startDay) {
         let next: { sec: Sec; short: boolean } | null = null;
         if (isFollower) {
@@ -270,8 +278,12 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
           if (!isFollower && f.species !== "chickens") vacated.push({ key: cur.key, day, flockId: f.id, taken: new Set() });
           next.sec.occupiedBy = f.id; st.secKey = next.sec.key;
           st.rec = { flockId: f.id, sectionKey: next.sec.key, from: isoOfDay(day), to: isoOfDay(day), days: 1, count: Math.round(units), eatenKg: 0, deficitKg: 0, restBefore: restOf(next.sec, day), short: next.short, locked: !!forced };
+          moved = true;
         }
       }
+      // Skulle flyttes, men der er ingen anden sektion at gå til: opholdet bliver for langt
+      const limit = isFollower ? 3 : isChickenOwn ? 4 : maxStay(m);
+      if (move && !moved && stay >= limit && st.rec) st.rec.short = true;
 
       // Dagens afgræsning
       const sec = byKey.get(st.secKey)!;
@@ -280,12 +292,9 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
       sec.standing -= eat / (sec.ha * UTIL || 1);
       r.demandKg += demand; r.grassKg += eat; r.hayKg += demand - eat;
       if (st.rec) { st.rec.eatenKg += eat; st.rec.deficitKg += demand - eat; st.rec.count = Math.max(st.rec.count, Math.round(units)); }
-      if (st.rec?.short && demand > 0) r.shortDays++;
+      if (st.rec?.short) r.shortDays++;
       // Hvile-statistik pr. måned (kun måneder med krav)
-      if (MIN_REST_DAYS[m] > 0 && demand > 0) {
-        r.restSum += restOf(sec, day) > 400 ? 60 : restOf(sec, day); r.restN++;
-        if (restOf(sec, day) < MIN_REST_DAYS[m] && st.rec && st.rec.from === isoOfDay(day)) { /* tælles ved flytning */ }
-      }
+      if (need > 0) { r.restSum += Math.min(restOf(sec, day), 120); r.restN++; }
     }
   }
   for (const st of states) closeStay(st, endDay);
@@ -304,11 +313,12 @@ function simulate(input: PlanInput, sectionHa: number): PlanResult {
     moves: Math.max(0, stays.length - states.length), shortDays: months.reduce((s, x) => s + x.shortDays, 0),
     days: endDay - startDay + 1,
     usedHa: input.fields.reduce((s, f) => s + Math.max(0, f.useHa), 0), sectionHa,
-    warnings: [...warnings, ...(grazing.length === 0 ? [] : [])],
+    avgRestDays: stays.length ? Math.round(stays.reduce((a, x) => a + Math.min(x.restBefore, 120), 0) / stays.length) : 0,
+    warnings: [...warnings, ...input.flocks.filter(f => f.species === "chickens" && f.count > 0 && secs.length > 0 && Math.min(...secs.map(x => x.ha)) * 10000 < f.count * 4).map(f => `Sektionerne er små i forhold til ${f.count} høns (under 4 m² pr. høne). Tag mere jord med, eller færre høns.`)],
   };
 }
 
-const SIZE_CANDIDATES = [0.05, 0.08, 0.12, 0.2, 0.3, 0.5, 0.8, 1.2];
+const SIZE_CANDIDATES = [0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.2, 0.3, 0.5, 0.8, 1.2];
 
 function score(r: PlanResult) {
   // kg tilskudsfoder + straf for kort hvile + en lille straf for mange flytninger
@@ -320,7 +330,7 @@ export function planGrazing(input: PlanInput): PlanResult {
   if (input.settings.sectionHa) return simulate(input, input.settings.sectionHa);
   const usedHa = input.fields.reduce((s, f) => s + Math.max(0, f.useHa), 0);
   let best: PlanResult | null = null;
-  for (const c of SIZE_CANDIDATES) {
+  for (const c of [...SIZE_CANDIDATES].reverse()) {   // store først: mindre sektioner skal være tydeligt bedre
     if (usedHa > 0 && c > usedHa) continue;
     // Højst ca. 60 sektioner i alt, ellers kan det ikke styres i praksis
     const count = input.fields.reduce((n, f) => n + (f.useHa > 0 ? Math.max(1, Math.round(f.useHa / c)) : 0), 0);
@@ -364,6 +374,18 @@ export function suggest(input: PlanInput, base: PlanResult): Suggestion[] {
       out.push({ kind: "overskud", title: `Der er plads til ca. ${cap} dyr`,
         detail: `Du regner med ${totalNow}. Pladsen og græsset rækker til flere uden at du skal give tilskudsfoder, hvis du ønsker en større flok, eller du kan bruge noget af jorden til andet.` });
     }
+  }
+
+  // Høns: hvor mange kan pladsen bære, når hver sektion skal hvile 35 dage og de går 4 dage ad gangen
+  const hens = input.flocks.filter(f => f.species === "chickens" && f.count > 0);
+  if (hens.length > 0 && base.usedHa > 0) {
+    const sectionsNeeded = 35 / 4 + 1;
+    const maxHens = Math.floor((base.usedHa * 10000) / (sectionsNeeded * 4));
+    const total = hens.reduce((s, f) => s + f.count, 0);
+    out.push({ kind: "kapacitet", title: total <= maxHens ? `Der er plads til ca. ${maxHens} høns` : `Der er kun plads til ca. ${maxHens} høns`,
+      detail: total <= maxHens
+        ? `Du regner med ${total}. Med 4 dages ophold og 35 dages hvile mellem hver gang på samme sted, og mindst 4 m² pr. høne pr. ophold, kan jorden rumme op til ca. ${maxHens}.`
+        : `Du regner med ${total}. Med 35 dages hvile mellem hver gang kan jorden kun rumme ca. ${maxHens}. Tag mere jord med eller færre høns.` });
   }
 
   // Marker der ikke er med
