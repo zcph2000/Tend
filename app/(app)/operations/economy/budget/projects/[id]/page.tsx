@@ -101,7 +101,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       </div>
 
       {/* Investering */}
-      <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+      <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
         <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Investering</p>
         <p className="text-xs text-earth-400">Skøn: {kr(totalEstimated)}</p>
         <p className="text-sm font-bold text-earth-100">
@@ -132,7 +132,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       )}
 
       {/* Budgetlinjer */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
         <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Budgetlinjer</p>
         {lineRows.length === 0 ? (
           <div className="px-4 py-6 text-center"><p className="text-xs text-earth-500">Ingen linjer endnu</p></div>
@@ -161,7 +161,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       </p>
 
       {/* Driftspåvirkning */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
         <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Forventet driftspåvirkning pr. år</p>
         {(impacts ?? []).length === 0 ? (
           <div className="px-4 py-6 text-center"><p className="text-xs text-earth-500">Ingen tilføjet endnu</p></div>

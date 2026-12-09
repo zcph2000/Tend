@@ -63,7 +63,7 @@ export default function DeletePlanButton({ farmId, year }: { farmId: string; yea
   }
 
   return (
-    <div className="rounded-2xl px-4 py-3 space-y-2" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+    <div className="rounded-2xl px-4 py-3 space-y-2" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
       {done && <p className="text-[11px] text-earth-300">{done}</p>}
       {!open && counts.fromPlan + counts.others + counts.wideTasks > 0 && (
         <button type="button" onClick={() => setOpen(true)}
@@ -91,7 +91,7 @@ export default function DeletePlanButton({ farmId, year }: { farmId: string; yea
           {error && <p className="text-[11px]" style={{ color: "#b91c1c" }}>Kunne ikke slette: {error}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => { setOpen(false); setIncludeOthers(false); }} disabled={busy}
-              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
+              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>Annuller</button>
             <button type="button" onClick={remove} disabled={busy || (counts.fromPlan === 0 && !includeOthers && counts.wideTasks === 0)}
               className="flex-1 text-xs py-2 rounded-lg disabled:opacity-40"
               style={{ background: "rgba(248,113,113,0.18)", color: "#b91c1c" }}>

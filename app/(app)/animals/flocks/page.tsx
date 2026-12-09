@@ -41,7 +41,7 @@ export default async function FlocksPage() {
         <h2 className="text-xl font-bold text-earth-50">Flokke</h2>
       </div>
 
-      <div className="rounded-xl px-4 py-3" style={{ background: "rgba(30,80,120,0.15)", border: "1px solid rgba(43,40,30,0.13)" }}>
+      <div className="rounded-xl px-4 py-3" style={{ background: "rgba(30,80,120,0.15)", border: "1px solid rgba(46,51,32,0.13)" }}>
         <p className="text-sm text-earth-200">
           <span className="font-semibold text-earth-100">Flokke</span> er de dyr der går sammen på en mark ad gangen — uafhængigt af hvilken gruppe de tilhører. Et flok kan skifte sammensætning når du roterer.
         </p>

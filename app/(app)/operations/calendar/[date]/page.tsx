@@ -121,7 +121,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
   const inner = (
     <div
       className="flex items-start gap-2.5 rounded-xl transition-colors p-2.5"
-      style={{ background: ev.urgent ? "rgba(196,98,42,0.10)" : "rgba(43,40,30,0.06)" }}
+      style={{ background: ev.urgent ? "rgba(196,98,42,0.10)" : "rgba(46,51,32,0.06)" }}
     >
       {ev.farmTaskId ? (
         <CheckTaskButton

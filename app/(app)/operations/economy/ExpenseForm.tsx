@@ -105,7 +105,7 @@ export default function ExpenseForm({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm transition-colors"
-        style={{ background: "rgba(43,40,30,0.06)", border: "1px dashed rgba(43,40,30,0.19)", color: "var(--text-muted)" }}>
+        style={{ background: "rgba(46,51,32,0.06)", border: "1px dashed rgba(46,51,32,0.19)", color: "var(--text-muted)" }}>
         <Plus size={15} />
         Registrér udgift eller tilskud
       </button>
@@ -114,7 +114,7 @@ export default function ExpenseForm({
 
   return (
     <form onSubmit={handleSave} className="rounded-xl p-4 space-y-3"
-      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
+      style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.13)" }}>
 
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">{isEdit ? "Rediger udgift / tilskud" : "Ny udgift / tilskud"}</p>

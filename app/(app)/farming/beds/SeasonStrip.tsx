@@ -49,8 +49,8 @@ export default function SeasonStrip({
                 className="text-[9px] leading-none py-0.5 text-center rounded transition-colors"
                 style={{
                   color: active ? "var(--text, #f3eee4)" : "var(--text-muted, #8a8372)",
-                  background: active ? "rgba(43,40,30,0.19)" : "transparent",
-                  borderLeft: i > 0 && (withYear ? m.endsWith("-01") : false) ? "1px solid rgba(43,40,30,0.19)" : undefined,
+                  background: active ? "rgba(46,51,32,0.19)" : "transparent",
+                  borderLeft: i > 0 && (withYear ? m.endsWith("-01") : false) ? "1px solid rgba(46,51,32,0.19)" : undefined,
                 }}>
                 {monthLabel(m, withYear && (i === 0 || m.endsWith("-01")))}
               </Tag>
@@ -61,11 +61,11 @@ export default function SeasonStrip({
       {rows.map(r => (
         <div key={r.key} className="flex items-center gap-2">
           <p className={`${compact ? "w-24 text-[9px]" : "w-28 text-[10px]"} flex-shrink-0 truncate text-earth-300`} title={r.label}>{r.label}</p>
-          <div className="relative flex-1 rounded-sm" style={{ height: rowH, background: "rgba(43,40,30,0.06)" }}>
+          <div className="relative flex-1 rounded-sm" style={{ height: rowH, background: "rgba(46,51,32,0.06)" }}>
             {highlightMonth && months.includes(highlightMonth) && (
               <div className="absolute top-0 bottom-0 rounded-sm" style={{
                 left: `${(months.indexOf(highlightMonth) / months.length) * 100}%`,
-                width: `${100 / months.length}%`, background: "rgba(43,40,30,0.11)",
+                width: `${100 / months.length}%`, background: "rgba(46,51,32,0.11)",
               }} />
             )}
             {r.bars.map((b, i) => {

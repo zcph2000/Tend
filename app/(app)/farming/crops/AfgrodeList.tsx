@@ -123,7 +123,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
           style={{
             background: showFilters ? "var(--surface-raised)" : "var(--surface)",
             color: "var(--text-muted)",
-            border: "1px solid rgba(43,40,30,0.11)",
+            border: "1px solid rgba(46,51,32,0.11)",
           }}
         >
           <SlidersHorizontal size={15} />
@@ -143,7 +143,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
       {showFilters && (
         <div
           className="rounded-xl p-4 space-y-3"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <div>
             <p className="text-xs font-medium text-earth-400 mb-2 uppercase tracking-wider">Kategori</p>
@@ -222,7 +222,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
                   className="text-[10px] px-1.5 py-0.5 rounded transition-colors ml-auto flex-shrink-0"
                   style={{
                     background: expandedFamily === group.speciesName
-                      ? "rgba(43,40,30,0.16)"
+                      ? "rgba(46,51,32,0.16)"
                       : "var(--surface-raised)",
                     color: "var(--text-subtle)",
                   }}
@@ -236,7 +236,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
             {expandedFamily === group.speciesName && group.familyName && (
               <div
                 className="mb-2 mx-1 px-3 py-2 rounded-lg text-xs text-earth-300 leading-relaxed"
-                style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.1)" }}
+                style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.1)" }}
               >
                 <span className="font-medium text-earth-200">{group.familyName}</span>
                 {group.familyScientific && (
@@ -246,7 +246,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
             )}
 
             {/* Sorter under arten */}
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.11)" }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(46,51,32,0.11)" }}>
               {group.varieties.map((v, i) => {
                 const harvest = harvestLabel(v.harvest_from_month, v.harvest_to_month);
                 const isLast = i === group.varieties.length - 1;
@@ -257,7 +257,7 @@ export default function AfgrodeList({ varieties }: { varieties: Variety[] }) {
                     className="flex items-center gap-3 px-4 py-3 hover:brightness-110 transition-all group"
                     style={{
                       background: "var(--surface)",
-                      borderBottom: isLast ? "none" : "1px solid rgba(43,40,30,0.08)",
+                      borderBottom: isLast ? "none" : "1px solid rgba(46,51,32,0.08)",
                     }}
                   >
                     <div className="flex-1 min-w-0">

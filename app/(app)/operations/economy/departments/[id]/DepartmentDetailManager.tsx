@@ -297,7 +297,7 @@ function SpeciesFamilyGroup({
               style={{
                 background: assignedHere ? "rgba(163,230,53,0.15)" : "var(--surface-raised)",
                 color: assignedHere ? "#4d7c0f" : assignedElsewhere ? "var(--text-muted)" : "var(--text-primary, #f5f0e8)",
-                border: assignedElsewhere ? "1px dashed rgba(43,40,30,0.24)" : "1px solid transparent",
+                border: assignedElsewhere ? "1px dashed rgba(46,51,32,0.24)" : "1px solid transparent",
               }}
             >
               {s.name_da}

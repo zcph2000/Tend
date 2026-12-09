@@ -95,7 +95,7 @@ export default async function BedePage() {
         <Link
           href="/farming/beds/new"
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors flex-shrink-0"
-          style={{ background: "var(--surface)", color: "var(--text-muted)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", color: "var(--text-muted)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <Plus size={15} />
           Nyt bed
@@ -105,7 +105,7 @@ export default async function BedePage() {
       {isEmpty ? (
         <div
           className="rounded-2xl p-8 flex flex-col items-center text-center gap-3"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <Rows3 size={32} className="text-earth-600" />
           <div>
@@ -140,7 +140,7 @@ export default async function BedePage() {
                 key={section.id}
                 href={`/farming/beds/section/${section.id}`}
                 className="flex items-start gap-4 p-4 rounded-2xl hover:brightness-110 transition-all group"
-                style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+                style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
               >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
@@ -209,7 +209,7 @@ export default async function BedePage() {
                       key={bed.id}
                       href={`/farming/beds/${bed.id}`}
                       className="flex items-start gap-3 p-4 rounded-xl hover:brightness-110 transition-all"
-                      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+                      style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
                     >
                       <Rows3 size={15} className="text-earth-500 flex-shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">

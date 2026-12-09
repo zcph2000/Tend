@@ -46,14 +46,14 @@ export default function WeeklyDemandImport({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs transition-colors"
-        style={{ border: "1px dashed rgba(43,40,30,0.24)", color: "var(--text-muted)" }}>
+        style={{ border: "1px dashed rgba(46,51,32,0.24)", color: "var(--text-muted)" }}>
         <Table2 size={14} /> Indsæt et ugeskema fra Excel
       </button>
     );
   }
 
   return (
-    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(43,40,30,0.05)", border: "1px solid rgba(43,40,30,0.13)" }}>
+    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(46,51,32,0.05)", border: "1px solid rgba(46,51,32,0.13)" }}>
       {!read ? (
         <>
           <p className="text-xs font-semibold text-earth-200">Indsæt dit ugeskema</p>
@@ -72,7 +72,7 @@ export default function WeeklyDemandImport({
             <p className="text-[11px] text-earth-400">Fandt {table.rows.length} rækker over {table.weekCount} uger.</p>
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
+            <button type="button" onClick={reset} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>Annuller</button>
             <button type="button" disabled={table.rows.length === 0} onClick={() => setRead(true)} className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">Læs skemaet</button>
           </div>
         </>
@@ -134,7 +134,7 @@ export default function WeeklyDemandImport({
           )}
 
           <div className="flex gap-2">
-            <button type="button" onClick={() => setRead(false)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Tilbage</button>
+            <button type="button" onClick={() => setRead(false)} className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>Tilbage</button>
             <button type="button" disabled={built.rows.length === 0} onClick={() => { onLoad(built.rows); reset(); }}
               className="flex-1 btn-primary text-xs py-2 disabled:opacity-40">
               Indlæs {built.rows.length} afgrøder

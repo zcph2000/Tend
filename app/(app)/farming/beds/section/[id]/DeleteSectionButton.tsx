@@ -74,7 +74,7 @@ export default function DeleteSectionButton({
           onClick={() => setConfirming(false)}
           disabled={deleting}
           className="flex-1 text-[11px] py-1.5 rounded-lg text-earth-200"
-          style={{ background: "rgba(43,40,30,0.13)" }}
+          style={{ background: "rgba(46,51,32,0.13)" }}
         >
           Annuller
         </button>

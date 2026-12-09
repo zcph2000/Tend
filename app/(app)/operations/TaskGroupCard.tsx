@@ -69,7 +69,7 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
   }
 
   return (
-    <div className="rounded-xl" style={{ background: urgent ? "rgba(196,98,42,0.10)" : "rgba(43,40,30,0.06)" }}>
+    <div className="rounded-xl" style={{ background: urgent ? "rgba(196,98,42,0.10)" : "rgba(46,51,32,0.06)" }}>
       <button type="button" onClick={() => setOpen(o => !o)} className="w-full flex items-start gap-3 p-3 text-left">
         <Sprout size={15} className="flex-shrink-0 mt-0.5" style={{ color: "#4d7c0f" }} />
         <span className="flex-1 min-w-0">
@@ -141,7 +141,7 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
                   {error && <p className="text-[11px]" style={{ color: "#b91c1c" }}>Kunne ikke gemme: {error}</p>}
                   <div className="flex gap-2">
                     <button type="button" onClick={() => { setBulk(false); setError(null); }} disabled={busy}
-                      className="flex-1 text-xs py-1.5 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>Annuller</button>
+                      className="flex-1 text-xs py-1.5 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>Annuller</button>
                     <button type="button" onClick={checkAll} disabled={busy}
                       className="flex-1 text-xs py-1.5 rounded-lg disabled:opacity-40" style={{ background: "rgba(163,230,53,0.15)", color: "#4d7c0f" }}>
                       {busy ? "Gemmer…" : `Marker alle ${perItem.length} som udført`}

@@ -92,7 +92,7 @@ export default function PlantingCard({
   return (
     <div
       className="rounded-xl overflow-hidden"
-      style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+      style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
     >
       {/* Hoved-række */}
       <div className="p-4 space-y-2">
@@ -186,7 +186,7 @@ export default function PlantingCard({
 
       {/* Hint når høstdato mangler */}
       {!planting.expected_harvest_at && planting.status !== "høstet" && planting.status !== "fjernet" && (
-        <div className="px-4 py-2" style={{ borderTop: "1px solid rgba(43,40,30,0.08)" }}>
+        <div className="px-4 py-2" style={{ borderTop: "1px solid rgba(46,51,32,0.08)" }}>
           <p className="text-[10px] text-earth-600 italic">Ingen høstdato — tilføj via Rediger</p>
         </div>
       )}

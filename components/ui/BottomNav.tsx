@@ -22,7 +22,7 @@ export default function BottomNav() {
       className="fixed bottom-0 left-0 right-0 pb-safe z-10"
       style={{
         background: "var(--card)",
-        borderTop: "1px solid rgba(43,40,30,0.11)",
+        borderTop: "1px solid rgba(46,51,32,0.11)",
       }}
     >
       <div className="max-w-2xl mx-auto flex">

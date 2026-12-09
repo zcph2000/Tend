@@ -24,13 +24,13 @@ const config: Config = {
         },
         // Varme jordfarver — tekst, grænser, lette flader
         earth: {
-          50:  "#2a281f",
-          100: "#352f23",
-          200: "#4a4333",  // creme/linned (swatch) — primær tekst
-          300: "#5b5444",
-          400: "#6b6354",  // karamel (swatch) — sekundær tekst
-          500: "#7d7461",
-          600: "#8c8370",
+          50:  "#252b1c",
+          100: "#2e3320",
+          200: "#3b4024",  // creme/linned (swatch) — primær tekst
+          300: "#4d5430",
+          400: "#636b3c",  // karamel (swatch) — sekundær tekst
+          500: "#6f7747",
+          600: "#8a9163",
           700: "#d9d0bb",
           800: "#e9e2d0",  // bark/mørk brun (swatch)
           900: "#f3eee2",

@@ -165,14 +165,14 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
 
       {/* Totaler */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
           <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Kroner</p>
           <p className="text-xs text-earth-400">Skøn: {kr(totalEstimatedMoney)}</p>
           <p className="text-sm font-bold" style={{ color: totalActualMoney >= totalEstimatedMoney ? "#4d7c0f" : "#b91c1c" }}>
             Faktisk: {kr(totalActualMoney)}
           </p>
         </div>
-        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+        <div className="rounded-xl p-3" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
           <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-1">Arbejdstid</p>
           <p className="text-xs text-earth-400">Skøn: {totalEstimatedHours}t</p>
           <p className="text-sm font-bold text-earth-100">
@@ -183,7 +183,7 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
       </div>
 
       {/* Linjer */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
         <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">Budgetlinjer</p>
         {rows.length === 0 ? (
           <div className="px-4 py-6 text-center">

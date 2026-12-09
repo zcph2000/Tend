@@ -68,14 +68,14 @@ export default function BulkDemandImport({
     return (
       <button type="button" onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs transition-colors"
-        style={{ border: "1px dashed rgba(43,40,30,0.24)", color: "var(--text-muted)" }}>
+        style={{ border: "1px dashed rgba(46,51,32,0.24)", color: "var(--text-muted)" }}>
         <ClipboardPaste size={14} /> Indsæt hele listen på én gang
       </button>
     );
   }
 
   return (
-    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(43,40,30,0.05)", border: "1px solid rgba(43,40,30,0.13)" }}>
+    <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(46,51,32,0.05)", border: "1px solid rgba(46,51,32,0.13)" }}>
       {!rows ? (
         <>
           <p className="text-xs font-semibold text-earth-200">Indsæt din behovsliste</p>
@@ -92,7 +92,7 @@ export default function BulkDemandImport({
           />
           <div className="flex gap-2">
             <button type="button" onClick={() => { setOpen(false); setText(""); }}
-              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>
+              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>
               Annuller
             </button>
             <button type="button" onClick={handleRead} disabled={!text.trim()}
@@ -123,7 +123,7 @@ export default function BulkDemandImport({
               else if (rd && !rd.datesOk) status = { text: "Mangler høstvindue — ingen datoer/opgaver", color: "#b45309" };
 
               return (
-                <div key={r.id} className="rounded-lg p-2.5 space-y-1.5" style={{ background: "rgba(43,40,30,0.06)" }}>
+                <div key={r.id} className="rounded-lg p-2.5 space-y-1.5" style={{ background: "rgba(46,51,32,0.06)" }}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] text-earth-500 truncate">Læst fra: "{r.raw}"</p>
                     <button type="button" onClick={() => setRows(rs => rs?.filter(x => x.id !== r.id) ?? null)}
@@ -166,7 +166,7 @@ export default function BulkDemandImport({
 
           <div className="flex gap-2">
             <button type="button" onClick={() => { setRows(null); }}
-              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(43,40,30,0.1)" }}>
+              className="flex-1 text-xs py-2 rounded-lg text-earth-300" style={{ background: "rgba(46,51,32,0.1)" }}>
               Tilbage til teksten
             </button>
             <button type="button" onClick={handleAdd} disabled={ready.length === 0}

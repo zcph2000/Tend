@@ -69,7 +69,7 @@ export default function AddTaskForm({
         type="button"
         onClick={() => setOpen(true)}
         className="w-full py-2 rounded-xl border-2 border-dashed text-xs transition-colors flex items-center justify-center gap-1.5"
-        style={{ borderColor: "rgba(43,40,30,0.19)", color: "var(--text-muted, #a8a29e)" }}
+        style={{ borderColor: "rgba(46,51,32,0.19)", color: "var(--text-muted, #a8a29e)" }}
       >
         <Plus size={13} />
         Tilføj opgave
@@ -78,7 +78,7 @@ export default function AddTaskForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2.5 rounded-xl p-3" style={{ background: "rgba(43,40,30,0.06)", border: "1px solid rgba(43,40,30,0.13)" }}>
+    <form onSubmit={handleSubmit} className="space-y-2.5 rounded-xl p-3" style={{ background: "rgba(46,51,32,0.06)", border: "1px solid rgba(46,51,32,0.13)" }}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">Ny opgave</p>
         <button type="button" onClick={() => setOpen(false)}>

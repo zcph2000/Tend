@@ -144,7 +144,7 @@ export default function EditPlantingForm({
     <form
       onSubmit={handleSave}
       className="rounded-xl p-3 space-y-3 mt-2"
-      style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.13)" }}
+      style={{ background: "var(--surface-raised)", border: "1px solid rgba(46,51,32,0.13)" }}
     >
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-earth-300">

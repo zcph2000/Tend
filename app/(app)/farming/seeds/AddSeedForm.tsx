@@ -102,7 +102,7 @@ export default function AddSeedForm({ farmId, varieties }: { farmId: string; var
         type="button"
         onClick={() => setOpen(true)}
         className="w-full flex items-center justify-center gap-2 border border-dashed rounded-xl py-3 text-sm transition-colors"
-        style={{ borderColor: "rgba(43,40,30,0.24)", color: "var(--text-muted)" }}
+        style={{ borderColor: "rgba(46,51,32,0.24)", color: "var(--text-muted)" }}
       >
         <Plus size={16} /> Tilføj frø til lager
       </button>
@@ -130,7 +130,7 @@ export default function AddSeedForm({ farmId, varieties }: { farmId: string; var
         </div>
         {showDropdown && filtered.length > 0 && !selectedVariety && (
           <div className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl max-h-64 overflow-y-auto"
-            style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.19)" }}>
+            style={{ background: "var(--surface-raised)", border: "1px solid rgba(46,51,32,0.19)" }}>
             {filtered.map((v) => (
               <button key={v.id} type="button" onClick={() => selectVariety(v)}
                 className="w-full text-left px-3 py-2.5 hover:brightness-110 transition-all border-b border-black/[0.07] last:border-0">

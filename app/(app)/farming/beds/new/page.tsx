@@ -97,7 +97,7 @@ export default function NytBedPage() {
           className="rounded-2xl p-4 text-left transition-all"
           style={{
             background: mode === "section" ? "var(--surface-raised)" : "var(--surface)",
-            border: mode === "section" ? "1px solid rgba(43,40,30,0.32)" : "1px solid rgba(43,40,30,0.11)",
+            border: mode === "section" ? "1px solid rgba(46,51,32,0.32)" : "1px solid rgba(46,51,32,0.11)",
           }}
         >
           <LayoutGrid size={20} className="mb-2" style={{ color: mode === "section" ? "var(--clay)" : "var(--text-subtle)" }} />
@@ -112,7 +112,7 @@ export default function NytBedPage() {
           className="rounded-2xl p-4 text-left transition-all"
           style={{
             background: mode === "bed" ? "var(--surface-raised)" : "var(--surface)",
-            border: mode === "bed" ? "1px solid rgba(43,40,30,0.32)" : "1px solid rgba(43,40,30,0.11)",
+            border: mode === "bed" ? "1px solid rgba(46,51,32,0.32)" : "1px solid rgba(46,51,32,0.11)",
           }}
         >
           <Rows3 size={20} className="mb-2" style={{ color: mode === "bed" ? "var(--clay)" : "var(--text-subtle)" }} />

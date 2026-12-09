@@ -126,7 +126,7 @@ export default async function BiodiversitetPage() {
                 <div
                   key={o.id}
                   className="flex items-start gap-3 py-3 border-b last:border-0 -mx-4 px-4"
-                  style={{ borderColor: "rgba(43,40,30,0.1)" }}
+                  style={{ borderColor: "rgba(46,51,32,0.1)" }}
                 >
                   <CatIcon size={18} strokeWidth={1.5} className="flex-shrink-0 mt-0.5 text-earth-300" />
                   <div className="flex-1 min-w-0">

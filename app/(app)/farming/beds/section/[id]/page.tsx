@@ -128,7 +128,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
       {/* Opgaver for hele sektionen */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
       >
         <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400 flex items-center gap-1.5">
           <ClipboardList size={13} /> Opgaver for sektionen
@@ -164,7 +164,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
       {/* Bede */}
       {beds.length === 0 ? (
         <div className="rounded-xl p-8 flex flex-col items-center text-center gap-3"
-          style={{ border: "1px dashed rgba(43,40,30,0.16)" }}>
+          style={{ border: "1px dashed rgba(46,51,32,0.16)" }}>
           <Rows3 size={28} className="text-earth-600" />
           <div>
             <p className="text-sm font-medium text-earth-300">Tom sektion</p>
@@ -187,7 +187,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
                 key={bed.id}
                 href={`/farming/beds/${bed.id}`}
                 className="flex items-start gap-3 p-4 rounded-xl hover:brightness-110 transition-all"
-                style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+                style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
               >
                 <Rows3 size={16} className="text-earth-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">

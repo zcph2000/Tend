@@ -11,11 +11,11 @@
     --surface:        #fffdf8;   /* kortflade */
     --surface-raised: #efe9db;   /* chips, knapper, lette flader i kort */
     --card:           #fffdf8;
-    --border:         rgba(43, 40, 30, 0.12);
-    --border-strong:  rgba(43, 40, 30, 0.22);
-    --text:           #2a281f;   /* primær tekst */
-    --text-muted:     #4a4333;   /* sekundær tekst */
-    --text-subtle:    #6b6354;   /* svag tekst */
+    --border:         rgba(46, 51, 32, 0.12);
+    --border-strong:  rgba(46, 51, 32, 0.22);
+    --text:           #252b1c;   /* primær tekst — dyb skovgrøn */
+    --text-muted:     #3b4024;   /* sekundær tekst — mørk oliven */
+    --text-subtle:    #636b3c;   /* svag tekst — oliven */
 
     /* Kalender-månedsgitter — se app/(app)/operations/calendar/page.tsx */
     --cal-lane-h:     18px;      /* højde pr. periode-opgave-bjælke */
@@ -41,7 +41,7 @@
     padding: 1rem;
     background: var(--card);
     border: 1px solid var(--border);
-    box-shadow: 0 1px 3px rgba(43, 40, 30, 0.08);
+    box-shadow: 0 1px 3px rgba(46, 51, 32, 0.08);
   }
 
   .btn-primary {

@@ -300,7 +300,7 @@ export default async function OkonomiPage({
           <Link
             href="/operations/economy/budget"
             className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}
+            style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.13)" }}
           >
             <Wallet size={13} />
             Budget
@@ -308,7 +308,7 @@ export default async function OkonomiPage({
           <Link
             href="/operations/economy/departments"
             className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}
+            style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.13)" }}
           >
             <Building2 size={13} />
             Afdelinger
@@ -387,7 +387,7 @@ export default async function OkonomiPage({
       {tab === "planter" && (
         <div className="space-y-3">
           {plantingRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(43,40,30,0.16)" }}>
+            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(46,51,32,0.16)" }}>
               <p className="text-xs text-earth-500">Ingen aktive plantinger at høste fra</p>
               <Link href="/farming/beds" className="text-xs text-earth-400 underline mt-1 block">Gå til bede →</Link>
             </div>
@@ -408,7 +408,7 @@ export default async function OkonomiPage({
           {/* Per-flok P&L */}
           {flockPL.length > 0 && (
             <div className="rounded-2xl overflow-hidden"
-              style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+              style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
               <p className="px-4 pt-3 pb-2 text-[10px] font-semibold text-earth-500 uppercase tracking-widest">
                 Flok-økonomi {currentYear}
               </p>
@@ -448,7 +448,7 @@ export default async function OkonomiPage({
           <BulkExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} />
 
           <div className="rounded-2xl overflow-hidden"
-            style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+            style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
             <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Udgifter & tilskud {currentYear}
             </p>
@@ -478,7 +478,7 @@ export default async function OkonomiPage({
       {/* ── Arbejdstid ── */}
       {tab === "arbejdstid" && (
         <div className="space-y-3">
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
             <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-2">
               Logget arbejdstid {currentYear}
             </p>
@@ -500,12 +500,12 @@ export default async function OkonomiPage({
           </div>
 
           {taskTypeRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(43,40,30,0.16)" }}>
+            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(46,51,32,0.16)" }}>
               <p className="text-xs text-earth-500">Ingen tidsregistreringer endnu i år</p>
               <p className="text-[11px] text-earth-600 mt-1">Logges når du afkrydser en opgave med opgavetype i kalenderen eller på et bed</p>
             </div>
           ) : (
-            <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+            <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
               <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
                 Fordelt pr. opgavetype
               </p>
@@ -536,7 +536,7 @@ export default async function OkonomiPage({
           </p>
 
           {/* Pr. afdeling */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
             <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Pr. afdeling {currentYear}
             </p>
@@ -567,7 +567,7 @@ export default async function OkonomiPage({
           </div>
 
           {/* Pr. sort */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
             <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-black/[0.07]">
               Pr. sort {currentYear}
             </p>

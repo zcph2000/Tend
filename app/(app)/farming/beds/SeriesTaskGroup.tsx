@@ -51,12 +51,12 @@ export default function SeriesTaskGroup({
   if (ended) return null;
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
+    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(46,51,32,0.13)" }}>
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center gap-2 px-3 py-2.5 text-left"
-        style={{ background: "rgba(43,40,30,0.05)" }}
+        style={{ background: "rgba(46,51,32,0.05)" }}
       >
         <Repeat size={13} className="text-earth-400 flex-shrink-0" />
         <div className="flex-1 min-w-0">

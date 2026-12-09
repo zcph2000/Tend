@@ -178,13 +178,13 @@ export default function AnimalProductForm({
       {!open ? (
         <button type="button" onClick={() => setOpen(true)}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm transition-colors"
-          style={{ background: "rgba(43,40,30,0.06)", border: "1px dashed rgba(43,40,30,0.19)", color: "var(--text-muted)" }}>
+          style={{ background: "rgba(46,51,32,0.06)", border: "1px dashed rgba(46,51,32,0.19)", color: "var(--text-muted)" }}>
           <Plus size={15} />
           Registrér dyreprodukt eller salg
         </button>
       ) : (
         <form onSubmit={handleSave} className="rounded-xl p-4 space-y-3"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.13)" }}>
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.13)" }}>
 
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-earth-300">Ny registrering</p>
@@ -247,7 +247,7 @@ export default function AnimalProductForm({
               </div>
 
               <div className="rounded-lg overflow-hidden divide-y divide-black/[0.07]"
-                style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
+                style={{ border: "1px solid rgba(46,51,32,0.13)" }}>
                 {flockAnimals.map(a => {
                   const isSelected = selectedAnimals.includes(a.id);
                   return (
@@ -260,7 +260,7 @@ export default function AnimalProductForm({
                       <button type="button" onClick={() => toggleAnimal(a.id)}
                         className="w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors"
                         style={{
-                          borderColor: isSelected ? "#4d7c0f" : "rgba(43,40,30,0.32)",
+                          borderColor: isSelected ? "#4d7c0f" : "rgba(46,51,32,0.32)",
                           background:  isSelected ? "rgba(163,230,53,0.2)" : "transparent",
                         }}>
                         {isSelected && <Check size={11} style={{ color: "#4d7c0f" }} />}
@@ -300,7 +300,7 @@ export default function AnimalProductForm({
                 <label className="flex items-center gap-2 cursor-pointer">
                   <div
                     className="w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors"
-                    style={{ borderColor: markSlaughtered ? "#c2410c" : "rgba(43,40,30,0.32)", background: markSlaughtered ? "rgba(251,146,60,0.15)" : "transparent" }}
+                    style={{ borderColor: markSlaughtered ? "#c2410c" : "rgba(46,51,32,0.32)", background: markSlaughtered ? "rgba(251,146,60,0.15)" : "transparent" }}
                     onClick={() => setMarkSlaughtered(v => !v)}
                   >
                     {markSlaughtered && <Check size={10} style={{ color: "#c2410c" }} />}
@@ -410,7 +410,7 @@ export default function AnimalProductForm({
       {/* Historik */}
       {recentLogs.length > 0 && (
         <div className="rounded-xl overflow-hidden"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
           <div className="divide-y divide-black/[0.07]">
             {recentLogs.map(log => {
               const revenue = log.price_per_unit ? log.quantity * log.price_per_unit : 0;

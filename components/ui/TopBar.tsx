@@ -114,7 +114,7 @@ export default function TopBar() {
       className="sticky top-0 z-10"
       style={{
         background: "var(--card)",
-        borderBottom: "1px solid rgba(43,40,30,0.11)",
+        borderBottom: "1px solid rgba(46,51,32,0.11)",
       }}
     >
       <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-2">
@@ -129,7 +129,7 @@ export default function TopBar() {
               <ChevronLeft size={16} strokeWidth={2.5} />
               <span className="text-sm font-medium">{parent!.label}</span>
             </Link>
-            <span className="flex-shrink-0" style={{ color: "rgba(43,40,30,0.24)" }}>/</span>
+            <span className="flex-shrink-0" style={{ color: "rgba(46,51,32,0.24)" }}>/</span>
             <span className="font-semibold truncate" style={{ color: "var(--text)" }}>
               {current.label}
             </span>

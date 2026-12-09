@@ -98,7 +98,7 @@ export default function PlantingHarvestRow({
   }
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}>
+    <div className="rounded-xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}>
       {/* Hoved-række */}
       <div className="flex items-center gap-3 px-4 py-3">
         <div className="flex-1 min-w-0">
@@ -183,7 +183,7 @@ export default function PlantingHarvestRow({
       {/* Registreringsformular */}
       {formOpen && (
         <form onSubmit={handleSave} className="border-t border-black/[0.07] px-4 py-3 space-y-3"
-          style={{ background: "rgba(43,40,30,0.03)" }}>
+          style={{ background: "rgba(46,51,32,0.03)" }}>
 
           {/* Dato + mængde */}
           <div className="grid grid-cols-2 gap-2">

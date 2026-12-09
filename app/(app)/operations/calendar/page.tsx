@@ -200,7 +200,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
           gridTemplateColumns: "repeat(7,1fr)",
           gridTemplateRows: rowTracks.join(" "),
           background: "var(--surface)",
-          border: "1px solid rgba(43,40,30,0.11)",
+          border: "1px solid rgba(46,51,32,0.11)",
         }}
       >
         {DA_WEEKDAYS_SHORT.map((d, i) => (
@@ -223,7 +223,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
                     gridColumn: di + 1,
                     gridRow: `${wl.startRow} / span ${1 + wl.laneCount}`,
                     minHeight: "var(--cal-day-min-h)",
-                    borderTop: wi > 0 ? "1px solid rgba(43,40,30,0.1)" : undefined,
+                    borderTop: wi > 0 ? "1px solid rgba(46,51,32,0.1)" : undefined,
                   }}
                   className={`flex flex-col gap-1 px-1.5 pt-1.5 pb-2 hover:brightness-125 transition-all print-border ${di < 6 ? "border-r" : ""}`}
                   aria-label={toISODate(day)}

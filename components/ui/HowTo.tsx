@@ -8,7 +8,7 @@ export default function HowTo({ text }: { text?: string | null }) {
         <span className="hidden group-open:inline">Skjul ‹</span>
       </summary>
       <p className="mt-1 text-xs text-earth-200 leading-snug whitespace-pre-line rounded-lg px-2.5 py-2"
-        style={{ background: "rgba(43,40,30,0.08)" }}>{text}</p>
+        style={{ background: "rgba(46,51,32,0.08)" }}>{text}</p>
     </details>
   );
 }

@@ -337,7 +337,7 @@ export default function ForspiringsTool({
         {/* Variety search */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             1. Hvad vil du dyrke?
@@ -358,7 +358,7 @@ export default function ForspiringsTool({
             {showDropdown && filteredVarieties.length > 0 && !selectedVariety && (
               <div
                 className="absolute z-20 w-full mt-1 rounded-xl overflow-hidden shadow-xl"
-                style={{ background: "var(--surface-raised)", border: "1px solid rgba(43,40,30,0.19)" }}
+                style={{ background: "var(--surface-raised)", border: "1px solid rgba(46,51,32,0.19)" }}
               >
                 {filteredVarieties.map((v) => (
                   <button
@@ -428,7 +428,7 @@ export default function ForspiringsTool({
         {/* Dates */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             2. Hvornår?
@@ -490,7 +490,7 @@ export default function ForspiringsTool({
 
           {/* Forspiringsoversigt */}
           {transplantDate && (
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(46,51,32,0.13)" }}>
               <div className="divide-y divide-black/[0.07]">
                 {sowDate && (
                   <div className="flex items-center justify-between px-3 py-2.5">
@@ -542,7 +542,7 @@ export default function ForspiringsTool({
         {/* Size planning */}
         <div
           className="rounded-2xl p-4 space-y-4"
-          style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+          style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">
             3. Hvor meget?
@@ -605,7 +605,7 @@ export default function ForspiringsTool({
 
           {/* Results */}
           {layout.total > 0 && (
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(43,40,30,0.13)" }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(46,51,32,0.13)" }}>
               <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500"
                 style={{ background: "var(--surface-raised)" }}>
                 Hvad du skal bruge
@@ -685,7 +685,7 @@ export default function ForspiringsTool({
       {/* Plan summary chip */}
       <div
         className="rounded-2xl p-4 space-y-3"
-        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
       >
         <p className="text-xs font-semibold text-earth-400 uppercase tracking-widest">Din plan</p>
         <div className="flex items-start gap-3">
@@ -700,7 +700,7 @@ export default function ForspiringsTool({
             </div>
             <div className="flex flex-wrap gap-2 text-[11px]">
               <span className="px-2 py-0.5 rounded-full"
-                style={{ background: "rgba(43,40,30,0.1)", color: "var(--text-muted)" }}>
+                style={{ background: "rgba(46,51,32,0.1)", color: "var(--text-muted)" }}>
                 {layout.total > 0 ? `${layout.total} planter` : `${zoneLengthM} m`}
               </span>
               {seedsToBuy !== null && (
@@ -739,7 +739,7 @@ export default function ForspiringsTool({
       {/* Bed list */}
       <div
         className="rounded-2xl overflow-hidden"
-        style={{ background: "var(--surface)", border: "1px solid rgba(43,40,30,0.11)" }}
+        style={{ background: "var(--surface)", border: "1px solid rgba(46,51,32,0.11)" }}
       >
         <p className="px-4 pt-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500 flex items-center justify-between">
           <span>
@@ -852,12 +852,12 @@ export default function ForspiringsTool({
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer select-none"
             style={{
               background: addToCalendar ? "rgba(163,230,53,0.06)" : "var(--surface-raised)",
-              border: `1px solid ${addToCalendar ? "rgba(163,230,53,0.2)" : "rgba(43,40,30,0.1)"}`,
+              border: `1px solid ${addToCalendar ? "rgba(163,230,53,0.2)" : "rgba(46,51,32,0.1)"}`,
             }}
             onClick={() => setAddCal(!addToCalendar)}
           >
             <div className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center transition-colors"
-              style={{ background: addToCalendar ? "#4d7c0f" : "rgba(43,40,30,0.16)" }}>
+              style={{ background: addToCalendar ? "#4d7c0f" : "rgba(46,51,32,0.16)" }}>
               {addToCalendar && <span className="text-[8px] text-black font-bold leading-none">✓</span>}
             </div>
             <div className="flex-1 min-w-0">
@@ -876,12 +876,12 @@ export default function ForspiringsTool({
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer select-none"
               style={{
                 background: multiHarvest ? "rgba(163,230,53,0.06)" : "var(--surface-raised)",
-                border: `1px solid ${multiHarvest ? "rgba(163,230,53,0.2)" : "rgba(43,40,30,0.1)"}`,
+                border: `1px solid ${multiHarvest ? "rgba(163,230,53,0.2)" : "rgba(46,51,32,0.1)"}`,
               }}
               onClick={() => setMultiHarvest(!multiHarvest)}
             >
               <div className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center transition-colors"
-                style={{ background: multiHarvest ? "#4d7c0f" : "rgba(43,40,30,0.16)" }}>
+                style={{ background: multiHarvest ? "#4d7c0f" : "rgba(46,51,32,0.16)" }}>
                 {multiHarvest && <span className="text-[8px] text-black font-bold leading-none">✓</span>}
               </div>
               <div className="flex-1 min-w-0" onClick={e => e.stopPropagation()}>

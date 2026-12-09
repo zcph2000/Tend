@@ -367,7 +367,7 @@ function TaskRow({ task, today: isToday }: { task: UnifiedTask; today: boolean }
         background: task.urgent
           ? "rgba(196,98,42,0.10)"
           : isToday
-          ? "rgba(43,40,30,0.06)"
+          ? "rgba(46,51,32,0.06)"
           : "transparent",
       }}
     >

@@ -193,7 +193,7 @@ export default function CheckTaskButton({
       title={savedNote ?? "Markér som udført"}
       className="w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
       style={{
-        borderColor: done ? "var(--grass, #15803d)" : "rgba(43,40,30,0.32)",
+        borderColor: done ? "var(--grass, #15803d)" : "rgba(46,51,32,0.32)",
         background: done ? "rgba(74,222,128,0.15)" : "transparent",
       }}
     >

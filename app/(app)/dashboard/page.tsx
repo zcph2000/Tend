@@ -448,7 +448,7 @@ export default async function DashboardPage() {
             {topActivities.map((act) => (
               <Link key={act.id} href={act.href}
                 className="flex items-center gap-3 py-2.5 border-b last:border-0 -mx-4 px-4 transition-colors hover:bg-black/[0.04]"
-                style={{ borderColor: "rgba(43,40,30,0.1)" }}>
+                style={{ borderColor: "rgba(46,51,32,0.1)" }}>
                 <EventIcon type={act.type} size={18} className="flex-shrink-0 text-earth-200" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-earth-100 truncate">
