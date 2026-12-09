@@ -35,9 +35,11 @@ Tend hjælper brugeren med at *spore om de bevæger sig i den rigtige retning* �
 - Én gård pr. bruger (1:1 farm↔user)
 
 ### Dashboard (`/dashboard`)
-- Vejr (Open-Meteo, server-side, caches 1 time)
-- Rotationsstatus for aktive flokke
-- Oversigt over kommende kalenderopgaver
+- Dagens vejr (Open-Meteo, server-side, caches 1 time); tryk på det åbner `/weather` med 7 dage
+- "Dagens gøremål" er samme liste som Drift (`loadUnifiedTasks`/`TaskRow` i `app/(app)/operations/UnifiedTasks.tsx`): flokflytning, høst, plante-/så-/udplantningsopgaver (grupperet), indkøb og manuelle opgaver — kun i dag og forfaldne. Drift viser desuden de 5 næste kommende og resten bag "Vis alle"
+- Jordsundhed, seneste naturobservation og seneste aktivitet ligger samlet bag "Mere fra gården"
+- "Om Tend" (`/about`) ligger i Indstillinger (gear-ikonet), ikke på forsiden
+- Oversigtskortet (`/map`) viser bednumre (1, 2, 3 …) i hvert bed fra zoom 16; tryk på nummeret åbner bedet (matcher tallet sidst i bedets navn)
 
 ### Dyr (`/animals`)
 - Multi-dyr: "Tilføj dyr" er et to-trins flow — vælg art først, så tilpasser resten af formularen sig

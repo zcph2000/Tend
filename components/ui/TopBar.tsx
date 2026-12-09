@@ -82,6 +82,9 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname.match(/^\/tools\/.+$/))
     return [{ label: "Planlæg", href: "/tools" }, { label: "Værktøj", href: pathname }];
 
+  if (pathname === "/weather")
+    return [{ label: "Oversigt", href: "/dashboard" }, { label: "Vejret", href: pathname }];
+
   // Indstillinger
   if (pathname === "/settings")
     return [{ label: "Indstillinger", href: "/settings" }];

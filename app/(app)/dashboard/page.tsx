@@ -1,12 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { getWeather, weatherIcon } from "@/lib/weather";
-import { daysSince, getGrazingRecommendation } from "@/lib/utils";
 import { eventTypeLabel } from "@/lib/animalTerms";
 import type { EventType, Species } from "@/types";
 import Link from "next/link";
 import EventIcon from "@/components/ui/EventIcon";
 import { RefreshCw, CheckCircle, Worm, Leaf, ChevronRight, Bird, Bug, Sprout, PawPrint, Fish, Flower2, Eye, Map } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { loadUnifiedTasks, TaskRow } from "../operations/UnifiedTasks";
 
 const NATURE_ICONS: Record<string, LucideIcon> = {
   fugl: Bird, insekt: Bug, plante: Sprout, pattedyr: PawPrint,
@@ -56,7 +56,6 @@ export default async function DashboardPage() {
 
   const [
     { data: activeGrazing },
-    { data: flockAnimals },
     { data: animalEvents },
     { data: recentMoves },
     { data: soilObsData },
@@ -68,10 +67,6 @@ export default async function DashboardPage() {
       .eq("farm_id", farm.id)
       .is("end_date", null)
       .order("start_date"),
-    supabase
-      .from("animals").select("flock_id")
-      .eq("farm_id", farm.id).eq("status", "active")
-      .not("flock_id", "is", null),
     supabase
       .from("animal_events")
       .select("id, event_type, event_date, animal:animals(ear_tag, name, species)")
@@ -99,32 +94,8 @@ export default async function DashboardPage() {
       .maybeSingle(),
   ]);
 
-  // ── Dagens opgaver ──
-  const animalCountByFlock = (flockAnimals ?? []).reduce<Record<string, number>>((acc, a) => {
-    if (a.flock_id) acc[a.flock_id] = (acc[a.flock_id] ?? 0) + 1;
-    return acc;
-  }, {});
-
-  type Task = { label: string; sub: string; urgent: boolean };
-  const tasks: Task[] = [];
-
-  for (const record of activeGrazing ?? []) {
-    const flock = record.flock as unknown as { id: string; name: string; species: string | null } | null;
-    const section = record.section as unknown as { id: string; name: string; area_ha: number } | null;
-    if (!flock || !section) continue;
-
-    const animalCount = animalCountByFlock[flock.id] ?? 0;
-    const daysGrazing = daysSince(record.start_date);
-    const rec = getGrazingRecommendation(section.area_ha, animalCount, daysGrazing, month, flock.species ?? "sheep");
-
-    if (rec.shouldMove) {
-      tasks.push({
-        label: `Flyt ${flock.name}`,
-        sub: `${daysGrazing} dage på "${section.name}"`,
-        urgent: true,
-      });
-    }
-  }
+  // ── Dagens gøremål: samme liste som Drift (alle typer opgaver) ──
+  const { todayTasks } = await loadUnifiedTasks(supabase, farm.id);
 
   // ── Kombineret aktivitetsfeed ──
   type Activity = { id: string; date: string; type: string; label: string; sub: string; href: string };
@@ -233,17 +204,6 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-4">
 
-      {/* ── Om Tend ── */}
-      <Link href="/about"
-        className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-white/10 hover:bg-white/5 transition-colors"
-      >
-        <Leaf size={15} className="flex-shrink-0 text-earth-400" />
-        <p className="text-sm text-earth-300 flex-1">
-          Om Tend — regenerative principper og hvad vi stræber efter
-        </p>
-        <ChevronRight size={15} className="text-earth-500 flex-shrink-0" />
-      </Link>
-
       {/* ── Gård + dato + vejr ── */}
       <div className="card">
         <div className="flex justify-between items-start">
@@ -256,7 +216,7 @@ export default async function DashboardPage() {
               <p className="text-earth-300 text-sm mt-0.5">{farm.location}</p>
             )}
           </div>
-          <div className="text-right">
+          <Link href="/weather" className="text-right hover:opacity-80 transition-opacity" aria-label="Se vejret for ugen">
             <p className="text-4xl">{weather ? weatherIcon(weather.weather_code) : "🌤️"}</p>
             {weather && (
               <>
@@ -266,9 +226,10 @@ export default async function DashboardPage() {
                 <p className="text-earth-300 text-xs mt-0.5">
                   {Math.round(weather.temp_min)}° / {Math.round(weather.temp_max)}°
                 </p>
+                <p className="text-earth-400 text-[11px] mt-1">Se ugen ›</p>
               </>
             )}
-          </div>
+          </Link>
         </div>
         {weather && (
           <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -295,67 +256,39 @@ export default async function DashboardPage() {
         <ChevronRight size={15} className="text-earth-500 flex-shrink-0" />
       </Link>
 
-      {/* ── Dagens opgaver ── */}
-      <div className={`card space-y-2 ${tasks.length > 0 ? "border-2 border-amber-200" : ""}`}>
+      {/* ── Dagens gøremål ── */}
+      <div className="card space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-earth-50">Dagens opgaver</h2>
+          <h2 className="font-bold text-earth-50">Dagens gøremål</h2>
           <Link href="/operations" className="text-xs text-earth-200 hover:text-earth-400 transition-colors">
             Se alt →
           </Link>
         </div>
 
-        {tasks.length > 0 ? (
+        {todayTasks.length > 0 ? (
           <div className="space-y-2">
-            {tasks.map((task, i) => (
-              <Link key={i} href="/operations"
-                className="flex items-center gap-3 rounded-xl p-3 transition-colors"
-                style={{ background: "rgba(196,98,42,0.12)" }}>
-                <RefreshCw size={18} className="flex-shrink-0 text-clay-400" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-earth-50">{task.label}</p>
-                  <p className="text-xs text-earth-200 mt-0.5">{task.sub}</p>
-                </div>
-                {task.urgent && (
-                  <span className="text-[10px] font-semibold bg-clay-500 text-white rounded-full px-2 py-0.5 flex-shrink-0">
-                    Nu
-                  </span>
-                )}
-              </Link>
+            {todayTasks.map(task => (
+              <TaskRow key={task.key} task={task} today />
             ))}
           </div>
         ) : (
           <div className="flex items-center gap-2 rounded-xl px-4 py-3 bg-white/5">
             <CheckCircle size={16} className="text-earth-300 flex-shrink-0" />
-            <p className="text-sm text-earth-300">Ingen gøremål planlagt</p>
+            <p className="text-sm text-earth-300">Ingen gøremål i dag</p>
           </div>
         )}
       </div>
 
-      {/* ── Vejrudsigt ── */}
-      {forecast.length > 0 && (
-        <div className="card">
-          <h3 className="font-semibold text-earth-100 mb-3">Vejrudsigt</h3>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {forecast.map((day) => {
-              const d = new Date(day.date);
-              const dayName = d.toLocaleDateString("da-DK", { weekday: "short" });
-              return (
-                <div key={day.date}
-                  className="flex-shrink-0 flex flex-col items-center gap-1 bg-white/5 rounded-xl p-2.5 min-w-[64px]">
-                  <p className="text-xs text-earth-300 capitalize">{dayName}</p>
-                  <p className="text-xl">{weatherIcon(day.weather_code)}</p>
-                  <p className="text-xs font-semibold text-earth-100">{Math.round(day.temp_max)}° / {Math.round(day.temp_min)}°</p>
-                  <p className="text-[10px] text-earth-300">🌧️ {day.precipitation} mm</p>
-                  {day.uv_index != null && (
-                    <p className="text-[10px] text-earth-300">UV {Math.round(day.uv_index)}</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
+      {/* ── Mere fra gården: samles bag ét tryk, så forsiden er rolig ── */}
+      <details className="group card">
+        <summary className="list-none cursor-pointer flex items-center justify-between select-none">
+          <span className="font-semibold text-earth-100">Mere fra gården</span>
+          <span className="text-xs text-earth-400">
+            <span className="group-open:hidden">Jordsundhed, naturobservation og seneste aktivitet ›</span>
+            <span className="hidden group-open:inline">Skjul ‹</span>
+          </span>
+        </summary>
+        <div className="space-y-4 mt-4">
       {/* ── Jordsundhed tracker ── */}
       <div className="card">
         <div className="flex items-center justify-between mb-3">
@@ -462,6 +395,9 @@ export default async function DashboardPage() {
           </div>
         </div>
       )}
+
+        </div>
+      </details>
 
     </div>
   );

@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import FarmSettingsForm from "./FarmSettingsForm";
 import LogoutButton from "./LogoutButton";
+import Link from "next/link";
+import { Leaf, ChevronRight } from "lucide-react";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -21,14 +23,14 @@ export default async function SettingsPage() {
 
       <FarmSettingsForm farm={farm} userId={user!.id} />
 
-      <div className="card">
-        <h3 className="font-semibold text-earth-100 mb-3">Om Tend</h3>
-        <p className="text-earth-300 text-sm">
-          Tend er et regenerativt gårdsstyringsværktøj bygget på principper fra
-          holistic management og adaptive multi-paddock grazing.
-        </p>
-        <p className="text-earth-200 text-xs mt-2">Version 0.1.0 · 2025</p>
-      </div>
+      <Link href="/about" className="card flex items-center gap-3 hover:brightness-110 transition-all">
+        <Leaf size={18} className="text-earth-300 flex-shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-earth-100">Om Tend</p>
+          <p className="text-xs text-earth-300 mt-0.5">Regenerative principper og hvad vi stræber efter</p>
+        </div>
+        <ChevronRight size={16} className="text-earth-500 flex-shrink-0" />
+      </Link>
 
       <LogoutButton />
     </div>
