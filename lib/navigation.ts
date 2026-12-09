@@ -63,7 +63,7 @@ const RULES: Rule[] = [
   [/^\/tools\/propagation$/, "Dyrkningsguide", () => "/tools"],
   [/^\/tools\/season-plan$/, "Sæsonplan", () => "/tools"],
   [/^\/tools\/rotation-planner\/info$/, "Principper og algoritme", () => "/tools/rotation-planner"],
-  [/^\/tools\/rotation-planner$/, "Rotationsplanlægger", () => "/tools"],
+  [/^\/tools\/rotation-planner$/, "Rotationsplan", () => "/tools"],
 
   // Øvrigt
   [/^\/weather$/, "Vejret", () => "/dashboard"],

@@ -1,0 +1,455 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Plus, X, RotateCcw, Lightbulb, AlertTriangle } from "lucide-react";
+import { toISODate } from "@/lib/calendarEvents";
+import {
+  planGrazing, suggest, SPECIES_LABEL,
+  type FieldInput, type FlockInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
+} from "@/lib/grazingPlanner";
+
+export type FieldRow = { id: string; name: string; areaHa: number; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null }[] };
+export type FlockRow = { id: string; name: string; species: string; count: number; startFieldId: string | null; startSectionId: string | null; startSince: string | null };
+
+type FlockState = {
+  id: string; name: string; species: Species; count: number;
+  startFieldId: string | null; startSectionId: string | null; startSince: string | null;
+  locks: LockedMove[]; changes: FlockChange[]; allowed: string[]; // tom = alle
+  mode: "følger" | "egen"; follows: string | null;
+};
+
+const LEVEL = { lav: 0.6, middel: 0.8, høj: 1.0 } as const;
+const STANDING = { lav: 1300, middel: 1800, høj: 2500 } as const;
+const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+const SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const KIND_LABEL: Record<ChangeKind, string> = { lam: "Lam født", købt: "Købt", slagtet: "Slagtet", død: "Død", andet: "Andet" };
+const fmtNum = (n: number) => Math.round(n).toLocaleString("da-DK");
+const fmtDay = (iso: string) => { const d = new Date(iso + "T12:00:00Z"); return `${d.getUTCDate()}. ${SHORT[d.getUTCMonth()]}`; };
+
+function asSpecies(s: string): Species {
+  return (["sheep", "cattle", "goats", "chickens", "pigs", "other"] as const).includes(s as Species) ? (s as Species) : "other";
+}
+
+export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId: string; fields: FieldRow[]; flocks: FlockRow[] }) {
+  const today = toISODate(new Date());
+  const thisYear = Number(today.slice(0, 4));
+  const [year, setYear] = useState(Number(today.slice(5, 7)) >= 10 ? thisYear + 1 : thisYear);
+  const [step, setStep] = useState<"input" | "plan">("input");
+  const [use, setUse] = useState<Record<string, number>>(() => Object.fromEntries(fields.map(f => [f.id, f.sections.length > 0 || f.areaHa >= 0.5 ? f.areaHa : 0])));
+  const [flockState, setFlockState] = useState<FlockState[]>(() => flocks.map(f => ({
+    id: f.id, name: f.name, species: asSpecies(f.species), count: f.count, startFieldId: f.startFieldId, startSectionId: f.startSectionId,
+    startSince: f.startSince, locks: [], changes: [], allowed: [], mode: "følger", follows: null,
+  })));
+  const [productivity, setProductivity] = useState<keyof typeof LEVEL>("middel");
+  const [standing, setStanding] = useState<keyof typeof STANDING>("middel");
+  const [hydrated, setHydrated] = useState(false);
+
+  // Udkast gemmes i browseren, så det ikke går tabt
+  const storageKey = `tend-rotation-draft-${farmId}`;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.use) setUse(prev => ({ ...prev, ...d.use }));
+        if (d.flocks) setFlockState(prev => prev.map(p => ({ ...p, ...(d.flocks[p.id] ?? {}) })));
+        if (d.productivity) setProductivity(d.productivity);
+        if (d.standing) setStanding(d.standing);
+        if (d.year) setYear(d.year);
+      }
+    } catch { /* ignorer */ }
+    setHydrated(true);
+  }, [storageKey]);
+  useEffect(() => {
+    if (!hydrated) return;
+    const f: Record<string, Partial<FlockState>> = {};
+    for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, startFieldId: s.startFieldId };
+    try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year })); } catch { /* ignorer */ }
+  }, [hydrated, storageKey, use, flockState, productivity, standing, year]);
+
+  const input = useMemo(() => {
+    const fieldInputs: FieldInput[] = fields.map(f => ({ id: f.id, name: f.name, areaHa: f.areaHa, useHa: Math.min(f.areaHa, use[f.id] ?? 0), sections: f.sections }));
+    const flockInputs: FlockInput[] = flockState.filter(f => f.count > 0 || f.changes.length > 0).map(f => ({
+      id: f.id, name: f.name, species: f.species, count: f.count, changes: f.changes.filter(c => c.date && c.delta),
+      startFieldId: f.startFieldId, startSectionId: f.startSectionId, startSince: f.startSince,
+      locks: f.locks.filter(l => l.date && l.fieldId), allowedFieldIds: f.allowed,
+      chickenMode: f.mode, followsFlockId: f.follows,
+    }));
+    return {
+      fields: fieldInputs, flocks: flockInputs, startDate: today, endDate: `${year}-12-31`,
+      settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing] },
+    };
+  }, [fields, flockState, use, year, today, productivity, standing]);
+
+  const result = useMemo(() => (step === "plan" ? planGrazing(input) : null), [step, input]);
+  const suggestions = useMemo(() => (result ? suggest(input, result) : []), [result, input]);
+
+  const usedHa = fields.reduce((s, f) => s + Math.min(f.areaHa, use[f.id] ?? 0), 0);
+  const usedFields = fields.filter(f => (use[f.id] ?? 0) > 0);
+  const nanimals = flockState.filter(f => f.species !== "chickens").reduce((s, f) => s + f.count, 0);
+  const canPlan = usedHa > 0 && flockState.some(f => f.count > 0);
+
+  function patchFlock(id: string, patch: Partial<FlockState>) {
+    setFlockState(prev => prev.map(f => (f.id === id ? { ...f, ...patch } : f)));
+  }
+
+  // ── Trin 1: hvad har jeg ───────────────────────────────────────
+  if (step === "input" || !result) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-earth-300">Plan for</label>
+          <select className="input text-sm w-28" value={year} onChange={e => setYear(Number(e.target.value))}>
+            {[thisYear, thisYear + 1].map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <span className="text-xs text-earth-500">fra i dag til 31. december</span>
+        </div>
+
+        {/* Marker */}
+        <section className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+          <div>
+            <p className="text-sm font-semibold text-earth-100">Hvilken jord må dyrene bruge?</p>
+            <p className="text-[11px] text-earth-400 mt-0.5">{usedHa.toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha valgt. Tag en mark fra, hvis der er bede eller afgrøder, eller en del af den.</p>
+          </div>
+          {fields.length === 0 && <p className="text-xs text-earth-500">Du har ingen marker endnu. Opret dem under Jordbrug › Marker.</p>}
+          <div className="space-y-2">
+            {fields.map(f => {
+              const ha = Math.min(f.areaHa, use[f.id] ?? 0);
+              const on = ha > 0;
+              return (
+                <div key={f.id} className="rounded-xl px-3 py-2.5" style={{ background: on ? "rgba(163,230,53,0.06)" : "rgba(255,255,255,0.03)" }}>
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" checked={on} onChange={e => setUse(u => ({ ...u, [f.id]: e.target.checked ? f.areaHa : 0 }))} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm text-earth-100">{f.name}</span>
+                      <span className="block text-[11px] text-earth-400">{f.areaHa.toLocaleString("da-DK")} ha{f.sections.length > 0 ? ` · ${f.sections.length} sektioner findes` : ""}</span>
+                    </span>
+                    {on && <span className="text-xs text-earth-300">{ha.toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha</span>}
+                  </label>
+                  {on && f.areaHa > 0.3 && f.sections.length === 0 && (
+                    <input type="range" min={Math.round(f.areaHa * 10) / 10 * 0.1} max={f.areaHa} step={0.05} value={ha}
+                      onChange={e => setUse(u => ({ ...u, [f.id]: Number(e.target.value) }))} className="w-full mt-2" aria-label="Hvor meget af marken" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Flokke */}
+        <section className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+          <div>
+            <p className="text-sm font-semibold text-earth-100">Hvilke dyr har du?</p>
+            <p className="text-[11px] text-earth-400 mt-0.5">Antal i dag. Ændringer hen over året lægger du ind under hver flok.</p>
+          </div>
+          {flockState.length === 0 && <p className="text-xs text-earth-500">Du har ingen flokke endnu. Opret dem under Dyr › Flokke.</p>}
+          {flockState.map(f => (
+            <FlockEditor key={f.id} f={f} fields={usedFields} others={flockState.filter(o => o.id !== f.id && o.species !== "chickens")}
+              onChange={p => patchFlock(f.id, p)} today={today} />
+          ))}
+        </section>
+
+        {/* Avanceret */}
+        <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+          <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
+            <span className="text-sm font-semibold text-earth-100">Græsset på din jord</span>
+            <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+          </summary>
+          <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
+            <p className="text-[11px] text-earth-400">Standardtal for dansk græs. Rette dem, hvis du ved, at din jord gror hurtigere eller langsommere.</p>
+            <div>
+              <label className="label text-[10px]">Hvor godt gror græsset?</label>
+              <div className="flex gap-1 mt-1">
+                {(Object.keys(LEVEL) as (keyof typeof LEVEL)[]).map(k => <Pill key={k} on={productivity === k} onClick={() => setProductivity(k)}>{k}</Pill>)}
+              </div>
+            </div>
+            <div>
+              <label className="label text-[10px]">Hvor meget græs er der nu?</label>
+              <div className="flex gap-1 mt-1">
+                {(Object.keys(STANDING) as (keyof typeof STANDING)[]).map(k => <Pill key={k} on={standing === k} onClick={() => setStanding(k)}>{k}</Pill>)}
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <button type="button" disabled={!canPlan} onClick={() => setStep("plan")} className="w-full btn-primary text-sm py-3 disabled:opacity-40">
+          Lav plan for {year}
+        </button>
+        {!canPlan && <p className="text-[11px] text-earth-500 text-center">Vælg mindst én mark og en flok med dyr.</p>}
+      </div>
+    );
+  }
+
+  // ── Trin 2: planen ─────────────────────────────────────────────
+  const r = result;
+  const maxBar = Math.max(1, ...r.months.map(m => m.demandKg));
+  const flockById = new Map(flockState.map(f => [f.id, f]));
+  const secLabel = new Map(r.sections.map(s => [s.key, s]));
+  const hayPct = r.totalDemandKg > 0 ? Math.round((r.totalHayKg / r.totalDemandKg) * 100) : 0;
+
+  return (
+    <div className="space-y-4">
+      <button type="button" onClick={() => setStep("input")} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm"
+        style={{ background: "rgba(255,255,255,0.05)", color: "var(--text-muted)" }}>
+        <RotateCcw size={14} /> Ret og regn igen
+      </button>
+
+      {/* Overblik */}
+      <div className="grid grid-cols-2 gap-2">
+        <Tile label="Tilskudsfoder" value={r.totalHayKg < 20 ? "Ingen" : `ca. ${r.hayBales} baller`} sub={r.totalHayKg < 20 ? "græsset rækker" : `${hayPct} % af dyrenes behov`} warn={hayPct > 15} />
+        <Tile label="Græs bruges" value={`${Math.round(r.utilization * 100)} %`} sub="af det, der gror" warn={false} />
+        <Tile label="Flytninger" value={`${r.moves}`} sub={`${r.sections.length} sektioner à ca. ${r.sectionHa.toLocaleString("da-DK")} ha`} warn={false} />
+        <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub="på en sektion der ikke er hvilet nok" warn={r.shortDays > 0} />
+      </div>
+
+      {r.warnings.map((w, i) => <p key={i} className="text-xs flex gap-1.5" style={{ color: "#fbbf24" }}><AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />{w}</p>)}
+
+      {/* Forslag */}
+      {suggestions.length > 0 && (
+        <section className="rounded-2xl p-4 space-y-3" style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)" }}>
+          <p className="text-xs font-semibold uppercase tracking-widest flex items-center gap-1.5" style={{ color: "#fbbf24" }}><Lightbulb size={13} /> Hvad kan forbedres</p>
+          {suggestions.map((s, i) => (
+            <div key={i}>
+              <p className="text-sm text-earth-100">{s.title}</p>
+              <p className="text-[12px] text-earth-300 leading-snug mt-0.5">{s.detail}</p>
+            </div>
+          ))}
+          <p className="text-[11px] text-earth-500">Tryk "Ret og regn igen" for at prøve en ændring.</p>
+        </section>
+      )}
+
+      {/* Måned for måned */}
+      <section className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <p className="text-sm font-semibold text-earth-100">Græs og foder måned for måned</p>
+        <div className="flex items-end gap-1 h-28 mt-3">
+          {r.months.map(m => {
+            const gh = (m.grassKg / maxBar) * 100, hh = (m.hayKg / maxBar) * 100;
+            return (
+              <div key={`${m.year}-${m.month}`} className="flex-1 min-w-0 flex flex-col items-center gap-1">
+                <div className="w-full flex flex-col-reverse h-24 rounded-sm overflow-hidden" style={{ background: "rgba(255,255,255,0.04)" }}
+                  title={`${MONTHS[m.month]}: græs ${fmtNum(m.grassKg)} kg · hø ${fmtNum(m.hayKg)} kg tørstof`}>
+                  <div style={{ height: `${gh}%`, background: "#a3e635" }} />
+                  <div style={{ height: `${hh}%`, background: "#fbbf24" }} />
+                </div>
+                <span className="text-[8px] text-earth-500">{SHORT[m.month]}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[10px] text-earth-500 mt-2"><span style={{ color: "#a3e635" }}>Grøn</span> = græs dyrene æder · <span style={{ color: "#fbbf24" }}>gul</span> = tilskudsfoder (hø) · søjlens højde = dyrenes behov</p>
+      </section>
+
+      {/* Plan pr. flok */}
+      <section className="space-y-2">
+        <p className="text-sm font-semibold text-earth-100 px-1">Flytteplan</p>
+        {input.flocks.map(f => (
+          <FlockPlan key={f.id} name={f.name} species={f.species} stays={r.stays.filter(s => s.flockId === f.id)} secLabel={secLabel}
+            locked={flockById.get(f.id)?.locks.length ? true : false} />
+        ))}
+      </section>
+
+      <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
+          <span className="text-sm font-semibold text-earth-100">Sektioner ({r.sections.length})</span>
+          <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+        </summary>
+        <div className="px-4 pb-4 border-t border-white/5 pt-3 space-y-1">
+          {usedFields.map(f => {
+            const secs = r.sections.filter(s => s.fieldId === f.id);
+            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {secs.length} {secs.length === 1 ? "sektion" : "sektioner"} à ca. {(secs[0]?.ha ?? 0).toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha</p>;
+          })}
+          <p className="text-[11px] text-earth-500 pt-1">Størrelsen er valgt, så der er mest muligt græs, færrest mulige flytninger og nok hvile.</p>
+        </div>
+      </details>
+
+      <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
+          <span className="text-sm font-semibold text-earth-100">Hvad planen bygger på</span>
+          <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+        </summary>
+        <ul className="px-4 pb-4 border-t border-white/5 pt-3 space-y-1.5 text-[12px] text-earth-300 list-disc list-inside">
+          <li>Korte ophold (højst 3 dage i vækstsæsonen, 6 om vinteren) og lang hvile: 30 dage om sommeren, 45–55 om foråret og efteråret.</li>
+          <li>Dyrene lader en del af græsset stå (ca. 4 cm), så planterne kan vokse hurtigt igen.</li>
+          <li>Dyrene går ude hele året. Når der ikke er græs nok, regner planen med tilskudsfoder.</li>
+          <li>Høns følger 3 dage efter fårene og spreder møddingen, eller de har deres egen plan.</li>
+          <li>Græsvæksten er et dansk gennemsnit ({productivity} fertilitet). Din egen jord og vejret afgør, så ret planen til, når du ser græsset.</li>
+        </ul>
+      </details>
+
+      <p className="text-[11px] text-earth-500 text-center px-4">
+        Næste skridt, at gemme planen som sektioner og flytninger i kalenderen, kommer efter du har prøvet planlægningen.
+      </p>
+    </div>
+  );
+}
+
+function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="flex-1 py-1.5 rounded-lg text-xs capitalize"
+      style={{ background: on ? "var(--clay, #c4622a)" : "var(--surface-raised)", color: on ? "#fff" : "var(--text-muted)" }}>{children}</button>
+  );
+}
+
+function Tile({ label, value, sub, warn }: { label: string; value: string; sub: string; warn: boolean }) {
+  return (
+    <div className="rounded-xl p-3" style={{ background: warn ? "rgba(251,191,36,0.08)" : "rgba(163,230,53,0.07)" }}>
+      <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: warn ? "#fbbf24" : "#a3e635" }}>{label}</p>
+      <p className="text-lg font-bold text-earth-50 leading-tight mt-0.5">{value}</p>
+      <p className="text-[10px] text-earth-400 mt-0.5">{sub}</p>
+    </div>
+  );
+}
+
+function FlockPlan({ name, species, stays, secLabel }: { name: string; species: Species; stays: Stay[]; secLabel: Map<string, { label: string; fieldName: string }>; locked: boolean }) {
+  const byMonth = new Map<string, Stay[]>();
+  for (const s of stays) { const k = s.from.slice(0, 7); byMonth.set(k, [...(byMonth.get(k) ?? []), s]); }
+  const first = stays[0], now = first ? `${secLabel.get(first.sectionKey)?.label ?? ""}` : "";
+  return (
+    <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      <summary className="list-none cursor-pointer px-4 py-3 select-none">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-earth-100">{name} <span className="font-normal text-earth-400">· {SPECIES_LABEL[species]}</span></span>
+          <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+        </div>
+        <p className="text-[11px] text-earth-400 mt-0.5">{stays.length} ophold{first ? ` · starter på ${now}` : ""}</p>
+      </summary>
+      <div className="border-t border-white/5 divide-y divide-white/5">
+        {[...byMonth.entries()].map(([k, list]) => {
+          const [y, m] = k.split("-").map(Number);
+          return (
+            <details key={k} className="group/m">
+              <summary className="list-none cursor-pointer px-4 py-2 flex items-center justify-between select-none">
+                <span className="text-[12px] text-earth-200 capitalize">{MONTHS[m - 1]} {y}</span>
+                <span className="text-[11px] text-earth-500">{list.length} ophold</span>
+              </summary>
+              <div className="px-4 pb-2 space-y-1">
+                {list.map((s, i) => (
+                  <p key={i} className="text-[11px] text-earth-300 leading-snug">
+                    <span className="text-earth-100">{fmtDay(s.from)}{s.days > 1 ? `–${fmtDay(s.to)}` : ""}</span>
+                    {" · "}{secLabel.get(s.sectionKey)?.label}
+                    {s.count > 0 && <span className="text-earth-500"> · {s.count} dyr</span>}
+                    {s.locked && <span style={{ color: "#a3e635" }}> · aftalt flytning</span>}
+                    {s.short && <span style={{ color: "#fbbf24" }}> · for kort hvile</span>}
+                    {s.deficitKg > 5 && <span style={{ color: "#fbbf24" }}> · tilskudsfoder</span>}
+                  </p>
+                ))}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+function FlockEditor({ f, fields, others, onChange, today }: { f: FlockState; fields: FieldRow[]; others: FlockState[]; onChange: (p: Partial<FlockState>) => void; today: string }) {
+  const chickens = f.species === "chickens";
+  const field = fields.find(x => x.id === f.startFieldId);
+  return (
+    <details className="group rounded-xl" style={{ background: "rgba(255,255,255,0.03)" }}>
+      <summary className="list-none cursor-pointer px-3 py-2.5 flex items-center justify-between select-none gap-2">
+        <span className="min-w-0">
+          <span className="block text-sm text-earth-100">{f.name} <span className="text-earth-400 font-normal">· {SPECIES_LABEL[f.species]}</span></span>
+          <span className="block text-[11px] text-earth-400">{f.count} dyr{field ? ` · går nu på ${field.name}` : ""}{f.changes.length > 0 ? ` · ${f.changes.length} ændringer` : ""}{f.locks.length > 0 ? ` · ${f.locks.length} aftalte flytninger` : ""}</span>
+        </span>
+        <span className="text-xs text-earth-400 flex-shrink-0"><span className="group-open:hidden">Ret ›</span><span className="hidden group-open:inline">Luk ‹</span></span>
+      </summary>
+      <div className="px-3 pb-3 space-y-3 border-t border-white/5 pt-3">
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="label text-[10px]">Antal i dag</label>
+            <input type="number" min="0" className="input w-full mt-0.5 text-sm" value={f.count} onChange={e => onChange({ count: Number(e.target.value) })} />
+          </div>
+          <div>
+            <label className="label text-[10px]">Går nu på</label>
+            <select className="input w-full mt-0.5 text-sm" value={f.startFieldId ?? ""} onChange={e => onChange({ startFieldId: e.target.value || null, startSectionId: null })}>
+              <option value="">Planen vælger</option>
+              {fields.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {chickens && (
+          <div className="space-y-2">
+            <label className="label text-[10px]">Sådan går høns</label>
+            <div className="flex gap-1">
+              <Pill on={f.mode === "følger"} onClick={() => onChange({ mode: "følger" })}>Følger efter fårene</Pill>
+              <Pill on={f.mode === "egen"} onClick={() => onChange({ mode: "egen" })}>Egen plan</Pill>
+            </div>
+            {f.mode === "følger" && others.length > 1 && (
+              <select className="input w-full text-sm" value={f.follows ?? ""} onChange={e => onChange({ follows: e.target.value || null })}>
+                <option value="">Den første flok</option>
+                {others.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
+
+        {/* Marker flokken må bruge */}
+        {fields.length > 1 && (
+          <div>
+            <label className="label text-[10px]">Marker denne flok må bruge {f.allowed.length === 0 && <span className="text-earth-500">(alle)</span>}</label>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              {fields.map(x => {
+                const on = f.allowed.length === 0 || f.allowed.includes(x.id);
+                return (
+                  <button key={x.id} type="button" className="px-2.5 py-1 rounded-lg text-xs"
+                    style={{ background: on ? "rgba(163,230,53,0.15)" : "var(--surface-raised)", color: on ? "#a3e635" : "var(--text-muted)" }}
+                    onClick={() => {
+                      const all = fields.map(y => y.id);
+                      const cur = f.allowed.length === 0 ? all : f.allowed;
+                      const next = cur.includes(x.id) ? cur.filter(i => i !== x.id) : [...cur, x.id];
+                      onChange({ allowed: next.length === all.length || next.length === 0 ? [] : next });
+                    }}>{x.name}</button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Aftalte flytninger */}
+        <div>
+          <label className="label text-[10px]">Allerede aftalte flytninger</label>
+          {f.locks.map((l, i) => (
+            <div key={i} className="flex gap-1.5 mt-1">
+              <input type="date" className="input flex-1 text-xs" value={l.date} min={today}
+                onChange={e => onChange({ locks: f.locks.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} />
+              <select className="input flex-1 text-xs" value={l.fieldId} onChange={e => onChange({ locks: f.locks.map((x, j) => (j === i ? { ...x, fieldId: e.target.value } : x)) })}>
+                <option value="">Til mark…</option>
+                {fields.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              <button type="button" aria-label="Fjern" onClick={() => onChange({ locks: f.locks.filter((_, j) => j !== i) })}><X size={14} className="text-earth-500" /></button>
+            </div>
+          ))}
+          <button type="button" className="mt-1.5 text-xs text-earth-300 flex items-center gap-1"
+            onClick={() => onChange({ locks: [...f.locks, { date: today, fieldId: fields[0]?.id ?? "" }] })}><Plus size={12} /> Tilføj flytning</button>
+          <p className="text-[10px] text-earth-500 mt-1">Fx "den 20. september flyttes flokken til Klintegården Vest". Indtil da bliver den på nuværende mark.</p>
+        </div>
+
+        {/* Ændringer i antal */}
+        <div>
+          <label className="label text-[10px]">Ændringer i antal hen over året</label>
+          {f.changes.map((c, i) => (
+            <div key={i} className="flex gap-1.5 mt-1">
+              <input type="date" className="input flex-1 text-xs" value={c.date} onChange={e => onChange({ changes: f.changes.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} />
+              <select className="input w-24 text-xs" value={c.kind} onChange={e => {
+                const kind = e.target.value as ChangeKind;
+                onChange({ changes: f.changes.map((x, j) => (j === i ? { ...x, kind, delta: (kind === "slagtet" || kind === "død") ? -Math.abs(x.delta || 1) : Math.abs(x.delta || 1) } : x)) });
+              }}>
+                {(Object.keys(KIND_LABEL) as ChangeKind[]).map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+              </select>
+              <input type="number" className="input w-16 text-xs" value={Math.abs(c.delta)} min="0"
+                onChange={e => {
+                  const n = Math.abs(Number(e.target.value));
+                  onChange({ changes: f.changes.map((x, j) => (j === i ? { ...x, delta: (x.kind === "slagtet" || x.kind === "død") ? -n : n } : x)) });
+                }} />
+              <button type="button" aria-label="Fjern" onClick={() => onChange({ changes: f.changes.filter((_, j) => j !== i) })}><X size={14} className="text-earth-500" /></button>
+            </div>
+          ))}
+          <button type="button" className="mt-1.5 text-xs text-earth-300 flex items-center gap-1"
+            onClick={() => onChange({ changes: [...f.changes, { date: today, delta: 1, kind: chickens ? "købt" : "lam" }] })}><Plus size={12} /> Tilføj ændring</button>
+        </div>
+      </div>
+    </details>
+  );
+}

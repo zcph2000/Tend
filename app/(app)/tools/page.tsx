@@ -71,8 +71,8 @@ const tools: { href: string; Icon: LucideIcon; label: string; description: strin
   {
     href: "/tools/rotation-planner",
     Icon: RefreshCw,
-    label: "Rotationsplanlægger",
-    description: "Beregn sektionsstørrelse, tæthed og hvileperiode ud fra flokstørrelse og areal.",
+    label: "Rotationsplan",
+    description: "Få en plan for hele året: hvor dyrene skal gå hvornår, og hvad der kan forbedres.",
     ready: true,
   },
   {
