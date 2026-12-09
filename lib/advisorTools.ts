@@ -85,7 +85,7 @@ async function loadBeds(ctx: ToolCtx) {
   const { data } = await ctx.supabase
     .from("beds")
     .select(`id, name, length_m, width_m, location_type, bed_sections ( name ),
-             bed_plantings ( id, variety_id, zone_length_m, bed_offset_m, status, crop_name, variety, sowed_at, transplanted_at, expected_harvest_at, season )`)
+             bed_plantings ( id, variety_id, zone_length_m, bed_offset_m, status, crop_name, variety, sowed_at, transplanted_at, expected_harvest_at, season, is_perennial )`)
     .eq("farm_id", ctx.farmId)
     .order("created_at");
   return (data as unknown as (BedOption & { bed_plantings: (BedOption["bed_plantings"][number] & { id: string; variety_id: string | null })[] })[]) ?? [];

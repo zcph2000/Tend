@@ -7,6 +7,7 @@ export type TimedPlanting = {
   expected_harvest_at?: string | null;
   expected_harvest_end_at?: string | null;
   harvested_at?: string | null;
+  is_perennial?: boolean | null;
 };
 
 /** Antal dage høsten antages at vare, når sidste høstdag ikke er kendt */
@@ -23,6 +24,7 @@ function addDays(date: string, days: number): string {
  */
 export function plantingSpan(p: TimedPlanting): { start: string | null; end: string | null } {
   const start = (p.transplanted_at ?? p.sowed_at ?? null)?.slice(0, 10) ?? null;
+  if (p.is_perennial) return { start, end: null }; // flerårig: står der, til den fjernes
   const harvestStart = p.expected_harvest_at?.slice(0, 10) ?? null;
   const end = p.expected_harvest_end_at?.slice(0, 10)
     ?? (harvestStart ? addDays(harvestStart, DEFAULT_HARVEST_DAYS) : null);

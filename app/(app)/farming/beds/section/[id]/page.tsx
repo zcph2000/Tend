@@ -59,7 +59,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
 
-  const plantingSelect = `id, crop_name, variety, status, expected_harvest_at, expected_harvest_end_at, sowed_at, transplanted_at`;
+  const plantingSelect = `id, crop_name, variety, status, expected_harvest_at, expected_harvest_end_at, sowed_at, transplanted_at, is_perennial`;
   const bedSelect = `id, name, length_m, width_m, area_m2, orientation_degrees, has_drip_irrigation, status, bed_plantings (${plantingSelect})`;
 
   const { data: section } = await supabase

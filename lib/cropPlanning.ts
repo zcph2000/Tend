@@ -32,6 +32,8 @@ export type BedPlanting = {
   transplanted_at?: string | null;
   expected_harvest_at?: string | null;
   season?: number | null;
+  /** Flerårig (asparges, rosmarin ...): står i bedet år efter år, til den fjernes eller slettes */
+  is_perennial?: boolean | null;
 };
 
 export type BedOption = {

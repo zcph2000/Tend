@@ -17,7 +17,7 @@ export default async function FrugtplantagePage() {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: farm } = await supabase.from("farms").select("id, lat, lng").eq("user_id", user!.id).single();
 
-  const [{ data: plants }, { data: varieties }, { data: fieldRows }] = await Promise.all([
+  const [{ data: plants }, { data: varieties }, { data: fieldRows }, { data: bedPerennials }] = await Promise.all([
     farm
       ? supabase.from("fruit_plants").select("*").eq("farm_id", farm.id).order("plant_type").order("name")
       : Promise.resolve({ data: [] as any[] }),
@@ -26,7 +26,13 @@ export default async function FrugtplantagePage() {
       .select("id, name, crop_species(name_da, crop_families(name_da))")
       .order("name"),
     farm ? supabase.from("fields").select("id, name, geojson").eq("farm_id", farm.id).order("name") : Promise.resolve({ data: [] as any[] }),
+    // Flerårige i bede (asparges, rosmarin ...) — tomt, hvis migreringen endnu ikke er kørt
+    farm
+      ? supabase.from("bed_plantings").select("id, crop_name, variety, quantity_plants, transplanted_at, sowed_at, status, bed_id, beds ( name, bed_sections ( name ) )")
+          .eq("farm_id", farm.id).eq("is_perennial", true).not("status", "in", "(fjernet,høstet)").order("crop_name")
+      : Promise.resolve({ data: [] as any[] }),
   ]);
+  const bedRows = (bedPerennials ?? []) as any[];
 
   const fields = (fieldRows ?? []).map((f: any) => ({ id: f.id as string, name: f.name as string, ring: outerRingOf(f.geojson) }));
   const fieldName = new Map(fields.map(f => [f.id, f.name]));
@@ -120,7 +126,28 @@ export default async function FrugtplantagePage() {
         </div>
       ))}
 
-      {(plants ?? []).length === 0 && (
+      {bedRows.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-earth-400 uppercase tracking-wide mb-2">Flerårige i bede</p>
+          <div className="space-y-2">
+            {bedRows.map(b => (
+              <Link key={b.id} href={`/farming/beds/${b.bed_id}`} className="card py-3 block hover:brightness-110 transition-all">
+                <p className="font-medium text-earth-100">
+                  {b.crop_name}{b.variety ? <span className="text-earth-400 font-normal"> · {b.variety}</span> : null}
+                </p>
+                <div className="flex flex-wrap gap-3 mt-1 text-xs text-earth-400">
+                  <span>{b.beds?.bed_sections?.name && !String(b.beds?.name ?? "").toLowerCase().startsWith(b.beds.bed_sections.name.toLowerCase()) ? `${b.beds.bed_sections.name} · ` : ""}{b.beds?.name}</span>
+                  {b.quantity_plants && <span>{b.quantity_plants} stk</span>}
+                  {(b.transplanted_at ?? b.sowed_at) && <span>Plantet {String(b.transplanted_at ?? b.sowed_at).slice(0, 4)}</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+          <p className="text-[11px] text-earth-500 mt-2">Bedene står som optaget i sæsonplanen. Sæt planten til Fjernet eller slet den på bedet, når den ikke giver mere.</p>
+        </div>
+      )}
+
+      {(plants ?? []).length === 0 && bedRows.length === 0 && (
         <div className="card flex flex-col items-center py-10 gap-3 text-center">
           <Apple size={32} className="text-earth-500" />
           <div>

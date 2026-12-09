@@ -118,6 +118,7 @@ export default function PlantingCard({
             </button>
             <div className="flex flex-col items-end gap-1">
               <PlantingStatusBadge status={planting.status} />
+              {planting.is_perennial && <span className="text-[10px] px-1.5 py-0.5 rounded font-medium" style={{ background: "rgba(250,204,21,0.12)", color: "#facc15" }}>Flerårig</span>}
             </div>
           </div>
         </div>

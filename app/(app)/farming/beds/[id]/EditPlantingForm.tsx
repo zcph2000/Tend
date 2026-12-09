@@ -25,6 +25,7 @@ export type PlantingForEdit = {
   bed_offset_m: number | null;
   zone_length_m: number | null;
   notes: string | null;
+  is_perennial?: boolean | null;
 };
 
 function openPicker(e: React.MouseEvent<HTMLInputElement>) {
@@ -70,6 +71,7 @@ export default function EditPlantingForm({
   const [offsetM, setOffsetM] = useState(planting.bed_offset_m ?? 0);
   const [zoneLengthM, setZoneLengthM] = useState(planting.zone_length_m ?? bedLengthM);
   const [notes, setNotes] = useState(planting.notes ?? "");
+  const [perennial, setPerennial] = useState(!!planting.is_perennial);
 
   // Ledige intervaller — ekskl. de andre zoner (men IKKE denne planting selv)
   const freeIntervals = useMemo(() => {
@@ -125,6 +127,7 @@ export default function EditPlantingForm({
       bed_offset_m: offsetM,
       zone_length_m: Math.min(zoneLengthM, bedLengthM),
       notes: notes || null,
+      ...(perennial !== !!planting.is_perennial ? { is_perennial: perennial } : {}),
     }).eq("id", planting.id);
     setSaving(false);
     onClose();
@@ -166,6 +169,12 @@ export default function EditPlantingForm({
           <option value="fjernet">Fjernet</option>
         </select>
       </div>
+
+      {/* Flerårig */}
+      <label className="flex items-start gap-2 text-xs text-earth-300 cursor-pointer">
+        <input type="checkbox" className="mt-0.5" checked={perennial} onChange={e => setPerennial(e.target.checked)} />
+        <span>Flerårig, står i bedet år efter år<span className="block text-[10px] text-earth-500">Bedets plads er optaget i sæsonplanen, til du sætter den til Fjernet eller sletter den.</span></span>
+      </label>
 
       {/* Metode */}
       <div>

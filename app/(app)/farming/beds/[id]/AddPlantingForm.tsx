@@ -26,6 +26,7 @@ type VarietyOption = {
   yield_kg_per_sqm_max: number | null;
   crop_species: {
     name_da: string;
+    plant_type?: string | null;
     crop_families: { name_da: string } | null;
   } | null;
 };
@@ -123,6 +124,7 @@ export default function AddPlantingForm({
   const [harvestOverride, setHarvestOverride] = useState(false);
   const [status, setStatus] = useState("planlagt");
   const [notes, setNotes] = useState("");
+  const [perennial, setPerennial] = useState(false);
 
   // Spacing + zone
   const [rowSpacing, setRowSpacing] = useState("");
@@ -188,6 +190,7 @@ export default function AddPlantingForm({
     setVarietyName(v.name);
     setQuery(`${v.crop_species?.name_da ?? ""} · ${v.name}`);
     setShowDropdown(false);
+    setPerennial(v.crop_species?.plant_type === "flerårig");
     if (v.row_spacing_cm) setRowSpacing(String(v.row_spacing_cm));
     if (v.plant_spacing_cm) setPlantSpacing(String(v.plant_spacing_cm));
     const f = v.crop_species?.crop_families?.name_da ?? null;
@@ -256,7 +259,7 @@ export default function AddPlantingForm({
     setQuery(""); setSelectedVariety(null); setCropName(""); setVarietyName("");
     setMethod("udplantet_eget"); setSowDate(""); setTransplantDate("");
     setPlantAgeWeeks(""); setExpectedHarvest(""); setHarvestOverride(false);
-    setStatus("planlagt"); setNotes("");
+    setStatus("planlagt"); setNotes(""); setPerennial(false);
     setRowSpacing(""); setPlantSpacing("");
     setOffsetM(firstFreeOffset(existingZones, bedLengthM));
     setZoneLengthM(bedLengthM);
@@ -296,6 +299,7 @@ export default function AddPlantingForm({
       status,
       season,
       notes: notes || null,
+      ...(perennial ? { is_perennial: true } : {}),
     }).select("id").single();
 
     // Kun fremtidige/igangværende plantninger skal have opgaver — en plantning
@@ -690,6 +694,11 @@ export default function AddPlantingForm({
           <option value="høstet">Høstet</option>
         </select>
       </div>
+
+      <label className="flex items-start gap-2 text-sm text-earth-300 cursor-pointer">
+        <input type="checkbox" className="mt-1" checked={perennial} onChange={e => setPerennial(e.target.checked)} />
+        <span>Flerårig, står i bedet år efter år<span className="block text-[11px] text-earth-500">Fx asparges, rosmarin, flerårig kål. Bedets plads er optaget i sæsonplanen, til du sletter den.</span></span>
+      </label>
 
       <div>
         <label className="label">Noter</label>

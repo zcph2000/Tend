@@ -17,7 +17,10 @@ export function toPlanBeds(beds: BedOption[], year: number, includeExisting: boo
           if (p.status === "fjernet" || p.status === "høstet") continue;
           const startDate = p.transplanted_at ?? p.sowed_at ?? null;
           let from: number, to: number;
-          if (startDate) {
+          if (p.is_perennial) {
+            // Flerårig: står der hele året fra den er plantet (eller altid, hvis den allerede stod der før planlægningsåret)
+            from = startDate ? Math.max(-12, dateToWeek(year, startDate)) : -12; to = 60;
+          } else if (startDate) {
             from = dateToWeek(year, startDate);
             to = p.expected_harvest_at ? dateToWeek(year, p.expected_harvest_at) + 4 : from + 20;
           } else if (p.season === year) {
