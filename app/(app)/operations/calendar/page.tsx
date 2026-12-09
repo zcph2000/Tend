@@ -54,13 +54,13 @@ function mergeRanges(ranges: CalEvent[]): CalEvent[] {
   const out: CalEvent[] = [];
   for (const e of ranges) {
     if (e.farmTaskId && e.info && e.taskType && e.bedPlantingId) {
-      const key = `${groupKind(e.taskType, e.info.method)}|${toISODate(e.date)}|${e.endDate ? toISODate(e.endDate) : ""}`;
+      const key = `${groupKind(e.taskType, e.info.method, e.label)}|${toISODate(e.date)}|${e.endDate ? toISODate(e.endDate) : ""}`;
       buckets.set(key, [...(buckets.get(key) ?? []), e]);
     } else out.push(e);
   }
   for (const list of buckets.values()) {
     if (list.length < 2) { out.push(...list); continue; }
-    const kind = groupKind(list[0].taskType as string, list[0].info!.method);
+    const kind = groupKind(list[0].taskType as string, list[0].info!.method, list[0].label);
     const crops = [...new Set(list.map((e) => e.info!.crop.toLowerCase()))];
     out.push({ ...list[0], farmTaskId: undefined, bedPlantingId: null, info: undefined,
       label: `${kind}: ${crops.slice(0, 3).join(", ")}${crops.length > 3 ? ` +${crops.length - 3}` : ""}` });

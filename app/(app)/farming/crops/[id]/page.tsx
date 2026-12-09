@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
+import CareStepsEditor, { type StepRow } from "./CareStepsEditor";
 import {
   Sun, Droplets, Thermometer, Leaf, Calendar, Ruler,
   Wind, ArrowUpDown, FlaskConical, Info, CircleAlert, Bird, ExternalLink
@@ -53,6 +54,16 @@ export default async function AfgrodePage({ params }: { params: Promise<{ id: st
     .single();
 
   if (!v) notFound();
+
+  // Dyrkningsopgaver (trin pr. art/sort) og gårdens egen note — tabellerne findes først efter migreringen
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: farm } = user ? await supabase.from("farms").select("id").eq("user_id", user.id).maybeSingle() : { data: null };
+  const speciesId = (v.species_id as string | null) ?? null;
+  const stepFilter = speciesId ? `species_id.eq.${speciesId},variety_id.eq.${id}` : `variety_id.eq.${id}`;
+  const [{ data: stepRows }, { data: noteRow }] = await Promise.all([
+    supabase.from("crop_care_steps").select("*").or(stepFilter).order("sort_order"),
+    farm ? supabase.from("variety_farm_notes").select("notes").eq("farm_id", farm.id).eq("variety_id", id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
 
   const species = v.crop_species as any;
   const family = species?.crop_families as any;
@@ -257,6 +268,11 @@ export default async function AfgrodePage({ params }: { params: Promise<{ id: st
             </div>
           )}
         </Section>
+      )}
+
+      {farm && (
+        <CareStepsEditor varietyId={id} speciesId={speciesId} speciesName={species?.name_da ?? v.name} farmId={farm.id}
+          steps={((stepRows ?? []) as unknown as StepRow[])} farmNote={(noteRow as { notes?: string | null } | null)?.notes ?? ""} />
       )}
 
       {/* Udbytte og økonomi */}

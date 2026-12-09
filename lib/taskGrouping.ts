@@ -52,7 +52,9 @@ export function fmtLong(date: string): string {
   return `${d}. ${MONTHS[m - 1]}`;
 }
 
-export function groupKind(taskType: string, method: string | null): string {
+export function groupKind(taskType: string, method: string | null, title?: string): string {
+  // Plejeopgaver ("Knib toppen — Løvemund — Bed 4") samles pr. trin: overskriften er trinnets navn
+  if (taskType === "pleje" && title) return title.split(" — ")[0].trim();
   if (taskType === "udplantning") return "Udplant";
   if (taskType === "høst") return "Høst";
   return method === "direkte_sået" ? "Så direkte" : "Sæt til at spire";
@@ -117,14 +119,14 @@ export function buildTaskGroups(
     }
     const info = infos[t.id];
     if (!info || !t.bed_planting_id || !t.task_type) continue;
-    const kind = groupKind(t.task_type, info.method);
+    const kind = groupKind(t.task_type, info.method, t.title);
     const date = opts.dayKey ?? t.due_date;
     const key = `${kind}|${date}`;
     const g = buckets.get(key) ?? { key, kind, title: `${kind} ${fmtLong(date)}`, taskType: t.task_type, dueDate: date, dueDateEnd: null, items: [] };
     g.items.push({
       taskId: t.id, taskType: t.task_type, bedPlantingId: t.bed_planting_id, dueDate: t.due_date, dueDateEnd: t.due_date_end ?? null,
       estimatedMinutes: t.estimated_minutes, crop: info.crop, variety: info.variety, bedName: info.bedName, qty: info.qty,
-      text: info.text, method: info.method,
+      text: info.text || (t.task_type === "pleje" ? t.notes ?? "" : ""), method: info.method,
       link: t.task_type === "høst" ? { label: "Log den høstede mængde", href: `/operations/economy?planting=${t.bed_planting_id}` } : undefined,
     });
     buckets.set(key, g);

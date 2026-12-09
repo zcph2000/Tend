@@ -18,6 +18,8 @@ export type HowToPlanting = {
   /** Plantningens egen note og sortens plejenote fra kataloget — vises under så-/udplantning */
   notes?: string | null;
   varietyCare?: string | null;
+  /** Gårdens egen note til sorten (variety_farm_notes) */
+  farmVarietyNote?: string | null;
 };
 
 const num = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
@@ -27,6 +29,7 @@ const LOCATION: Record<string, string> = { polytunnel: "polytunnel", drivhus_opv
 function noteLines(p: HowToPlanting): string[] {
   const out: string[] = [];
   if (p.varietyCare) out.push(`Om sorten: ${p.varietyCare.length > 420 ? `${p.varietyCare.slice(0, 420).trimEnd()}…` : p.varietyCare}`);
+  if (p.farmVarietyNote) out.push(`Din note til sorten: ${p.farmVarietyNote}`);
   if (p.notes) out.push(`Din note: ${p.notes}`);
   return out;
 }
@@ -101,15 +104,17 @@ export async function fetchTaskInfos(
   supabase: Sb,
   tasks: { id: string; task_type?: string | null; bed_planting_id?: string | null }[],
 ): Promise<Record<string, TaskInfo>> {
-  const wanted = tasks.filter(t => t.bed_planting_id && (t.task_type === "udplantning" || t.task_type === "såning" || t.task_type === "høst"));
+  const wanted = tasks.filter(t => t.bed_planting_id && (t.task_type === "udplantning" || t.task_type === "såning" || t.task_type === "høst" || t.task_type === "pleje"));
   if (wanted.length === 0) return {};
   const ids = [...new Set(wanted.map(t => t.bed_planting_id as string))];
   const byId = new Map<string, HowToPlanting>();
+  const varietyOf = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 100) {
     const { data } = await supabase.from("bed_plantings")
-      .select("id, crop_name, variety, method, quantity_plants, row_spacing_cm, plant_spacing_cm, zone_length_m, bed_offset_m, notes, beds(name, width_m, length_m, location_type), crop_varieties(care_notes)")
+      .select("id, variety_id, crop_name, variety, method, quantity_plants, row_spacing_cm, plant_spacing_cm, zone_length_m, bed_offset_m, notes, beds(name, width_m, length_m, location_type), crop_varieties(care_notes)")
       .in("id", ids.slice(i, i + 100));
     for (const r of (data ?? []) as any[]) {
+      if (r.variety_id) varietyOf.set(r.id, r.variety_id);
       const bed = Array.isArray(r.beds) ? r.beds[0] : r.beds;
       byId.set(r.id, {
         crop_name: r.crop_name, variety: r.variety, method: r.method, quantity_plants: r.quantity_plants,
@@ -122,12 +127,20 @@ export async function fetchTaskInfos(
       });
     }
   }
+  // Gårdens egne noter til sorterne (tabellen findes først efter migreringen — fejl behandles som ingen)
+  const varietyIds = [...new Set(varietyOf.values())];
+  if (varietyIds.length > 0) {
+    const { data: notes } = await supabase.from("variety_farm_notes").select("variety_id, notes").in("variety_id", varietyIds);
+    const noteBy = new Map(((notes ?? []) as { variety_id: string; notes: string | null }[]).map(n => [n.variety_id, n.notes]));
+    for (const [pid, vid] of varietyOf) { const p = byId.get(pid); if (p) p.farmVarietyNote = noteBy.get(vid) ?? null; }
+  }
   const out: Record<string, TaskInfo> = {};
   for (const t of wanted) {
     const p = byId.get(t.bed_planting_id as string);
     if (!p) continue;
     const lines = howToLines(t.task_type, p);
-    if (lines.length) out[t.id] = { text: lines.join("\n"), crop: p.crop_name, variety: p.variety, bedName: p.bedName, qty: p.quantity_plants, method: p.method };
+    // Plejeopgaver har deres tekst i opgavens egen note; her skal der kun være en oplysning til grupperingen
+    if (lines.length || t.task_type === "pleje") out[t.id] = { text: lines.join("\n"), crop: p.crop_name, variety: p.variety, bedName: p.bedName, qty: p.quantity_plants, method: p.method };
   }
   return out;
 }

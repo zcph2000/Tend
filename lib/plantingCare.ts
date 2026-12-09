@@ -9,6 +9,9 @@ export type CareStep = {
   title: string; notes: string | null;
   anchor: "udplantning" | "såning"; weeks_after: number; window_days: number; repeat_for_weeks: number | null;
   task_type: string; sort_order: number;
+  farm_id?: string | null;
+  /** Skjuler artens trin med samme titel for netop denne sort */
+  disabled?: boolean;
 };
 
 /**
@@ -24,7 +27,7 @@ export async function loadCareSteps(supabase: SupabaseClient, varietyId: string 
   if (error || !data) return [];
   const steps = (data as CareStep[]).map(s => ({ ...s, weeks_after: Number(s.weeks_after) }));
   const own = new Set(steps.filter(s => s.variety_id).map(s => s.title.toLowerCase()));
-  return steps.filter(s => s.variety_id || !own.has(s.title.toLowerCase()));
+  return steps.filter(s => (s.variety_id || !own.has(s.title.toLowerCase())) && !s.disabled);
 }
 
 export type CareInput = {
