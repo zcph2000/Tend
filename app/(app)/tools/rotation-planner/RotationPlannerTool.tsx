@@ -26,7 +26,7 @@ type FlockState = {
   id: string; name: string; species: Species; count: number;
   startFieldId: string | null; startSectionId: string | null; startSince: string | null;
   locks: LockedMove[]; changes: FlockChange[]; allowed: string[]; // tom = alle
-  mode: "følger" | "egen"; follows: string | null; from: string | null;
+  mode: "følger" | "egen"; follows: string | null; from: string | null; stayDays: number | null;
 };
 
 const LEVEL = { lav: 0.6, middel: 0.8, høj: 1.0 } as const;
@@ -53,7 +53,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   const [use, setUse] = useState<Record<string, number>>(() => Object.fromEntries(fields.map(f => [f.id, f.sections.length > 0 || f.areaHa >= 0.5 ? f.areaHa : 0])));
   const [flockState, setFlockState] = useState<FlockState[]>(() => flocks.map(f => ({
     id: f.id, name: f.name, species: asSpecies(f.species), count: f.count, startFieldId: f.startFieldId, startSectionId: f.startSectionId,
-    startSince: f.startSince, locks: [], changes: [], allowed: [], mode: "følger", follows: null, from: null,
+    startSince: f.startSince, locks: [], changes: [], allowed: [], mode: "følger", follows: null, from: null, stayDays: null,
   })));
   const [productivity, setProductivity] = useState<keyof typeof LEVEL>("middel");
   const [standing, setStanding] = useState<keyof typeof STANDING>("middel");
@@ -91,7 +91,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   useEffect(() => {
     if (!hydrated) return;
     const f: Record<string, Partial<FlockState>> = {};
-    for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, from: s.from, startFieldId: s.startFieldId };
+    for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, from: s.from, stayDays: s.stayDays, startFieldId: s.startFieldId };
     try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year, layouts, zones, netM, netShare })); } catch { /* ignorer */ }
   }, [hydrated, storageKey, use, flockState, productivity, standing, year, layouts, zones, netM, netShare]);
 
@@ -119,7 +119,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
       id: f.id, name: f.name, species: f.species, count: f.count, changes: f.changes.filter(c => c.date && c.delta),
       startFieldId: f.startFieldId, startSectionId: f.startSectionId, startSince: f.startSince,
       locks: f.locks.filter(l => l.date && l.fieldId), allowedFieldIds: f.allowed,
-      chickenMode: f.mode, followsFlockId: f.follows, fromDate: f.from,
+      chickenMode: f.mode, followsFlockId: f.follows, fromDate: f.from, stayDays: f.stayDays,
     }));
     return {
       fields: fieldInputs, flocks: flockInputs, startDate: today, endDate: `${year}-12-31`,
@@ -459,7 +459,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
           <li>Korte ophold (højst 3 dage i vækstsæsonen, 6 om vinteren) og lang hvile: 30 dage om sommeren, 45–55 om foråret og efteråret.</li>
           <li>Dyrene lader en del af græsset stå (ca. 4 cm), så planterne kan vokse hurtigt igen.</li>
           <li>Dyrene går ude hele året. Når der ikke er græs nok, regner planen med tilskudsfoder.</li>
-          <li>Høns følger 3 dage efter fårene og spreder møddingen, eller de har deres egen plan.</li>
+          <li>Høns følger efter drøvtyggerne (3–8 dage efter) og flyttes, når en ny sektion er forladt, eller de har deres egen plan, hvor opholdet regnes ud fra pladsen pr. høne.</li>
           <li>Græsvæksten er et dansk gennemsnit ({productivity} fertilitet). Din egen jord og vejret afgør, så ret planen til, når du ser græsset.</li>
         </ul>
       </details>
@@ -591,11 +591,22 @@ function FlockEditor({ f, fields, others, onChange, today, openByDefault }: { f:
             <label className="label text-[10px]">Sådan går høns</label>
             {others.some(o => o.count > 0) ? (
               <div className="flex gap-1">
-                <Pill on={f.mode === "følger"} onClick={() => onChange({ mode: "følger" })}>Følger efter fårene</Pill>
+                <Pill on={f.mode === "følger"} onClick={() => onChange({ mode: "følger" })}>Følger efter dyrene</Pill>
                 <Pill on={f.mode === "egen"} onClick={() => onChange({ mode: "egen" })}>Egen plan</Pill>
               </div>
             ) : (
-              <p className="text-[11px] text-earth-400">Du har ingen andre dyr, så hønsene får deres egen plan: de flyttes hver 4. dag, og hver plet hviler mindst 35 dage.</p>
+              <p className="text-[11px] text-earth-400">Du har ingen andre dyr, så hønsene får deres egen plan.</p>
+            )}
+            {f.mode === "følger" && others.some(o => o.count > 0) && (
+              <p className="text-[11px] text-earth-400">Hønsene går på de sektioner, dyrene forlod for 3–8 dage siden, og flytter hver gang der er en ny. Det er den måde, Salatin og Perkins gør: hønsene bryder gødningen op og spiser de insekter, der lever i den.</p>
+            )}
+            {(f.mode === "egen" || !others.some(o => o.count > 0)) && (
+              <div className="space-y-1">
+                <label className="label text-[10px]">Dage på hver sektion <span className="text-earth-500">(tom = planen regner det ud)</span></label>
+                <input type="number" min={1} max={60} inputMode="numeric" className="input w-28 text-sm" placeholder="automatisk" value={f.stayDays ?? ""}
+                  onChange={e => onChange({ stayDays: e.target.value ? Math.max(1, Number(e.target.value)) : null })} />
+                <p className="text-[11px] text-earth-500 leading-snug">Uden tal regner planen ud fra pladsen: ca. 1 m² pr. høne pr. dag om sommeren (10 høns på 100 m² er ca. 10 dage), lidt kortere i marts og oktober, og de bliver stående om vinteren. Tallet er et skøn, kilderne er uenige. Ret det, når du ser, hvordan græsset holder.</p>
+              </div>
             )}
             {f.mode === "følger" && others.filter(o => o.count > 0).length > 1 && (
               <select className="input w-full text-sm" value={f.follows ?? ""} onChange={e => onChange({ follows: e.target.value || null })}>
