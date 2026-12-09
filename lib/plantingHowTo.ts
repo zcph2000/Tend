@@ -70,11 +70,20 @@ export function howToLines(taskType: string | null | undefined, p: HowToPlanting
 
 type Sb = { from: (t: string) => any };
 
-/** Henter plantningerne og returnerer færdig tekst pr. opgave-id (kun så-/udplantningsopgaver med en plantning). */
-export async function fetchHowTos(
+export type TaskInfo = {
+  text: string;
+  crop: string;
+  variety: string | null;
+  bedName: string | null;
+  qty: number | null;
+  method: string | null;
+};
+
+/** Henter plantningerne og returnerer oplysninger pr. opgave-id (kun så-/udplantningsopgaver med en plantning). */
+export async function fetchTaskInfos(
   supabase: Sb,
   tasks: { id: string; task_type?: string | null; bed_planting_id?: string | null }[],
-): Promise<Record<string, string>> {
+): Promise<Record<string, TaskInfo>> {
   const wanted = tasks.filter(t => t.bed_planting_id && (t.task_type === "udplantning" || t.task_type === "såning"));
   if (wanted.length === 0) return {};
   const ids = [...new Set(wanted.map(t => t.bed_planting_id as string))];
@@ -94,12 +103,21 @@ export async function fetchHowTos(
       });
     }
   }
-  const out: Record<string, string> = {};
+  const out: Record<string, TaskInfo> = {};
   for (const t of wanted) {
     const p = byId.get(t.bed_planting_id as string);
     if (!p) continue;
     const lines = howToLines(t.task_type, p);
-    if (lines.length) out[t.id] = lines.join("\n");
+    if (lines.length) out[t.id] = { text: lines.join("\n"), crop: p.crop_name, variety: p.variety, bedName: p.bedName, qty: p.quantity_plants, method: p.method };
   }
   return out;
+}
+
+/** Kun teksten pr. opgave-id. */
+export async function fetchHowTos(
+  supabase: Sb,
+  tasks: { id: string; task_type?: string | null; bed_planting_id?: string | null }[],
+): Promise<Record<string, string>> {
+  const infos = await fetchTaskInfos(supabase, tasks);
+  return Object.fromEntries(Object.entries(infos).map(([id, i]) => [id, i.text]));
 }

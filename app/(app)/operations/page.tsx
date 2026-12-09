@@ -6,7 +6,9 @@ import {
   ChevronRight, Scissors, Shovel, ClipboardList, Euro, BarChart2,
 } from "lucide-react";
 import HowTo from "@/components/ui/HowTo";
-import { fetchHowTos } from "@/lib/plantingHowTo";
+import { fetchTaskInfos } from "@/lib/plantingHowTo";
+import { splitGroupable, type TaskGroup, type GroupableTask } from "@/lib/taskGrouping";
+import TaskGroupCard from "./TaskGroupCard";
 import CheckTaskButton from "./CheckTaskButton";
 
 const DA_DAYS   = ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"];
@@ -56,6 +58,7 @@ type UnifiedTask = {
   bedPlantingId?: string | null;
   dueDate?: string | null;
   howTo?: string;
+  group?: TaskGroup;
 };
 
 export default async function DriftPage() {
@@ -102,7 +105,7 @@ export default async function DriftPage() {
     // farm_tasks: pending, due within 14 days or overdue
     supabase
       .from("farm_tasks")
-      .select("id, title, notes, due_date, timing_type, category, source_type, task_type, estimated_minutes, estimated_cost_dkk, bed_planting_id")
+      .select("id, title, notes, due_date, due_date_end, timing_type, category, source_type, task_type, estimated_minutes, estimated_cost_dkk, bed_planting_id")
       .eq("farm_id", farm.id)
       .eq("status", "pending")
       .or(`due_date.lte.${lookaheadDate},due_date.is.null`)
@@ -182,8 +185,27 @@ export default async function DriftPage() {
   }
 
   // 3. Manual farm_tasks
-  const howTos = await fetchHowTos(supabase, farmTasks ?? []);
-  for (const t of farmTasks ?? []) {
+  const infos = await fetchTaskInfos(supabase, farmTasks ?? []);
+  const groupable: GroupableTask[] = (farmTasks ?? []).flatMap(t =>
+    t.due_date && t.bed_planting_id && t.task_type && infos[t.id]
+      ? [{ taskId: t.id, taskType: t.task_type, bedPlantingId: t.bed_planting_id, dueDate: t.due_date,
+           dueDateEnd: (t as any).due_date_end ?? null, estimatedMinutes: t.estimated_minutes, info: infos[t.id] }]
+      : []);
+  const { groups } = splitGroupable(groupable);
+  const groupedIds = new Set(groups.flatMap(g => g.items.map(i => i.taskId)));
+  for (const g of groups) {
+    const du = daysUntil(g.dueDate, today);
+    allTasks.push({
+      key: `group-${g.key}`,
+      label: `${g.kind} ${g.items.length} opgaver`,
+      daysUntil: du,
+      urgent: du < 0,
+      iconKind: "jordbrug",
+      group: g,
+    });
+  }
+
+  for (const t of (farmTasks ?? []).filter(t => !groupedIds.has(t.id))) {
     const du = t.due_date ? daysUntil(t.due_date, today) : 99;
     allTasks.push({
       key: `task-${t.id}`,
@@ -202,7 +224,7 @@ export default async function DriftPage() {
       estimatedCostDkk: t.estimated_cost_dkk,
       bedPlantingId: t.bed_planting_id,
       dueDate: t.due_date,
-      howTo: howTos[t.id],
+      howTo: infos[t.id]?.text,
     });
   }
 
@@ -336,6 +358,7 @@ export default async function DriftPage() {
 
 // ── Inline task row — server-renderable shell, check button is client ──
 function TaskRow({ task, today: isToday }: { task: UnifiedTask; today: boolean }) {
+  if (task.group) return <TaskGroupCard group={task.group} urgent={task.urgent} />;
   const icon = CATEGORY_ICON[task.iconKind] ?? CATEGORY_ICON.andet;
 
   const inner = (

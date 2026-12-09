@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, ArrowLeft, CheckCircle, RefreshCw, Scissors,
 import { getCalendarEvents, startOfDay, addDays, isSameDay, toISODate, type CalEvent } from "@/lib/calendarEvents";
 import HowTo from "@/components/ui/HowTo";
 import CheckTaskButton from "../../CheckTaskButton";
+import TaskGroupCard from "../../TaskGroupCard";
+import { splitGroupable, type GroupableTask } from "@/lib/taskGrouping";
 import AddTaskForm from "../AddTaskForm";
 
 const DA_DAYS   = ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"];
@@ -56,6 +58,16 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
 
   const events = await getCalendarEvents(supabase, farm.id, day, day);
 
+  // Dagens så-/udplantningsopgaver samles pr. slags og vindue
+  const groupable: GroupableTask[] = events.flatMap(ev =>
+    ev.farmTaskId && ev.bedPlantingId && ev.taskType && ev.info
+      ? [{ taskId: ev.farmTaskId, taskType: ev.taskType, bedPlantingId: ev.bedPlantingId, dueDate: toISODate(ev.date),
+           dueDateEnd: ev.endDate ? toISODate(ev.endDate) : null, estimatedMinutes: ev.estimatedMinutes, info: ev.info }]
+      : []);
+  const { groups } = splitGroupable(groupable);
+  const groupedIds = new Set(groups.flatMap(g => g.items.map(i => i.taskId)));
+  const rest = events.filter(ev => !(ev.farmTaskId && groupedIds.has(ev.farmTaskId)));
+
   return (
     <div className="space-y-3 pb-4">
       <Link href={`/operations/calendar?m=${monthParam(day)}`} className="flex items-center gap-1.5 text-xs text-earth-300 hover:text-earth-100 transition-colors">
@@ -82,7 +94,8 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
       <div className="card space-y-3">
         {events.length > 0 ? (
           <div className="space-y-2">
-            {events.map((ev, i) => (
+            {groups.map(g => <TaskGroupCard key={g.key} group={g} />)}
+            {rest.map((ev, i) => (
               <CalEventRow key={i} ev={ev} day={day} />
             ))}
           </div>
@@ -124,7 +137,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
       )}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-earth-50 leading-tight">{ev.label}</p>
-        <HowTo text={ev.howTo} />
+        <HowTo text={ev.info?.text} />
         {(ev.sub || ev.estimatedMinutes || ev.estimatedCostDkk || isRange) && (
           <p className="text-xs text-earth-300 mt-0.5 whitespace-pre-line">
             {isRange && `Dag ${dayNumber} af ${totalDays}`}
