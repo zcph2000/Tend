@@ -15,13 +15,14 @@ export type SyncPlanting = {
  * - er en dato ændret, flyttes den tilhørende opgave, hvis den ikke er udført
  * - udførte/sprunget-over-opgaver og gentagende opgaver (series_id) røres aldrig
  * - opgaver, brugeren selv har flyttet i kalenderen, flyttes kun, hvis plantningens dato er ændret
+ * - ikke-udførte opgaver, som ikke længere hører til (fx udplantning efter skift til direkte såning, eller en fjernet dato), slettes
  * Frøindkøb oprettes ikke her. Plantninger fra sæsonplanen får ikke en ekstra forspiringsopgave (den er samlet pr. dato).
  */
 export async function syncPlantingTasks(
   supabase: SupabaseClient,
   p: SyncPlanting,
   changed: { sow: boolean; transplant: boolean; harvest: boolean },
-): Promise<{ created: number; moved: number }> {
+): Promise<{ created: number; moved: number; removed?: number }> {
   if (p.status === "høstet" || p.status === "fjernet") return { created: 0, moved: 0 };
   const directSow = p.method === "direkte_sået";
   let bedName: string | null = null;
@@ -35,8 +36,6 @@ export async function syncPlantingTasks(
     harvestDate: p.expected_harvest_at, harvestEndDate: p.expected_harvest_end_at ?? null, directSow,
     skipBuy: true, skipIndoorSow: p.plan_year != null,
   });
-  if (wanted.length === 0) return { created: 0, moved: 0 };
-
   const { data: existing } = await supabase.from("farm_tasks").select("id, task_type, status, due_date, due_date_end, title")
     .eq("bed_planting_id", p.id).is("series_id", null);
   const have = (existing ?? []) as { id: string; task_type: string; status: string; due_date: string; due_date_end: string | null; title: string }[];
@@ -44,18 +43,27 @@ export async function syncPlantingTasks(
 
   const inserts: Record<string, unknown>[] = [];
   let moved = 0;
+
+  // Ikke-udførte opgaver af en slags, som ikke længere er ønsket (skiftet metode, ændret status eller fjernet dato)
+  const wantedTypes = new Set(wanted.map(r => r.task_type as string));
+  const obsolete = have.filter(t => t.status === "pending" && ["såning", "udplantning", "høst"].includes(t.task_type) && !wantedTypes.has(t.task_type));
+  if (obsolete.length > 0) await supabase.from("farm_tasks").delete().in("id", obsolete.map(t => t.id));
   for (const row of wanted) {
     const type = row.task_type as string;
     const same = have.filter(t => t.task_type === type);
     if (same.length === 0) { inserts.push(row); continue; }
     if (same.some(t => t.status !== "pending")) continue;      // allerede udført eller sprunget over
-    if (!changedFor[type]) continue;                           // datoen er ikke ændret: lad brugerens egne flytninger stå
     for (const t of same) {
-      if (t.due_date === row.due_date && t.due_date_end === row.due_date_end) continue;
-      const { error } = await supabase.from("farm_tasks").update({ due_date: row.due_date, due_date_end: row.due_date_end, title: row.title }).eq("id", t.id);
+      const patch: Record<string, unknown> = {};
+      // datoen flyttes kun, hvis plantningens dato er ændret (lad brugerens egne flytninger stå)
+      if (changedFor[type] && (t.due_date !== row.due_date || t.due_date_end !== row.due_date_end)) { patch.due_date = row.due_date; patch.due_date_end = row.due_date_end; }
+      // titlen følger med (fx "Sæt … til at spire" -> "Så … direkte"), men kun hvis den er skrevet af appen
+      if (t.title !== row.title && /^(Sæt|Så|Udplant|Høst) /.test(t.title)) patch.title = row.title;
+      if (Object.keys(patch).length === 0) continue;
+      const { error } = await supabase.from("farm_tasks").update(patch).eq("id", t.id);
       if (!error) moved++;
     }
   }
   if (inserts.length > 0) await supabase.from("farm_tasks").insert(inserts);
-  return { created: inserts.length, moved };
+  return { created: inserts.length, moved, removed: obsolete.length };
 }

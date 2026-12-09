@@ -296,8 +296,8 @@ export default function AddPlantingForm({
       variety: varietyName || null,
       method,
       sowed_at: sowDate || null,
-      transplanted_at: transplantDate || null,
-      plant_age_weeks_at_transplant: plantAgeWeeks ? Number(plantAgeWeeks) : null,
+      transplanted_at: method === "direkte_sået" ? null : transplantDate || null,
+      plant_age_weeks_at_transplant: method === "direkte_sået" ? null : plantAgeWeeks ? Number(plantAgeWeeks) : null,
       expected_harvest_at: expectedHarvest || null,
       quantity_plants: qty || null,
       row_spacing_cm: rowSpacing ? Number(rowSpacing) : null,
@@ -323,8 +323,9 @@ export default function AddPlantingForm({
         status: status as PlantingStatus,
         seedsToBuy,
         sowDate: sowDate || null,
-        transplantDate: transplantDate || null,
+        transplantDate: method === "direkte_sået" ? null : transplantDate || null,
         harvestDate: expectedHarvest || null,
+        directSow: method === "direkte_sået",
       });
       if (taskRows.length > 0) await supabase.from("farm_tasks").insert(taskRows);
     }
