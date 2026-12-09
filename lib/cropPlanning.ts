@@ -13,6 +13,12 @@ export type VarietyOption = {
   plant_spacing_cm: number | null;
   yield_kg_per_sqm_min: number | null;
   yield_kg_per_sqm_max: number | null;
+  /** Kun sat i sæsonplanlæggeren (bruges til at genkende sorter fra kurv/links og oprette egne sorter) */
+  species_id?: string | null;
+  source_url?: string | null;
+  synonyms?: string | null;
+  variety_type?: string | null;
+  days_to_harvest_direct?: number | null;
   crop_species: { name_da: string; crop_families: { name_da: string } | null } | null;
 };
 

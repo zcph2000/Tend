@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Trash2, Sprout, CalendarDays, SlidersHorizontal,
+  Search, ChevronLeft, ChevronRight, Trash2, Sprout, CalendarDays, SlidersHorizontal, RotateCcw,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -10,7 +10,8 @@ import { DA_MONTHS, type VarietyOption, type BedOption } from "@/lib/cropPlannin
 import { dateToWeek, resolveProfile, spreadKgOverSeason, weekMonth } from "@/lib/cropTiming";
 import { planSeason, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
 import {
-  expandDemand, newRow, setShare, evenShares, candidatesFor, suggestPicks, sharesOf, type DemandRow,
+  expandDemand, newRow, setShare, evenShares, candidatesFor, suggestPicks, sharesOf, yearPicks, applyYearVarieties,
+  LEVELS, type DemandRow, type Level,
 } from "@/lib/demandVarieties";
 import { toPlanBeds } from "@/lib/planBeds";
 import { commitSeasonPlan } from "@/lib/seasonPlanCommit";
@@ -19,6 +20,8 @@ import type { DemandProfileRow } from "@/lib/weeklyDemand";
 import BulkDemandImport from "./BulkDemandImport";
 import WeeklyDemandImport from "./WeeklyDemandImport";
 import PlanReview from "./PlanReview";
+import YearVarietiesImport from "./YearVarietiesImport";
+import { useSeasonDraft, readLocalDraft, type DraftData } from "./useSeasonDraft";
 
 type Step = "list" | "review";
 
@@ -33,29 +36,66 @@ function demandMonths(r: DemandRow, year: number): string {
   return months.length === 1 ? name(months[0]) : `${name(months[0])}–${name(months[months.length - 1])}`;
 }
 
+const LEVEL_LABEL: Record<Level, string> = { høj: "Høj", mellem: "Mellem", lav: "Lav" };
+
+/** Fjerner sorter, der ikke længere findes, og rækker uden nogen sorter tilbage. */
+function usableRows(rows: DemandRow[] | undefined, varieties: VarietyOption[]): DemandRow[] {
+  const ids = new Set(varieties.map(v => v.id));
+  return (rows ?? [])
+    .map(r => ({ ...r, picks: r.picks.filter(p => ids.has(p.varietyId)) }))
+    .filter(r => r.picks.length > 0);
+}
+
 export default function SeasonPlanTool({
   farmId,
-  varieties,
+  varieties: initialVarieties,
   beds,
+  initialDraft,
+  initialYearRows,
 }: {
   farmId: string;
   varieties: VarietyOption[];
   beds: BedOption[];
+  initialDraft: DraftData | null;
+  initialYearRows: { year: number; variety_id: string }[];
 }) {
   const now = new Date();
-  const [year, setYear] = useState(now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear());
+  const [varieties, setVarieties] = useState(initialVarieties);
+  const [year, setYear] = useState(initialDraft?.year ?? (now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear()));
   const [step, setStep] = useState<Step>("list");
-  const [demand, setDemand] = useState<DemandRow[]>([]);
+  const [demand, setDemand] = useState<DemandRow[]>(() => usableRows(initialDraft?.demand, initialVarieties));
+  const [restoredAt, setRestoredAt] = useState<string | null>(
+    initialDraft && usableRows(initialDraft.demand, initialVarieties).length > 0 ? initialDraft.savedAt : null);
+  const [hydrated, setHydrated] = useState(false);
+  const [yearRows, setYearRows] = useState(initialYearRows);
   const [planDemand, setPlanDemand] = useState<PlanDemand[]>([]);
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [includeExisting, setIncludeExisting] = useState(true);
+  const [includeExisting, setIncludeExisting] = useState(initialDraft?.includeExisting ?? true);
   const [editing, setEditing] = useState<string | null>(null);
 
   const [query, setQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const router = useRouter();
+
+  // Et nyere udkast i browseren (fx hvis fanen blev lukket, før databasen nåede at blive opdateret) går forud
+  useEffect(() => {
+    const local = readLocalDraft(farmId);
+    if (local && (!initialDraft || local.savedAt > initialDraft.savedAt)) {
+      const rows = usableRows(local.demand, initialVarieties);
+      if (rows.length > 0) {
+        setYear(local.year); setIncludeExisting(local.includeExisting); setDemand(rows); setRestoredAt(local.savedAt);
+      }
+    }
+    setHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const snapshot = useMemo(() => ({ year, includeExisting, demand }), [year, includeExisting, demand]);
+  const draft = useSeasonDraft(farmId, hydrated, snapshot);
+
+  const yearIds = useMemo(() => new Set(yearRows.filter(r => r.year === year).map(r => r.variety_id)), [yearRows, year]);
 
   const filteredVarieties = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -83,6 +123,7 @@ export default function SeasonPlanTool({
     setDemand(d => [...d, newRow({
       id: crypto.randomUUID(), label: labelOf(v), variety: v,
       weeklyKg: spreadKgOverSeason(0, v, profile, year), priority: d.length + 1,
+      picks: yearIds.has(v.id) ? yearPicks(v.crop_species?.name_da ?? null, varieties, yearIds) : null,
     })]);
     setQuery(""); setShowDropdown(false);
   }
@@ -96,6 +137,7 @@ export default function SeasonPlanTool({
         variety: r.variety,
         weeklyKg: spreadKgOverSeason(r.kg, r.variety, resolveProfile(labelOf(r.variety), r.variety), year),
         priority: d.length + i + 1,
+        picks: yearPicks(r.variety.crop_species?.name_da ?? null, varieties, yearIds),
       })),
     ]);
   }
@@ -103,6 +145,7 @@ export default function SeasonPlanTool({
   function loadProfile(rows: DemandProfileRow[]) {
     setDemand(rows.filter(r => r.variety).map((r, i) => newRow({
       id: crypto.randomUUID(), label: r.label, variety: r.variety!, weeklyKg: r.weeklyKg, priority: i + 1,
+      picks: yearPicks(r.variety!.crop_species?.name_da ?? null, varieties, yearIds),
     })));
   }
 
@@ -150,14 +193,40 @@ export default function SeasonPlanTool({
     setDemand(d => d.filter(r => r.id !== id).map((r, i) => ({ ...r, priority: i + 1 })));
   }
 
-  function moveRow(index: number, dir: -1 | 1) {
-    setDemand(d => {
-      const next = [...d];
-      const j = index + dir;
-      if (j < 0 || j >= next.length) return d;
-      [next[index], next[j]] = [next[j], next[index]];
-      return next.map((r, i) => ({ ...r, priority: i + 1 }));
-    });
+  function setLevel(id: string, level: Level) {
+    setDemand(d => d.map(r => r.id === id ? { ...r, level } : r));
+  }
+
+  /** Årets sorter af arter, som endnu ikke har en række i behovslisten */
+  const yearSpeciesWithoutDemand = useMemo(() => {
+    const have = new Set(demand.map(r => r.speciesName));
+    const m = new Map<string, VarietyOption[]>();
+    for (const id of yearIds) {
+      const v = varieties.find(x => x.id === id);
+      const sp = v?.crop_species?.name_da;
+      if (!v || !sp || have.has(sp)) continue;
+      m.set(sp, [...(m.get(sp) ?? []), v]);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "da"));
+  }, [demand, yearIds, varieties]);
+
+  function addYearSpecies(speciesName: string, vs: VarietyOption[]) {
+    const v = vs[0];
+    setDemand(d => [...d, newRow({
+      id: crypto.randomUUID(), label: speciesName, variety: v,
+      weeklyKg: spreadKgOverSeason(0, v, resolveProfile(speciesName, v), year), priority: d.length + 1,
+      picks: yearPicks(speciesName, varieties, yearIds),
+    })]);
+  }
+
+  const rowsAffectedByYear = useMemo(
+    () => demand.filter(r => yearPicks(r.speciesName, varieties, yearIds)).length,
+    [demand, varieties, yearIds]);
+
+  async function startOver() {
+    if (!window.confirm("Slet hele udkastet og start forfra? Årets sorter beholdes.")) return;
+    setDemand([]); setRestoredAt(null); setEditing(null);
+    await draft.clear();
   }
 
   function handleCalculate() {
@@ -176,6 +245,7 @@ export default function SeasonPlanTool({
     const res = await commitSeasonPlan(supabase, { farmId, year, crops: plan.crops, demand: planDemand, bedNames });
     setSaving(false);
     if (res.error) { setSaveError(res.error); return; }
+    await draft.clear();
     router.push("/farming/beds");
   }
 
@@ -189,7 +259,7 @@ export default function SeasonPlanTool({
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-widest text-earth-400">Hvad har restauranten brug for?</h2>
               <p className="text-[11px] text-earth-500 mt-1">
-                Behovet fordeles over sæsonen, og bedene bruges flere gange: når en afgrøde er høstet, plantes den næste. Listen gemmes ikke før du bekræfter planen.
+                Behovet fordeles over sæsonen, og bedene bruges flere gange: når en afgrøde er høstet, plantes den næste. Alt du taster gemmes automatisk som et udkast, til du selv implementerer planen eller trykker Start forfra.
               </p>
             </div>
             <div className="flex-shrink-0">
@@ -233,6 +303,14 @@ export default function SeasonPlanTool({
             )}
           </div>
 
+          <YearVarietiesImport
+            farmId={farmId} year={year} varieties={varieties}
+            selectedIds={[...yearIds]}
+            onAdded={ids => setYearRows(rs => [...rs, ...ids.map(variety_id => ({ year, variety_id }))])}
+            onRemoved={id => setYearRows(rs => rs.filter(r => !(r.year === year && r.variety_id === id)))}
+            onCreated={v => setVarieties(vs => [...vs, v])}
+          />
+
           <WeeklyDemandImport varieties={varieties} onLoad={loadProfile} />
           <BulkDemandImport varieties={varieties} onAdd={addMany} />
         </div>
@@ -240,10 +318,21 @@ export default function SeasonPlanTool({
         {demand.length > 0 && (
           <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
             <p className="px-4 pt-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-earth-500">
-              Behovsliste ({demand.length}) · ca. {totalKg} kg · prioritet 1 øverst
+              Behovsliste ({demand.length}) · ca. {totalKg} kg
+            </p>
+            <p className="px-4 pb-2 text-[11px] text-earth-500">
+              Høj prioritet får plads først, hvis der ikke er plads til alt.
+              {rowsAffectedByYear > 0 && (
+                <>{" "}
+                  <button type="button" className="underline text-earth-300 hover:text-earth-100"
+                    onClick={() => setDemand(d => applyYearVarieties(d, varieties, yearIds))}>
+                    Brug årets sorter på alle {rowsAffectedByYear} rækker
+                  </button>
+                </>
+              )}
             </p>
             <div className="divide-y divide-white/5">
-              {demand.map((row, i) => {
+              {demand.map((row) => {
                 const v0 = firstVariety(row);
                 if (!v0) return null;
                 const profile = resolveProfile(row.label, v0);
@@ -255,12 +344,6 @@ export default function SeasonPlanTool({
                 return (
                   <div key={row.id} className="px-4 py-3 space-y-2">
                     <div className="flex items-center gap-3">
-                      <div className="flex flex-col gap-0.5 flex-shrink-0">
-                        <button type="button" disabled={i === 0} onClick={() => moveRow(i, -1)}
-                          className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors"><ArrowUp size={13} /></button>
-                        <button type="button" disabled={i === demand.length - 1} onClick={() => moveRow(i, 1)}
-                          className="text-earth-500 hover:text-earth-200 disabled:opacity-20 transition-colors"><ArrowDown size={13} /></button>
-                      </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-earth-100 truncate">
                           {row.label} · {row.picks.length === 1
@@ -272,6 +355,21 @@ export default function SeasonPlanTool({
                           {profile.warm && " · polytunnel"}
                           {row.picks.length > 1 && ` · ${row.picks.length} sorter`}
                         </p>
+                        <div className="inline-flex mt-1 rounded-md overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.1)" }} role="group" aria-label="Prioritet">
+                          {LEVELS.map(l => {
+                            const active = (row.level ?? "mellem") === l;
+                            return (
+                              <button key={l} type="button" onClick={() => setLevel(row.id, l)}
+                                className="px-2 py-0.5 text-[10px] transition-colors"
+                                style={{
+                                  background: active ? (l === "høj" ? "rgba(217,119,6,0.35)" : l === "lav" ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.12)") : "transparent",
+                                  color: active ? "var(--text, #f3eee4)" : "var(--text-muted, #8a8372)",
+                                }}>
+                                {LEVEL_LABEL[l]}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <input type="number" min="0" step="1" className="input w-20 px-2 text-xs text-right"
@@ -351,7 +449,7 @@ export default function SeasonPlanTool({
                           )}
                           {cands.length > 1 && (
                             <button type="button" className="text-[11px] text-earth-400 hover:text-earth-200 underline"
-                              onClick={() => updatePicks(row.id, () => suggestPicks(row, varieties))}>Foreslå sorter</button>
+                              onClick={() => updatePicks(row.id, () => suggestPicks(row, varieties, 4, yearIds))}>Foreslå sorter</button>
                           )}
                         </div>
                       </div>
@@ -360,6 +458,36 @@ export default function SeasonPlanTool({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {yearSpeciesWithoutDemand.length > 0 && (
+          <div className="rounded-2xl px-4 py-3 space-y-1.5" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-earth-500">Årets sorter uden behov i listen</p>
+            {yearSpeciesWithoutDemand.map(([sp, vs]) => (
+              <div key={sp} className="flex items-center justify-between gap-2">
+                <p className="text-xs text-earth-300 min-w-0 truncate">{sp}: {vs.map(v => v.name).join(", ")}</p>
+                <button type="button" onClick={() => addYearSpecies(sp, vs)}
+                  className="text-[11px] text-earth-300 hover:text-earth-100 underline flex-shrink-0">Tilføj række</button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {(restoredAt || draft.status !== "idle" || demand.length > 0) && (
+          <div className="flex items-center justify-between gap-3 text-[11px] text-earth-500">
+            <span>
+              {draft.status === "saving" ? "Gemmer udkast…"
+                : draft.status === "error" ? "Kunne ikke gemme i databasen — udkastet ligger i denne browser"
+                : draft.status === "saved" ? "Udkast gemt"
+                : restoredAt ? `Udkast fra ${new Date(restoredAt).toLocaleString("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} genoptaget`
+                : ""}
+            </span>
+            {demand.length > 0 && (
+              <button type="button" onClick={startOver} className="inline-flex items-center gap-1 text-earth-400 hover:text-red-400 transition-colors">
+                <RotateCcw size={11} /> Start forfra
+              </button>
+            )}
           </div>
         )}
 

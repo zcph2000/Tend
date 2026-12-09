@@ -10,6 +10,10 @@ export type VarietyPick = {
   overrides?: { yieldKgPerM2?: number; startWeeks?: number };
 };
 
+export type Level = "høj" | "mellem" | "lav";
+export const LEVELS: Level[] = ["høj", "mellem", "lav"];
+const LEVEL_ORDER: Record<Level, number> = { høj: 0, mellem: 1, lav: 2 };
+
 /** En række i behovslisten: én afgrøde med et samlet kg-forløb, delt på en eller flere sorter. */
 export type DemandRow = {
   id: string;
@@ -18,8 +22,26 @@ export type DemandRow = {
   /** kg pr. uge for hele afgrøden (summen af alle sorter) */
   weeklyKg: Record<number, number>;
   priority: number;
+  /** Høj/mellem/lav — afgør hvem der får plads først, hvis der ikke er plads til alt. Mangler = mellem. */
+  level?: Level;
   picks: VarietyPick[];
 };
+
+/** Årets sorter af arten, ligeligt fordelt. Null hvis ingen af årets sorter hører til arten. */
+export function yearPicks(speciesName: string | null, varieties: VarietyOption[], yearIds: ReadonlySet<string>): VarietyPick[] | null {
+  if (!speciesName || yearIds.size === 0) return null;
+  const mine = varieties.filter(v => yearIds.has(v.id) && v.crop_species?.name_da === speciesName);
+  if (mine.length === 0) return null;
+  return mine.map(v => ({ varietyId: v.id, weight: 100 / mine.length }));
+}
+
+/** Lægger årets sorter på rækker, der har en art med sorter på årets liste. */
+export function applyYearVarieties(rows: DemandRow[], varieties: VarietyOption[], yearIds: ReadonlySet<string>): DemandRow[] {
+  return rows.map(r => {
+    const picks = yearPicks(r.speciesName, varieties, yearIds);
+    return picks ? { ...r, picks } : r;
+  });
+}
 
 export function sharesOf(picks: VarietyPick[]): number[] {
   const total = picks.reduce((s, p) => s + Math.max(0, p.weight), 0);
@@ -51,7 +73,9 @@ export function candidatesFor(row: DemandRow, varieties: VarietyOption[]): Varie
 }
 
 /** De bedst dokumenterede sorter af arten, ligeligt fordelt — et udgangspunkt til at justere. */
-export function suggestPicks(row: DemandRow, varieties: VarietyOption[], count = 4): VarietyPick[] {
+export function suggestPicks(row: DemandRow, varieties: VarietyOption[], count = 4, yearIds?: ReadonlySet<string>): VarietyPick[] {
+  const mine = yearIds ? yearPicks(row.speciesName, varieties, yearIds) : null;
+  if (mine) return mine;
   const score = (v: VarietyOption) => {
     const r = readinessOf(v);
     return (r.yieldOk ? 4 : 0) + (r.datesOk ? 3 : 0) + (r.ownYield ? 1 : 0) + (v.days_to_harvest_transplant ? 1 : 0);
@@ -66,12 +90,16 @@ export function suggestPicks(row: DemandRow, varieties: VarietyOption[], count =
 
 /** Opretter en række med én sort (valgt automatisk, hvis ingen er angivet). */
 export function newRow(
-  args: { id: string; label: string; weeklyKg: Record<number, number>; priority: number; variety: VarietyOption }
+  args: {
+    id: string; label: string; weeklyKg: Record<number, number>; priority: number; variety: VarietyOption;
+    /** Årets sorter af arten (hvis der er nogen) i stedet for den ene automatiske sort */
+    picks?: VarietyPick[] | null;
+  }
 ): DemandRow {
   return {
     id: args.id, label: args.label, speciesName: args.variety.crop_species?.name_da ?? null,
-    weeklyKg: args.weeklyKg, priority: args.priority,
-    picks: [{ varietyId: args.variety.id, weight: 100 }],
+    weeklyKg: args.weeklyKg, priority: args.priority, level: "mellem",
+    picks: args.picks && args.picks.length > 0 ? args.picks : [{ varietyId: args.variety.id, weight: 100 }],
   };
 }
 
@@ -86,7 +114,12 @@ export function defaultVarietyFor(speciesName: string | null, varieties: Variety
 export function expandDemand(rows: DemandRow[], varieties: VarietyOption[]): PlanDemand[] {
   const byId = new Map(varieties.map(v => [v.id, v]));
   const out: PlanDemand[] = [];
-  for (const row of rows) {
+  // Høj prioritet først; indenfor samme niveau bevares rækkefølgen (stabil sortering)
+  const ordered = rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => LEVEL_ORDER[a.r.level ?? "mellem"] - LEVEL_ORDER[b.r.level ?? "mellem"] || a.i - b.i)
+    .map(x => x.r);
+  for (const row of ordered) {
     const shares = sharesOf(row.picks);
     row.picks.forEach((p, i) => {
       const v = byId.get(p.varietyId);

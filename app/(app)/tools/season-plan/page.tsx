@@ -20,10 +20,11 @@ export default async function SeasonPlanPage() {
     );
   }
 
-  const [{ data: varieties }, { data: beds }] = await Promise.all([
+  const [{ data: varieties }, { data: beds }, { data: draftRow }, { data: yearRows }] = await Promise.all([
     supabase
       .from("crop_varieties")
-      .select(`id, name, days_to_harvest_transplant, weeks_to_transplant,
+      .select(`id, name, species_id, source_url, synonyms, variety_type, days_to_harvest_direct,
+               days_to_harvest_transplant, weeks_to_transplant,
                harvest_from_month, harvest_to_month, row_spacing_cm, plant_spacing_cm,
                yield_kg_per_sqm_min, yield_kg_per_sqm_max,
                crop_species ( name_da, crop_families ( name_da ) )`)
@@ -37,6 +38,9 @@ export default async function SeasonPlanPage() {
       `)
       .eq("farm_id", farm.id)
       .order("created_at"),
+    // Gemt udkast og årets sorter (tabellerne findes først efter migreringen — fejl behandles som "ingen")
+    supabase.from("season_plan_drafts").select("data, updated_at").eq("farm_id", farm.id).maybeSingle(),
+    supabase.from("season_varieties").select("year, variety_id").eq("farm_id", farm.id),
   ]);
 
   // Det opvarmede drivhus bruges til forspiring, ikke til dyrkning — så det skal ikke
@@ -67,6 +71,8 @@ export default async function SeasonPlanPage() {
         farmId={farm.id}
         varieties={(varieties as any) ?? []}
         beds={plantableBeds}
+        initialDraft={(draftRow?.data as any) ?? null}
+        initialYearRows={(yearRows as any) ?? []}
       />
     </div>
   );
