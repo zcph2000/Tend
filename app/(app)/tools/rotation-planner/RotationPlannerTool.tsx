@@ -103,7 +103,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
           <select className="input text-sm w-28" value={year} onChange={e => setYear(Number(e.target.value))}>
             {[thisYear, thisYear + 1].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <span className="text-xs text-earth-500">fra i dag til 31. december</span>
+          <span className="text-xs text-earth-500">til 31. december. Start-dato vælger du pr. flok nedenfor.</span>
         </div>
 
         {/* Marker */}
@@ -146,7 +146,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
           {flockState.length === 0 && <p className="text-xs text-earth-500">Du har ingen flokke endnu. Opret dem under Dyr › Flokke.</p>}
           {flockState.map(f => (
             <FlockEditor key={f.id} f={f} fields={usedFields} others={flockState.filter(o => o.id !== f.id && o.species !== "chickens")}
-              onChange={p => patchFlock(f.id, p)} today={today} />
+              onChange={p => patchFlock(f.id, p)} today={today} openByDefault={flockState.length <= 2} />
           ))}
         </section>
 
@@ -359,19 +359,25 @@ function FlockPlan({ name, species, count, from, stays, secLabel }: { name: stri
   );
 }
 
-function FlockEditor({ f, fields, others, onChange, today }: { f: FlockState; fields: FieldRow[]; others: FlockState[]; onChange: (p: Partial<FlockState>) => void; today: string }) {
+function FlockEditor({ f, fields, others, onChange, today, openByDefault }: { f: FlockState; fields: FieldRow[]; others: FlockState[]; onChange: (p: Partial<FlockState>) => void; today: string; openByDefault: boolean }) {
   const chickens = f.species === "chickens";
   const field = fields.find(x => x.id === f.startFieldId);
   return (
-    <details className="group rounded-xl" style={{ background: "rgba(255,255,255,0.03)" }}>
+    <details className="group rounded-xl" style={{ background: "rgba(255,255,255,0.03)" }} open={openByDefault}>
       <summary className="list-none cursor-pointer px-3 py-2.5 flex items-center justify-between select-none gap-2">
         <span className="min-w-0">
           <span className="block text-sm text-earth-100">{f.name} <span className="text-earth-400 font-normal">· {SPECIES_LABEL[f.species]}</span></span>
-          <span className="block text-[11px] text-earth-400">{f.count} dyr{field ? ` · går nu på ${field.name}` : ""}{f.changes.length > 0 ? ` · ${f.changes.length} ændringer` : ""}{f.locks.length > 0 ? ` · ${f.locks.length} aftalte flytninger` : ""}</span>
+          <span className="block text-[11px] text-earth-400">{f.count} dyr · på græs fra {f.from ? fmtDay(f.from) : "i dag"}{field ? ` · går nu på ${field.name}` : ""}{f.changes.length > 0 ? ` · ${f.changes.length} ændringer` : ""}{f.locks.length > 0 ? ` · ${f.locks.length} aftalte flytninger` : ""}</span>
         </span>
         <span className="text-xs text-earth-400 flex-shrink-0"><span className="group-open:hidden">Ret ›</span><span className="hidden group-open:inline">Luk ‹</span></span>
       </summary>
       <div className="px-3 pb-3 space-y-3 border-t border-white/5 pt-3">
+        <div>
+          <label className="label text-[10px]">Hvornår skal de på græs?</label>
+          <input type="date" className="input w-full mt-0.5 text-sm" value={f.from ?? ""} onChange={e => onChange({ from: e.target.value || null })} />
+          <p className="text-[10px] text-earth-500 mt-1">Vælg en dato i kalenderen, fx 1. marts. Tom = de er på græs allerede i dag.</p>
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="label text-[10px]">Antal i dag</label>
@@ -384,12 +390,6 @@ function FlockEditor({ f, fields, others, onChange, today }: { f: FlockState; fi
               {fields.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </div>
-        </div>
-
-        <div>
-          <label className="label text-[10px]">På græs fra (valgfrit)</label>
-          <input type="date" className="input w-full mt-0.5 text-sm" value={f.from ?? ""} onChange={e => onChange({ from: e.target.value || null })} />
-          <p className="text-[10px] text-earth-500 mt-1">Tom = på græs fra i dag. Fx 1. marts for høns, der først kommer ud i foråret.</p>
         </div>
 
         {chickens && (
