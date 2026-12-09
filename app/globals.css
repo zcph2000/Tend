@@ -13,9 +13,9 @@
     --card:           #fffdf8;
     --border:         rgba(46, 51, 32, 0.12);
     --border-strong:  rgba(46, 51, 32, 0.22);
-    --text:           #252b1c;   /* primær tekst — dyb skovgrøn */
-    --text-muted:     #3b4024;   /* sekundær tekst — mørk oliven */
-    --text-subtle:    #636b3c;   /* svag tekst — oliven */
+    --text:           #2b3d1a;   /* primær tekst — dyb skovgrøn */
+    --text-muted:     #3d542a;   /* sekundær tekst — mørk oliven */
+    --text-subtle:    #5f7442;   /* svag tekst — oliven */
 
     /* Kalender-månedsgitter — se app/(app)/operations/calendar/page.tsx */
     --cal-lane-h:     18px;      /* højde pr. periode-opgave-bjælke */
