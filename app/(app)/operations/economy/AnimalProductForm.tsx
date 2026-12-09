@@ -58,13 +58,19 @@ export default function AnimalProductForm({
   recentLogs,
   flocks,
   animals,
+  defaultOpen = false,
+  lastValues = {},
 }: {
   farmId: string;
+  /** Åben fra start (bruges, når den vælges i "Registrér produktion") */
+  defaultOpen?: boolean;
+  /** Sidst brugte indkøbspris pr. produkt og enhed, nøgle "æg|stk" */
+  lastValues?: Record<string, number>;
   recentLogs: AnimalLog[];
   flocks: FlockOption[];
   animals: AnimalOption[];
 }) {
-  const [open, setOpen]               = useState(false);
+  const [open, setOpen]               = useState(defaultOpen);
   const [saving, setSaving]           = useState(false);
   const [productType, setProductType] = useState("æg");
   const [flockId, setFlockId]         = useState("");
@@ -76,6 +82,8 @@ export default function AnimalProductForm({
   const [unit, setUnit]               = useState("stk");
   const [price, setPrice]             = useState("");
   const [vatIncluded, setVatIncluded] = useState(true);
+  const [useType, setUseType]       = useState<"eget" | "solgt">("eget");
+  const [value, setValue]             = useState("");
   const [customerType, setCustomerType] = useState("gårdsalg");
   const [soldTo, setSoldTo]           = useState("");
   const [notes, setNotes]             = useState("");
@@ -126,6 +134,7 @@ export default function AnimalProductForm({
     e.preventDefault();
     if (effectiveQty <= 0 && !qty) return;
     setSaving(true);
+    const valueToSave = (value || String(lastValues[`${productType}|${unit}`] ?? "")) ? Number(value || lastValues[`${productType}|${unit}`]) : undefined;
 
     // 1. Gem produktlog med samlet vægt
     await supabase.from("animal_product_logs").insert({
@@ -136,9 +145,10 @@ export default function AnimalProductForm({
       flock_id:       flockId || null,
       quantity:       effectiveQty || Number(qty),
       unit,
-      sold_to_type:   customerType,
-      sold_to_name:   soldTo || null,
-      price_per_unit: price ? Number(price) : null,
+      sold_to_type:   useType === "eget" ? "ikke_solgt" : customerType,
+      sold_to_name:   useType === "solgt" ? (soldTo || null) : null,
+      price_per_unit: useType === "solgt" && price ? Number(price) : null,
+      value_per_unit: useType === "eget" ? (valueToSave ?? null) : null,
       vat_included:   vatIncluded,
       notes:          notes || null,
     });
@@ -155,7 +165,7 @@ export default function AnimalProductForm({
             weight_kg:     parseFloat(animalWeights[animalId] ?? "0") || null,
             price_per_kg:  price ? Number(price) : null,
             sold_to:       soldTo || null,
-            customer_type: customerType,
+            customer_type: useType === "eget" ? "ikke_solgt" : customerType,
             vat_included:  vatIncluded,
           },
           notes: notes || null,
@@ -180,7 +190,7 @@ export default function AnimalProductForm({
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm transition-colors"
           style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.12)", color: "var(--text-muted)" }}>
           <Plus size={15} />
-          Registrér dyreprodukt eller salg
+          Registrér produktion fra dyr
         </button>
       ) : (
         <form onSubmit={handleSave} className="rounded-xl p-4 space-y-3"
@@ -336,57 +346,87 @@ export default function AnimalProductForm({
             )}
           </div>
 
-          {/* Pris + moms */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="label text-[10px]">Pris pr. {unit}</label>
-              <input type="number" step="0.5" min="0"
-                className="input w-full mt-0.5 text-xs" placeholder="—"
-                value={price} onChange={e => setPrice(e.target.value)} />
-            </div>
-            <div>
-              <label className="label text-[10px]">Moms</label>
-              <div className="flex gap-1 mt-1">
-                {[{ v: true, l: "Inkl." }, { v: false, l: "Ekskl." }].map(opt => (
-                  <button key={String(opt.v)} type="button"
-                    onClick={() => setVatIncluded(opt.v)}
-                    className="flex-1 py-1 rounded-lg text-xs transition-colors"
-                    style={{
-                      background: vatIncluded === opt.v ? "var(--clay, #c4622a)" : "var(--surface)",
-                      color: vatIncluded === opt.v ? "#fff" : "var(--text-muted)",
-                    }}>
-                    {opt.l}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Salgskanal */}
+          {/* Eget forbrug eller salg */}
           <div>
-            <label className="label text-[10px]">Salgskanal</label>
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {CUSTOMER_TYPES.map(ct => (
-                <button key={ct.v} type="button" onClick={() => setCustomerType(ct.v)}
-                  className="px-2.5 py-1 rounded-lg text-xs transition-colors"
+            <label className="label text-[10px]">Hvad er der sket med det?</label>
+            <div className="flex gap-1 mt-1">
+              {([["eget", "Brugt i eget køkken"], ["solgt", "Solgt"]] as const).map(([v, l]) => (
+                <button key={v} type="button" onClick={() => setUseType(v)}
+                  className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors"
                   style={{
-                    background: customerType === ct.v ? "rgba(163,230,53,0.15)" : "var(--surface)",
-                    color: customerType === ct.v ? "#a3e635" : "var(--text-muted)",
-                    border: customerType === ct.v ? "1px solid rgba(163,230,53,0.3)" : "1px solid transparent",
+                    background: useType === v ? "rgba(163,230,53,0.15)" : "var(--surface)",
+                    color: useType === v ? "#a3e635" : "var(--text-muted)",
+                    border: useType === v ? "1px solid rgba(163,230,53,0.3)" : "1px solid transparent",
                   }}>
-                  {ct.l}
+                  {l}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Kundenavn + noter */}
-          <div className="grid grid-cols-2 gap-2">
+          {useType === "eget" ? (
             <div>
-              <label className="label text-[10px]">Kundenavn</label>
-              <input className="input w-full mt-0.5 text-xs" placeholder="—"
-                value={soldTo} onChange={e => setSoldTo(e.target.value)} />
+              <label className="label text-[10px]">Hvad ville det koste at købe ind? (kr pr. {unit})</label>
+              <input type="number" step="0.5" min="0"
+                className="input w-full mt-0.5 text-xs"
+                placeholder={lastValues[`${productType}|${unit}`] != null ? `${lastValues[`${productType}|${unit}`]} (sidst brugt)` : "fx 3"}
+                value={value} onChange={e => setValue(e.target.value)} />
+              <p className="text-[10px] text-earth-500 mt-1">Det er det, firmaet sparer. Lader du feltet stå tomt, bruges sidste pris.</p>
             </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label text-[10px]">Salgspris pr. {unit}</label>
+                  <input type="number" step="0.5" min="0"
+                    className="input w-full mt-0.5 text-xs" placeholder="—"
+                    value={price} onChange={e => setPrice(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label text-[10px]">Moms</label>
+                  <div className="flex gap-1 mt-1">
+                    {[{ v: true, l: "Inkl." }, { v: false, l: "Ekskl." }].map(opt => (
+                      <button key={String(opt.v)} type="button"
+                        onClick={() => setVatIncluded(opt.v)}
+                        className="flex-1 py-1 rounded-lg text-xs transition-colors"
+                        style={{
+                          background: vatIncluded === opt.v ? "var(--clay, #c4622a)" : "var(--surface)",
+                          color: vatIncluded === opt.v ? "#fff" : "var(--text-muted)",
+                        }}>
+                        {opt.l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="label text-[10px]">Solgt til</label>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {CUSTOMER_TYPES.filter(ct => ct.v !== "ikke_solgt").map(ct => (
+                    <button key={ct.v} type="button" onClick={() => setCustomerType(ct.v)}
+                      className="px-2.5 py-1 rounded-lg text-xs transition-colors"
+                      style={{
+                        background: customerType === ct.v ? "rgba(163,230,53,0.15)" : "var(--surface)",
+                        color: customerType === ct.v ? "#a3e635" : "var(--text-muted)",
+                        border: customerType === ct.v ? "1px solid rgba(163,230,53,0.3)" : "1px solid transparent",
+                      }}>
+                      {ct.l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            {useType === "solgt" && (
+              <div>
+                <label className="label text-[10px]">Kundenavn</label>
+                <input className="input w-full mt-0.5 text-xs" placeholder="—"
+                  value={soldTo} onChange={e => setSoldTo(e.target.value)} />
+              </div>
+            )}
             <div>
               <label className="label text-[10px]">Note</label>
               <input className="input w-full mt-0.5 text-xs" placeholder="—"

@@ -1,8 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { TrendingDown, TrendingUp, Euro, Wheat, PawPrint, FileText, Building2, Clock3, BarChart3, Wallet } from "lucide-react";
-import PlantingHarvestRow, { type PlantingRowData, type HarvestLogEntry } from "./PlantingHarvestRow";
-import AnimalProductForm, { type FlockOption, type AnimalOption, type AnimalLog } from "./AnimalProductForm";
+import { Wallet, Building2, ChevronRight, Clock3, FileText } from "lucide-react";
+import ProductionRegister from "./ProductionRegister";
+import type { PlantingPick } from "./PlantProductionForm";
+import { type FlockOption, type AnimalOption } from "./AnimalProductForm";
+import { buildEntries, buildOverview, norm } from "@/lib/economyOverview";
 import ExpenseForm from "./ExpenseForm";
 import ExpenseListRow from "./ExpenseListRow";
 import BulkExpenseForm from "./BulkExpenseForm";
@@ -14,20 +16,12 @@ function fmtDate(d: string) {
   return `${date.getDate()}. ${DA_MONTHS[date.getMonth()]}`;
 }
 
-const TABS = [
-  { key: "planter",   label: "Planteprodukter", Icon: Wheat     },
-  { key: "dyr",       label: "Dyr & produkter", Icon: PawPrint  },
-  { key: "udgifter",  label: "Udgifter",        Icon: FileText  },
-  { key: "arbejdstid",label: "Arbejdstid",      Icon: Clock3    },
-  { key: "rentabilitet", label: "Rentabilitet", Icon: BarChart3 },
-];
-
 export default async function OkonomiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; planting?: string; dept?: string }>;
+  searchParams: Promise<{ tab?: string; planting?: string }>;
 }) {
-  const { tab = "planter", planting: preOpenId, dept: deptFilter = "" } = await searchParams;
+  const { tab = "oversigt", planting: preOpenId } = await searchParams;
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -59,19 +53,19 @@ export default async function OkonomiPage({
   ] = await Promise.all([
     supabase
       .from("farm_expenses")
-      .select("id, date, category, description, amount_dkk, flock_id, department_id, project_id, hours")
+      .select("id, date, category, description, amount_dkk, flock_id, department_id, project_id, hours, product_name")
       .eq("farm_id", farm.id)
       .gte("date", yearStart)
       .order("date", { ascending: false }),
     supabase
       .from("harvest_logs")
-      .select("id, planting_id, bed_id, harvest_date, quantity_kg, quantity_unit, price_per_kg, sold_to, customer_type, vat_included, notes")
+      .select("id, planting_id, bed_id, harvest_date, quantity_kg, quantity_unit, price_per_kg, sold_to, customer_type, vat_included, notes, use_type, product_name, value_per_unit")
       .eq("farm_id", farm.id)
       .gte("harvest_date", yearStart)
       .order("harvest_date", { ascending: false }),
     supabase
       .from("animal_product_logs")
-      .select("id, log_date, product_type, animal_species, flock_id, quantity, unit, sold_to_type, sold_to_name, price_per_unit, vat_included, notes")
+      .select("id, log_date, product_type, animal_species, flock_id, quantity, unit, sold_to_type, sold_to_name, price_per_unit, vat_included, notes, value_per_unit")
       .eq("farm_id", farm.id)
       .gte("log_date", yearStart)
       .order("log_date", { ascending: false }),
@@ -116,490 +110,380 @@ export default async function OkonomiPage({
       .order("name"),
   ]);
 
-  // ── Afdelings-opslag ──────────────────────────────────────────────────
+  // ── Opslag ────────────────────────────────────────────────────
+  const flockName: Record<string, string> = {};
+  for (const f of flockRows ?? []) flockName[f.id] = f.name;
+  const plantingCrop: Record<string, string> = {};
+  for (const p of allPlantingsForDept ?? []) plantingCrop[p.id] = p.crop_name;
+
   const flockDept: Record<string, string> = {};
   for (const f of flockRows ?? []) if (f.department_id) flockDept[f.id] = f.department_id;
-
   const speciesDept: Record<string, string> = {};
   for (const l of deptSpeciesLinks ?? []) speciesDept[l.species_id] = l.department_id;
-
   const plantingDept: Record<string, string> = {};
   for (const p of allPlantingsForDept ?? []) {
     const speciesId = (p.crop_varieties as unknown as { species_id: string } | null)?.species_id;
     if (speciesId && speciesDept[speciesId]) plantingDept[p.id] = speciesDept[speciesId];
   }
-
   const deptNameById: Record<string, string> = {};
   for (const d of departments ?? []) deptNameById[d.id] = d.name;
-
   function deptForExpense(e: { department_id: string | null; flock_id: string | null }) {
     return e.department_id ?? (e.flock_id ? flockDept[e.flock_id] ?? null : null);
   }
-  function deptForFlockId(flockId: string | null) {
-    return flockId ? flockDept[flockId] ?? null : null;
-  }
-  function deptForPlantingId(plantingId: string | null) {
-    return plantingId ? plantingDept[plantingId] ?? null : null;
-  }
 
-  // ── Afdelingsfilter ────────────────────────────────────────────────────
-  const filteredExpenses = deptFilter
-    ? (expenses ?? []).filter(e => deptForExpense(e) === deptFilter)
-    : (expenses ?? []);
-  const filteredAnimalLogs = deptFilter
-    ? (animalLogs ?? []).filter(l => deptForFlockId(l.flock_id) === deptFilter)
-    : (animalLogs ?? []);
-  const filteredHarvestLogs = deptFilter
-    ? (harvestLogs ?? []).filter(l => deptForPlantingId(l.planting_id) === deptFilter)
-    : (harvestLogs ?? []);
-
-  // Flokke med dyreantal
   const animalCountByFlock = (animalRows ?? []).reduce<Record<string, number>>((acc, a) => {
     if (a.flock_id) acc[a.flock_id] = (acc[a.flock_id] ?? 0) + 1;
     return acc;
   }, {});
-
-  const flocks: FlockOption[] = (flockRows ?? []).map(f => ({
-    id: f.id,
-    name: f.name,
-    animalCount: animalCountByFlock[f.id] ?? 0,
-  }));
-
+  const flocks: FlockOption[] = (flockRows ?? []).map(f => ({ id: f.id, name: f.name, animalCount: animalCountByFlock[f.id] ?? 0 }));
   const animals: AnimalOption[] = (animalRows ?? []) as AnimalOption[];
 
-  // Planting-rows (respekterer afdelingsfilter)
-  const logsByPlanting = new Map<string, HarvestLogEntry[]>();
-  for (const log of filteredHarvestLogs) {
-    if (!log.planting_id) continue;
-    const list = logsByPlanting.get(log.planting_id) ?? [];
-    list.push(log as HarvestLogEntry);
-    logsByPlanting.set(log.planting_id, list);
-  }
-  const visiblePlantings = deptFilter
-    ? (activePlantings ?? []).filter(p => deptForPlantingId(p.id) === deptFilter)
-    : (activePlantings ?? []);
-  const plantingRows: PlantingRowData[] = visiblePlantings.map(p => {
-    const bedName = (p.beds as unknown as { name: string } | null)?.name;
-    return {
-      id:                p.id,
-      cropLabel:         `${p.crop_name}${p.variety ? ` · ${p.variety}` : ""}${bedName ? ` — ${bedName}` : ""}`,
-      bedId:             p.bed_id,
-      expectedHarvestAt: p.expected_harvest_at,
-      logs:              logsByPlanting.get(p.id) ?? [],
-    };
+  // ── Overblik ──────────────────────────────────────────────────
+  const entries = buildEntries({
+    harvest: (harvestLogs ?? []) as never,
+    animal: (animalLogs ?? []) as never,
+    plantingCrop, flockName,
   });
-
-  // Økonomi-summer (respekterer afdelingsfilter)
-  const harvestRevenue  = filteredHarvestLogs.reduce((s, l) => s + ((l.quantity_kg ?? 0) * (l.price_per_kg ?? 0)), 0);
-  const animalRevenue   = filteredAnimalLogs.filter(l => l.sold_to_type !== "ikke_solgt").reduce((s, l) => s + (l.quantity * (l.price_per_unit ?? 0)), 0);
-  const totalExpenses   = filteredExpenses.filter(e => e.amount_dkk < 0).reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
-  const subsidies       = filteredExpenses.filter(e => e.amount_dkk > 0).reduce((s, e) => s + e.amount_dkk, 0);
-  const totalRevenue    = harvestRevenue + animalRevenue + subsidies;
-  const netResult       = totalRevenue - totalExpenses;
-
-  // Per-flok P&L (uafhængig af afdelingsfilter — viser altid alle flokke)
-  const flockPL = flocks.map(flock => {
-    const revenue = (animalLogs ?? [])
-      .filter(l => l.flock_id === flock.id && l.sold_to_type !== "ikke_solgt")
-      .reduce((s, l) => s + (l.quantity * (l.price_per_unit ?? 0)), 0);
-    const costs = (expenses ?? [])
-      .filter(e => e.flock_id === flock.id && e.amount_dkk < 0)
-      .reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
-    return { ...flock, revenue, costs, net: revenue - costs };
-  }).filter(f => f.revenue > 0 || f.costs > 0);
-
-  // ── Arbejdstid ─────────────────────────────────────────────────────────
+  const overview = buildOverview({
+    entries, expenses: (expenses ?? []) as never, tasks: (farmTasks ?? []) as never, plantingCrop, flockName,
+  });
   const hourlyRate = farm.default_hourly_rate_dkk ?? null;
-  const filteredTasks = deptFilter
-    ? (farmTasks ?? []).filter(t => {
-        const d = deptForFlockId(t.flock_id) ?? deptForPlantingId(t.bed_planting_id);
-        return d === deptFilter;
-      })
-    : (farmTasks ?? []);
-  const totalMinutesLogged = filteredTasks.reduce((s, t) => s + (t.actual_minutes ?? 0), 0);
+  const kr = (n: number) => `${Math.round(n).toLocaleString("da-DK")} kr`;
+  const hoursText = `${Math.round(overview.minutes / 60 * 10) / 10} t`;
+
+  // Forslag og sidst brugte priser til registreringen
+  const productSet = new Set<string>();
+  for (const p of activePlantings ?? []) productSet.add(p.crop_name);
+  for (const e of entries) if (e.source === "harvest") productSet.add(e.product);
+  const lastValues: Record<string, number> = {};
+  const animalLastValues: Record<string, number> = {};
+  for (const l of [...(harvestLogs ?? [])].reverse()) {   // ældste først, så nyeste vinder
+    if (l.use_type !== "solgt" && l.value_per_unit) {
+      const name = l.product_name || (l.planting_id ? plantingCrop[l.planting_id] : "");
+      if (name) lastValues[`${norm(name)}|${l.quantity_unit ?? "kg"}`] = l.value_per_unit;
+    }
+  }
+  for (const l of [...(animalLogs ?? [])].reverse()) {
+    if (l.value_per_unit) animalLastValues[`${l.product_type}|${l.unit}`] = l.value_per_unit;
+  }
+  const plantingPicks: PlantingPick[] = (activePlantings ?? []).map(p => {
+    const bed = (p.beds as unknown as { name: string } | null)?.name;
+    return { id: p.id, bedId: p.bed_id, crop: p.crop_name, label: `${p.crop_name}${p.variety ? ` · ${p.variety}` : ""}${bed ? ` — ${bed}` : ""}` };
+  });
+  const initialPlanting = preOpenId ? plantingPicks.find(p => p.id === preOpenId) ?? null : null;
+
+  // Seneste registreringer (produktion og udgifter blandet)
+  type Recent = { key: string; date: string; title: string; sub: string; amount: number; kind: "eget" | "solgt" | "udgift" | "tilskud" };
+  const recent: Recent[] = [
+    ...entries.map<Recent>(e => ({
+      key: `p${e.id}`, date: e.date,
+      title: `${e.product} · ${e.quantity % 1 === 0 ? e.quantity : e.quantity.toFixed(1)} ${e.unit}`,
+      sub: e.use === "solgt" ? `Solgt${e.customer ? ` til ${e.customer}` : ""}` : e.missingPrice ? "Eget køkken · mangler indkøbspris" : "Eget køkken",
+      amount: e.amount, kind: e.use,
+    })),
+    ...(expenses ?? []).map<Recent>(x => ({
+      key: `x${x.id}`, date: x.date, title: x.description || x.category,
+      sub: x.product_name ? `${x.category} · ${x.product_name}` : x.category,
+      amount: Math.abs(x.amount_dkk), kind: x.amount_dkk < 0 ? "udgift" : "tilskud",
+    })),
+  ].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const KIND = {
+    eget: { label: "Sparet", color: "#a3e635", sign: "" },
+    solgt: { label: "Salg", color: "#a3e635", sign: "+" },
+    udgift: { label: "Udgift", color: "#f87171", sign: "−" },
+    tilskud: { label: "Tilskud", color: "#a3e635", sign: "+" },
+  } as const;
+
+  // ── Arbejdstid fordelt på opgavetype ───────────────────────────
   const byTaskType = new Map<string, { minutes: number; count: number }>();
-  for (const t of filteredTasks) {
+  for (const t of farmTasks ?? []) {
     const key = t.task_type ?? "andet";
     const cur = byTaskType.get(key) ?? { minutes: 0, count: 0 };
-    cur.minutes += t.actual_minutes ?? 0;
-    cur.count += 1;
+    cur.minutes += t.actual_minutes ?? 0; cur.count += 1;
     byTaskType.set(key, cur);
   }
   const taskTypeRows = [...byTaskType.entries()].sort((a, b) => b[1].minutes - a[1].minutes);
 
-  // ── Rentabilitet pr. afdeling ────────────────────────────────────────
-  const deptRevenue: Record<string, number> = {};
-  const deptExpense: Record<string, number> = {};
-  const deptMinutes: Record<string, number> = {};
-  function addDeptRevenue(d: string | null, amt: number) { if (d) deptRevenue[d] = (deptRevenue[d] ?? 0) + amt; }
-  function addDeptExpense(d: string | null, amt: number) { if (d) deptExpense[d] = (deptExpense[d] ?? 0) + amt; }
-
-  for (const l of harvestLogs ?? []) {
-    addDeptRevenue(deptForPlantingId(l.planting_id), (l.quantity_kg ?? 0) * (l.price_per_kg ?? 0));
-  }
-  for (const l of animalLogs ?? []) {
-    if (l.sold_to_type === "ikke_solgt") continue;
-    addDeptRevenue(deptForFlockId(l.flock_id), l.quantity * (l.price_per_unit ?? 0));
+  // ── Pr. afdeling ───────────────────────────────────────────────
+  const deptRevenue: Record<string, number> = {}, deptExpense: Record<string, number> = {}, deptMinutes: Record<string, number> = {};
+  const add = (m: Record<string, number>, k: string | null, v: number) => { if (k) m[k] = (m[k] ?? 0) + v; };
+  for (const e of entries) {
+    const log = e.source === "harvest" ? (harvestLogs ?? []).find(h => h.id === e.id) : (animalLogs ?? []).find(a => a.id === e.id);
+    const d = e.source === "harvest"
+      ? ((log as { planting_id: string | null } | undefined)?.planting_id ? plantingDept[(log as { planting_id: string }).planting_id] ?? null : null)
+      : ((log as { flock_id: string | null } | undefined)?.flock_id ? flockDept[(log as { flock_id: string }).flock_id] ?? null : null);
+    add(deptRevenue, d, e.amount);
   }
   for (const e of expenses ?? []) {
     const d = deptForExpense(e);
-    if (e.amount_dkk < 0) addDeptExpense(d, Math.abs(e.amount_dkk));
-    else addDeptRevenue(d, e.amount_dkk);
+    if (e.amount_dkk < 0) add(deptExpense, d, Math.abs(e.amount_dkk)); else add(deptRevenue, d, e.amount_dkk);
   }
   for (const t of farmTasks ?? []) {
-    const d = deptForFlockId(t.flock_id) ?? deptForPlantingId(t.bed_planting_id);
-    if (d) deptMinutes[d] = (deptMinutes[d] ?? 0) + (t.actual_minutes ?? 0);
+    const d = (t.flock_id ? flockDept[t.flock_id] : null) ?? (t.bed_planting_id ? plantingDept[t.bed_planting_id] : null) ?? null;
+    add(deptMinutes, d, t.actual_minutes ?? 0);
+  }
+  const deptRows = (departments ?? []).map(d => {
+    const revenue = deptRevenue[d.id] ?? 0, expense = deptExpense[d.id] ?? 0, minutes = deptMinutes[d.id] ?? 0;
+    const net = revenue - expense;
+    return { id: d.id, name: d.name, revenue, expense, minutes, net, perHour: minutes > 0 ? net / (minutes / 60) : null };
+  }).filter(d => d.revenue > 0 || d.expense > 0 || d.minutes > 0);
+
+  const card = { background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" } as const;
+  const back = (
+    <Link href="/operations/economy" className="text-sm text-earth-300 flex items-center gap-1">← Økonomi</Link>
+  );
+
+  // ── Undervisninger ──────────────────────────────────────────────
+  if (tab === "udgifter") {
+    return (
+      <div className="space-y-3 pb-24">
+        {back}
+        <h1 className="text-xl font-bold text-earth-50">Udgifter og tilskud {currentYear}</h1>
+        <ExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} projects={projects ?? []} products={[...productSet]} />
+        <BulkExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} />
+        <div className="rounded-2xl overflow-hidden" style={card}>
+          {(expenses ?? []).length === 0 ? (
+            <p className="px-4 py-6 text-center text-xs text-earth-500">Ingen udgifter registreret endnu</p>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {(expenses ?? []).map(e => (
+                <ExpenseListRow key={e.id} expense={e} farmId={farm.id} flocks={flocks}
+                  departments={departments ?? []} projects={projects ?? []}
+                  departmentName={(() => { const d = deptForExpense(e); return d ? deptNameById[d] ?? null : null; })()} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
-  const deptRentability = (departments ?? [])
-    .map(d => {
-      const revenue = deptRevenue[d.id] ?? 0;
-      const expense = deptExpense[d.id] ?? 0;
-      const minutes = deptMinutes[d.id] ?? 0;
-      const net = revenue - expense;
-      return { id: d.id, name: d.name, revenue, expense, minutes, net, perHour: minutes > 0 ? net / (minutes / 60) : null };
-    })
-    .filter(d => d.revenue > 0 || d.expense > 0 || d.minutes > 0);
+  if (tab === "arbejdstid") {
+    return (
+      <div className="space-y-3 pb-24">
+        {back}
+        <h1 className="text-xl font-bold text-earth-50">Arbejdstid {currentYear}</h1>
+        <div className="rounded-2xl p-4" style={card}>
+          <p className="text-2xl font-bold text-earth-50">{hoursText}</p>
+          {hourlyRate ? (
+            <p className="text-sm mt-1" style={{ color: "#a3e635" }}>≈ {kr(overview.minutes / 60 * hourlyRate)} til {hourlyRate} kr/time</p>
+          ) : (
+            <p className="text-xs text-earth-500 mt-1">Sæt en timesats i <Link href="/settings" className="underline">Indstillinger</Link> for at se det i kroner.</p>
+          )}
+          <p className="text-[11px] text-earth-500 mt-2">Tiden kommer fra de opgaver, du afkrydser med tid.</p>
+        </div>
+        {taskTypeRows.length === 0 ? (
+          <p className="text-xs text-earth-500 text-center py-6">Ingen tid registreret endnu i år</p>
+        ) : (
+          <div className="rounded-2xl overflow-hidden divide-y divide-white/5" style={card}>
+            {taskTypeRows.map(([type, { minutes, count }]) => (
+              <div key={type} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-earth-100">{TASK_TYPE_LABELS[type as keyof typeof TASK_TYPE_LABELS] ?? type}</p>
+                  <p className="text-[11px] text-earth-500">{count} {count === 1 ? "opgave" : "opgaver"}</p>
+                </div>
+                <span className="text-xs font-semibold text-earth-200">{Math.round(minutes / 60 * 10) / 10} t</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
-  // ── Rentabilitet pr. sort ────────────────────────────────────────────
-  const plantingLabel: Record<string, string> = {};
-  for (const p of allPlantingsForDept ?? []) {
-    plantingLabel[p.id] = `${p.crop_name}${p.variety ? ` · ${p.variety}` : ""}`;
+  if (tab === "afdelinger") {
+    return (
+      <div className="space-y-3 pb-24">
+        {back}
+        <h1 className="text-xl font-bold text-earth-50">Pr. afdeling {currentYear}</h1>
+        <div className="rounded-2xl overflow-hidden" style={card}>
+          {deptRows.length === 0 ? (
+            <p className="px-4 py-6 text-center text-xs text-earth-500">
+              Ingen data endnu. Tildel flokke og afgrøder til afdelinger under <Link href="/operations/economy/departments" className="underline">Afdelinger</Link>.
+            </p>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {deptRows.map(d => (
+                <div key={d.id} className="px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-earth-100">{d.name}</p>
+                    <span className="text-sm font-semibold" style={{ color: d.net >= 0 ? "#a3e635" : "#f87171" }}>
+                      {d.net >= 0 ? "+" : "−"}{kr(Math.abs(d.net))}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-earth-400 mt-0.5">
+                    Værdi og salg {kr(d.revenue)} · udgifter {kr(d.expense)}
+                    {d.minutes > 0 && <> · {Math.round(d.minutes / 60 * 10) / 10} t</>}
+                    {d.perHour !== null && <> · {kr(d.perHour)}/time</>}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
-  const varietyRevenue: Record<string, number> = {};
-  const varietyMinutes: Record<string, number> = {};
-  for (const l of harvestLogs ?? []) {
-    if (!l.planting_id) continue;
-    const label = plantingLabel[l.planting_id];
-    if (!label) continue;
-    varietyRevenue[label] = (varietyRevenue[label] ?? 0) + (l.quantity_kg ?? 0) * (l.price_per_kg ?? 0);
-  }
-  for (const t of farmTasks ?? []) {
-    if (!t.bed_planting_id) continue;
-    const label = plantingLabel[t.bed_planting_id];
-    if (!label) continue;
-    varietyMinutes[label] = (varietyMinutes[label] ?? 0) + (t.actual_minutes ?? 0);
-  }
-  const varietyLabels = new Set([...Object.keys(varietyRevenue), ...Object.keys(varietyMinutes)]);
-  const varietyRentability = [...varietyLabels]
-    .map(label => {
-      const revenue = varietyRevenue[label] ?? 0;
-      const minutes = varietyMinutes[label] ?? 0;
-      return { label, revenue, minutes, perHour: minutes > 0 ? revenue / (minutes / 60) : null };
-    })
-    .sort((a, b) => (b.perHour ?? b.revenue) - (a.perHour ?? a.revenue));
+
+  // ── Oversigt ────────────────────────────────────────────────────
+  const top = overview.ranking.slice(0, 5);
+  const rest = overview.ranking.slice(5);
+  const rankRow = (r: typeof overview.ranking[number]) => (
+    <div key={r.label} className="flex items-center gap-3 px-4 py-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm text-earth-100 truncate">{r.label}</p>
+        <p className="text-[11px] text-earth-400 mt-0.5">
+          Værdi og salg {kr(r.ownValue + r.sales)}
+          {r.costs > 0 && <> · udgifter {kr(r.costs)}</>}
+          {r.minutes > 0 && <> · {Math.round(r.minutes / 60 * 10) / 10} t</>}
+        </p>
+      </div>
+      {r.perHour !== null ? (
+        <span className="text-sm font-semibold flex-shrink-0" style={{ color: r.perHour >= 0 ? "#a3e635" : "#f87171" }}>{kr(r.perHour)}/t</span>
+      ) : (
+        <span className="text-[11px] text-earth-500 flex-shrink-0">Ingen tid endnu</span>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-4 pb-24">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-earth-50">Økonomi & Admin</h1>
-          <p className="text-sm text-earth-300 mt-0.5">{currentYear}</p>
-        </div>
-        <div className="flex gap-2 flex-shrink-0">
-          <Link
-            href="/operations/economy/budget"
-            className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}
-          >
-            <Wallet size={13} />
-            Budget
-          </Link>
-          <Link
-            href="/operations/economy/departments"
-            className="flex items-center gap-1.5 text-xs text-earth-300 py-2 px-3 rounded-xl"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.08)" }}
-          >
-            <Building2 size={13} />
-            Afdelinger
-          </Link>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-earth-50">Økonomi</h1>
+        <p className="text-sm text-earth-300 mt-0.5">{currentYear}</p>
       </div>
 
-      {/* Afdelingsfilter */}
-      {(departments ?? []).length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          <Link
-            href={`/operations/economy?tab=${tab}`}
-            className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
-            style={{
-              background: !deptFilter ? "var(--clay, #c4622a)" : "var(--surface)",
-              color: !deptFilter ? "#fff" : "var(--text-muted)",
-            }}
-          >
-            Hele gården
-          </Link>
-          {(departments ?? []).map(d => (
-            <Link
-              key={d.id}
-              href={`/operations/economy?tab=${tab}&dept=${d.id}`}
-              className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
-              style={{
-                background: deptFilter === d.id ? "var(--clay, #c4622a)" : "var(--surface)",
-                color: deptFilter === d.id ? "#fff" : "var(--text-muted)",
-              }}
-            >
-              {d.name}
+      {/* Tre tal */}
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          { label: "Egen produktion", value: overview.ownValue, color: "#a3e635", bg: "rgba(163,230,53,0.08)", hint: "sparet indkøb" },
+          { label: "Salg", value: overview.sales, color: "#a3e635", bg: "rgba(163,230,53,0.08)", hint: "direkte salg" },
+          { label: "Udgifter", value: overview.costs, color: "#f87171", bg: "rgba(239,68,68,0.08)", hint: "direkte" },
+        ].map(({ label, value, color, bg, hint }) => (
+          <div key={label} className="rounded-xl p-3 text-center" style={{ background: bg }}>
+            <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color }}>{label}</p>
+            <p className="text-sm font-bold leading-tight mt-1" style={{ color }}>{kr(value)}</p>
+            <p className="text-[10px] text-earth-500 mt-0.5">{hint}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl px-4 py-3" style={card}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm text-earth-200">Samlet gevinst</p>
+          <p className="text-lg font-bold" style={{ color: overview.gain >= 0 ? "#a3e635" : "#f87171" }}>
+            {overview.gain >= 0 ? "+" : "−"}{kr(Math.abs(overview.gain))}
+          </p>
+        </div>
+        <p className="text-[11px] text-earth-400 mt-0.5">
+          Tid brugt: {hoursText}{hourlyRate ? ` (≈ ${kr(overview.minutes / 60 * hourlyRate)})` : ""}
+        </p>
+        {overview.missingPrice > 0 && (
+          <p className="text-[11px] mt-1" style={{ color: "#fbbf24" }}>
+            {overview.missingPrice} registrering{overview.missingPrice > 1 ? "er" : ""} fra eget køkken mangler indkøbspris og tæller 0 kr.
+          </p>
+        )}
+        <details className="group mt-2">
+          <summary className="list-none cursor-pointer text-[11px] text-earth-400 select-none">
+            <span className="group-open:hidden">Hvad tæller med? ›</span><span className="hidden group-open:inline">Skjul ‹</span>
+          </summary>
+          <div className="text-[11px] text-earth-400 mt-1.5 space-y-1">
+            <p><span className="text-earth-200">Egen produktion:</span> mængde brugt i eget køkken × hvad det ville koste at købe ind. Det er det, firmaet sparer.</p>
+            <p><span className="text-earth-200">Salg:</span> det, du har fået betalt for direkte salg.</p>
+            <p><span className="text-earth-200">Udgifter:</span> det, du har registreret som udgift, som frø, foder og dyrlæge. {overview.subsidies > 0 && `Tilskud på ${kr(overview.subsidies)} er lagt til gevinsten.`}</p>
+            <p><span className="text-earth-200">Samlet gevinst:</span> egen produktion + salg + tilskud − udgifter. Arbejdstiden er ikke trukket fra, men vises ved siden af.</p>
+          </div>
+        </details>
+      </div>
+
+      {/* Registrér */}
+      <div className="space-y-2">
+        <ProductionRegister
+          farmId={farm.id} products={[...productSet].sort((a, b) => a.localeCompare(b, "da"))}
+          plantings={plantingPicks} lastValues={lastValues} animalLastValues={animalLastValues}
+          initialPlanting={initialPlanting} flocks={flocks} animals={animals} recentAnimalLogs={[]}
+        />
+        <ExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} projects={projects ?? []} products={[...productSet]} />
+      </div>
+
+      {/* Hvad er værd at gøre mere af */}
+      <div className="rounded-2xl overflow-hidden" style={card}>
+        <div className="px-4 pt-3 pb-2 border-b border-white/5">
+          <p className="text-sm font-semibold text-earth-100">Hvad er værd at gøre mere af?</p>
+          <p className="text-[11px] text-earth-400 mt-0.5">Rangeret efter gevinst pr. arbejdstime (værdi og salg minus udgifter).</p>
+        </div>
+        {overview.ranking.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-earth-500">
+            Registrér produktion, udgifter og tid på opgaverne, så dukker rangeringen op her.
+          </p>
+        ) : (
+          <>
+            <div className="divide-y divide-white/5">{top.map(rankRow)}</div>
+            {rest.length > 0 && (
+              <details className="group border-t border-white/5">
+                <summary className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-earth-400 select-none">
+                  <span className="group-open:hidden">Vis alle {overview.ranking.length} ›</span><span className="hidden group-open:inline">Skjul ‹</span>
+                </summary>
+                <div className="divide-y divide-white/5">{rest.map(rankRow)}</div>
+              </details>
+            )}
+          </>
+        )}
+        {overview.sharedCosts > 0 && (
+          <p className="px-4 py-2 text-[10px] text-earth-500 border-t border-white/5">
+            {kr(overview.sharedCosts)} i udgifter hører ikke til et bestemt produkt og er ikke med i rangeringen.
+          </p>
+        )}
+      </div>
+
+      {/* Seneste */}
+      <div className="rounded-2xl overflow-hidden" style={card}>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Seneste</p>
+        {recent.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-earth-500">Intet registreret endnu i år</p>
+        ) : (
+          <div className="divide-y divide-white/5">
+            {recent.slice(0, 10).map(r => (
+              <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
+                <span className="text-[11px] text-earth-500 w-14 flex-shrink-0">{fmtDate(r.date)}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-earth-100 truncate">{r.title}</p>
+                  <p className="text-[11px] text-earth-400 truncate">{r.sub}</p>
+                </div>
+                <span className="text-xs font-semibold flex-shrink-0" style={{ color: KIND[r.kind].color }}>
+                  {KIND[r.kind].sign}{kr(r.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Mere */}
+      <details className="group rounded-2xl" style={card}>
+        <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
+          <span className="text-sm font-semibold text-earth-100">Mere</span>
+          <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+        </summary>
+        <div className="divide-y divide-white/5 border-t border-white/5">
+          {[
+            { href: "/operations/economy?tab=udgifter", icon: FileText, label: "Alle udgifter og tilskud", sub: "Se, ret og slet" },
+            { href: "/operations/economy?tab=arbejdstid", icon: Clock3, label: "Arbejdstid", sub: "Fordelt på opgavetype" },
+            { href: "/operations/economy?tab=afdelinger", icon: Building2, label: "Pr. afdeling", sub: "Grøntsager, høns, får …" },
+            { href: "/operations/economy/budget", icon: Wallet, label: "Budget og projekter", sub: "Planlagt mod virkeligt" },
+            { href: "/operations/economy/departments", icon: Building2, label: "Opret og ret afdelinger", sub: "" },
+          ].map(({ href, icon: Icon, label, sub }) => (
+            <Link key={href} href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-white/5">
+              <Icon size={15} className="text-earth-300 flex-shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm text-earth-100">{label}</span>
+                {sub && <span className="block text-[11px] text-earth-400">{sub}</span>}
+              </span>
+              <ChevronRight size={14} className="text-earth-500" />
             </Link>
           ))}
         </div>
-      )}
-
-      {/* Årsresultat */}
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { label:"Udgifter", value:totalExpenses, icon:<TrendingDown size={13}/>, color:"#f87171", bg:"rgba(239,68,68,0.08)" },
-          { label:"Indtægt",  value:totalRevenue,  icon:<TrendingUp  size={13}/>, color:"#a3e635", bg:"rgba(163,230,53,0.08)" },
-          { label:"Resultat", value:netResult, icon:<Euro size={13}/>,
-            color: netResult >= 0 ? "#a3e635" : "#f87171",
-            bg:    netResult >= 0 ? "rgba(163,230,53,0.08)" : "rgba(239,68,68,0.08)" },
-        ].map(({ label, value, icon, color, bg }) => (
-          <div key={label} className="rounded-xl p-3 text-center" style={{ background: bg }}>
-            <div className="flex items-center justify-center gap-0.5 mb-1" style={{ color }}>
-              {icon}
-              <span className="text-[10px] font-semibold uppercase tracking-wide">{label}</span>
-            </div>
-            <p className="text-sm font-bold leading-tight" style={{ color }}>
-              {label === "Resultat" && value > 0 ? "+" : ""}
-              {Math.round(value).toLocaleString("da-DK")} kr
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl" style={{ background: "var(--surface)" }}>
-        {TABS.map(({ key, label, Icon }) => (
-          <Link key={key} href={`/operations/economy?tab=${key}${deptFilter ? `&dept=${deptFilter}` : ""}`}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-colors"
-            style={{
-              background: tab === key ? "var(--surface-raised)" : "transparent",
-              color:      tab === key ? "var(--text-primary, #f5f0e8)" : "var(--text-muted)",
-            }}>
-            <Icon size={13} />
-            <span className="hidden sm:inline">{label}</span>
-            <span className="sm:hidden">{label.split(" ")[0]}</span>
-          </Link>
-        ))}
-      </div>
-
-      {/* ── Planteprodukter ── */}
-      {tab === "planter" && (
-        <div className="space-y-3">
-          {plantingRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(255,255,255,0.1)" }}>
-              <p className="text-xs text-earth-500">Ingen aktive plantinger at høste fra</p>
-              <Link href="/farming/beds" className="text-xs text-earth-400 underline mt-1 block">Gå til bede →</Link>
-            </div>
-          ) : (
-            plantingRows.map(row => (
-              <PlantingHarvestRow key={row.id} planting={row} farmId={farm.id} defaultOpen={row.id === preOpenId} />
-            ))
-          )}
-          {plantingRows.some(r => r.logs.length > 0) && (
-            <p className="text-[10px] text-earth-600 px-1">Klik ↓ ved en afgrøde for at se tidligere registreringer</p>
-          )}
-        </div>
-      )}
-
-      {/* ── Dyr & produkter ── */}
-      {tab === "dyr" && (
-        <div className="space-y-4">
-          {/* Per-flok P&L */}
-          {flockPL.length > 0 && (
-            <div className="rounded-2xl overflow-hidden"
-              style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <p className="px-4 pt-3 pb-2 text-[10px] font-semibold text-earth-500 uppercase tracking-widest">
-                Flok-økonomi {currentYear}
-              </p>
-              <div className="divide-y divide-white/5">
-                {flockPL.map(f => (
-                  <div key={f.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-earth-100">{f.name}</p>
-                      <div className="flex gap-3 mt-0.5 text-[11px] text-earth-500">
-                        {f.revenue > 0 && <span style={{ color: "#a3e635" }}>+{Math.round(f.revenue).toLocaleString("da-DK")} kr</span>}
-                        {f.costs > 0 && <span style={{ color: "#f87171" }}>−{Math.round(f.costs).toLocaleString("da-DK")} kr</span>}
-                      </div>
-                    </div>
-                    <span className="text-sm font-semibold flex-shrink-0"
-                      style={{ color: f.net >= 0 ? "#a3e635" : "#f87171" }}>
-                      {f.net >= 0 ? "+" : ""}{Math.round(f.net).toLocaleString("da-DK")} kr
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <AnimalProductForm
-            farmId={farm.id}
-            recentLogs={filteredAnimalLogs as AnimalLog[]}
-            flocks={flocks}
-            animals={animals}
-          />
-        </div>
-      )}
-
-      {/* ── Udgifter ── */}
-      {tab === "udgifter" && (
-        <div className="space-y-3">
-          <ExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} projects={projects ?? []} />
-          <BulkExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} />
-
-          <div className="rounded-2xl overflow-hidden"
-            style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
-              Udgifter & tilskud {currentYear}
-            </p>
-            {filteredExpenses.length === 0 ? (
-              <div className="px-4 py-6 text-center">
-                <p className="text-xs text-earth-500">Ingen udgifter registreret endnu</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-white/5">
-                {filteredExpenses.map(e => (
-                  <ExpenseListRow
-                    key={e.id}
-                    expense={e}
-                    farmId={farm.id}
-                    flocks={flocks}
-                    departments={departments ?? []}
-                    projects={projects ?? []}
-                    departmentName={(() => { const d = deptForExpense(e); return d ? deptNameById[d] ?? null : null; })()}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Arbejdstid ── */}
-      {tab === "arbejdstid" && (
-        <div className="space-y-3">
-          <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="text-[10px] font-semibold text-earth-500 uppercase tracking-widest mb-2">
-              Logget arbejdstid {currentYear}
-            </p>
-            <div className="flex items-baseline gap-2">
-              <p className="text-2xl font-bold text-earth-50">
-                {Math.round(totalMinutesLogged / 60 * 10) / 10}t
-              </p>
-              <p className="text-xs text-earth-400">({totalMinutesLogged} min)</p>
-            </div>
-            {hourlyRate ? (
-              <p className="text-sm mt-1" style={{ color: "#a3e635" }}>
-                ≈ {Math.round(totalMinutesLogged / 60 * hourlyRate).toLocaleString("da-DK")} kr til {hourlyRate} kr/time
-              </p>
-            ) : (
-              <p className="text-xs text-earth-500 mt-1">
-                Sæt en timesats i <Link href="/settings" className="underline">Indstillinger</Link> for at se det som kroner.
-              </p>
-            )}
-          </div>
-
-          {taskTypeRows.length === 0 ? (
-            <div className="rounded-xl p-6 text-center" style={{ border: "1px dashed rgba(255,255,255,0.1)" }}>
-              <p className="text-xs text-earth-500">Ingen tidsregistreringer endnu i år</p>
-              <p className="text-[11px] text-earth-600 mt-1">Logges når du afkrydser en opgave med opgavetype i kalenderen eller på et bed</p>
-            </div>
-          ) : (
-            <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
-                Fordelt pr. opgavetype
-              </p>
-              <div className="divide-y divide-white/5">
-                {taskTypeRows.map(([type, { minutes, count }]) => (
-                  <div key={type} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-earth-100">{TASK_TYPE_LABELS[type as keyof typeof TASK_TYPE_LABELS] ?? type}</p>
-                      <p className="text-[11px] text-earth-500 mt-0.5">{count} {count === 1 ? "opgave" : "opgaver"}</p>
-                    </div>
-                    <span className="text-xs font-semibold text-earth-200 flex-shrink-0">
-                      {Math.round(minutes / 60 * 10) / 10}t
-                      {hourlyRate && <span className="text-earth-500"> · {Math.round(minutes / 60 * hourlyRate).toLocaleString("da-DK")} kr</span>}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Rentabilitet ── */}
-      {tab === "rentabilitet" && (
-        <div className="space-y-4">
-          <p className="text-[11px] text-earth-500 px-1">
-            Bygget på det du allerede har registreret — indtægt fra høst/dyreprodukter/tilskud, udgift fra Udgifter-fanen, og tid fra tidsregistreringen. Ingen skøn eller fordelte fællesudgifter.
-          </p>
-
-          {/* Pr. afdeling */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
-              Pr. afdeling {currentYear}
-            </p>
-            {deptRentability.length === 0 ? (
-              <div className="px-4 py-6 text-center">
-                <p className="text-xs text-earth-500">Ingen data endnu — tildel flokke/afgrøder til afdelinger under <Link href="/operations/economy/departments" className="underline">Afdelinger</Link></p>
-              </div>
-            ) : (
-              <div className="divide-y divide-white/5">
-                {deptRentability.map(d => (
-                  <div key={d.id} className="px-4 py-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-earth-100">{d.name}</p>
-                      <span className="text-sm font-semibold" style={{ color: d.net >= 0 ? "#a3e635" : "#f87171" }}>
-                        {d.net >= 0 ? "+" : ""}{Math.round(d.net).toLocaleString("da-DK")} kr
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-earth-500">
-                      {d.revenue > 0 && <span style={{ color: "#a3e635" }}>+{Math.round(d.revenue).toLocaleString("da-DK")} kr</span>}
-                      {d.expense > 0 && <span style={{ color: "#f87171" }}>−{Math.round(d.expense).toLocaleString("da-DK")} kr</span>}
-                      {d.minutes > 0 && <span>{Math.round(d.minutes / 60 * 10) / 10}t logget</span>}
-                      {d.perHour !== null && <span>{Math.round(d.perHour).toLocaleString("da-DK")} kr/time</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Pr. sort */}
-          <div className="rounded-2xl overflow-hidden" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">
-              Pr. sort {currentYear}
-            </p>
-            {varietyRentability.length === 0 ? (
-              <div className="px-4 py-6 text-center">
-                <p className="text-xs text-earth-500">Ingen høst eller tidsregistrering endnu i år</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-white/5">
-                {varietyRentability.map(v => (
-                  <div key={v.label} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-earth-100 truncate">{v.label}</p>
-                      <p className="text-[11px] text-earth-500 mt-0.5">
-                        {v.revenue > 0 ? `${Math.round(v.revenue).toLocaleString("da-DK")} kr` : "Ingen indtægt"}
-                        {v.minutes > 0 && <span> · {Math.round(v.minutes / 60 * 10) / 10}t</span>}
-                      </p>
-                    </div>
-                    {v.perHour !== null ? (
-                      <span className="text-sm font-semibold flex-shrink-0" style={{ color: v.perHour >= 0 ? "#a3e635" : "#f87171" }}>
-                        {Math.round(v.perHour).toLocaleString("da-DK")} kr/time
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-earth-600 flex-shrink-0">Ingen tid logget</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      </details>
     </div>
   );
 }

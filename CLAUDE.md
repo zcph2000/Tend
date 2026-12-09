@@ -112,11 +112,13 @@ Oversigt med links til undermoduler:
 - Delt event-beregning (rotation, høst, farm_tasks) i `lib/calendarEvents.ts` — `getCalendarEvents(supabase, farmId, rangeStart, rangeEnd)` — bruges af både måneds- og dagsvisning
 - Opgaver oprettes automatisk fra plantningsplanlæggeren
 
-**Økonomi (`/operations/economy`)**
-- Oversigt over høstlogning og dyreprodukter og udgifter
-- Log høst fra plantning (PlantingHarvestRow)
-- Log dyreprodukt: mælk, æg, uld osv. (AnimalProductForm)
-- Log udgift (ExpenseForm)
+**Økonomi (`/operations/economy`)** — bygget om til "hvad er værd at gøre mere af" (gården sælger mest ikke selv, restauranten er samme firma)
+- Forsiden: tre tal (Egen produktion = mængde brugt i eget køkken × indkøbsværdi, Salg = direkte salg, Udgifter), "Samlet gevinst" (egen produktion + salg + tilskud − udgifter; arbejdstid vises ved siden af, trækkes ikke fra), "Hvad tæller med?" bag tryk, knapperne "Registrér produktion" og "Registrér udgift", "Hvad er værd at gøre mere af?" (rangeret efter gevinst pr. arbejdstime, top 5 + resten bag tryk), "Seneste" (10, produktion og udgifter blandet) og "Mere" (alle udgifter `?tab=udgifter`, arbejdstid `?tab=arbejdstid`, pr. afdeling `?tab=afdelinger`, budget, afdelinger)
+- Al beregning ligger i `lib/economyOverview.ts` (`buildEntries`, `buildOverview`) — ren kode. Høst og dyreprodukter er ét begreb (produktion): `use` = eget | solgt. Ældre høstlogs uden `use_type` med pris regnes som salg, uden pris som eget; dyreprodukter med `sold_to_type='ikke_solgt'` (eller ingen) er eget. Eget forbrug uden indkøbspris tæller 0 kr og tælles som "mangler indkøbspris" i en gul note
+- Rangering grupperer pr. afgrødenavn (høst) eller flok (dyr, ellers produkttype). Udgifter høre til via `farm_expenses.product_name` (nyt, valgfrit felt i udgiftsformularen) eller `flock_id`; udgifter uden begge er "fælles" og ikke med i rangeringen. Tid kommer fra afkrydsede opgaver (`actual_minutes`) via `bed_planting_id`/`flock_id`. Værdi pr. m² bed er IKKE bygget endnu
+- Registrering: `ProductionRegister` (vælg "Fra jord og træer" → `PlantProductionForm`, eller "Fra dyr" → `AnimalProductForm`). Eget forbrug spørger om indkøbspris pr. enhed og husker den sidst brugte pr. produkt/enhed (`lastValues`); solgt spørger pris, moms, kundetype og navn. Høstopgavens "Log den høstede mængde" åbner `?planting=ID` med formularen udfyldt
+- Migrering `supabase/economy_production_migration.sql`: `harvest_logs.product_name/use_type/value_per_unit`, `animal_product_logs.value_per_unit`, `farm_expenses.product_name`
+- Den gamle lange liste over alle plantninger (`PlantingHarvestRow`) og de fem faner er fjernet
 
 ### Biodiversitet (`/biodiversity`)
 - Log biodiversitetsobservationer: insekter, fugle, planter, svampe, pattedyr

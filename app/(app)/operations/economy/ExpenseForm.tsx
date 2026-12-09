@@ -24,6 +24,7 @@ export type ExpenseRecord = {
   department_id: string | null;
   project_id?: string | null;
   hours?: number | null;
+  product_name?: string | null;
 };
 
 export default function ExpenseForm({
@@ -33,6 +34,7 @@ export default function ExpenseForm({
   projects = [],
   existing,
   onDone,
+  products = [],
 }: {
   farmId: string;
   flocks: FlockOption[];
@@ -43,6 +45,8 @@ export default function ExpenseForm({
   existing?: ExpenseRecord;
   /** Kaldes efter gem/slet ved redigering, så den indlejrende komponent kan lukke formularen. */
   onDone?: () => void;
+  /** Produkter/afgrøder en udgift kan høre til (til forslag i feltet) */
+  products?: string[];
 }) {
   const isEdit = !!existing;
   const [open, setOpen]           = useState(isEdit);
@@ -58,6 +62,7 @@ export default function ExpenseForm({
   const [departmentId, setDepartmentId] = useState(existing?.department_id ?? "");
   const [projectId, setProjectId] = useState(existing?.project_id ?? "");
   const [hours, setHours]         = useState(existing?.hours != null ? String(existing.hours) : "");
+  const [productName, setProductName] = useState(existing?.product_name ?? "");
   const router = useRouter();
   const supabase = createClient();
 
@@ -74,6 +79,7 @@ export default function ExpenseForm({
       flock_id:    flockId || null,
       department_id: departmentId || null,
       project_id: projectId || null,
+      product_name: productName.trim() || null,
       hours: category === "løn" && hours ? Number(hours) : null,
     };
     if (isEdit) {
@@ -85,7 +91,7 @@ export default function ExpenseForm({
     if (isEdit) {
       onDone?.();
     } else {
-      setDesc(""); setAmount(""); setFlockId(""); setDepartmentId(""); setProjectId(""); setHours("");
+      setDesc(""); setAmount(""); setFlockId(""); setDepartmentId(""); setProjectId(""); setHours(""); setProductName("");
       setOpen(false);
     }
     router.refresh();
@@ -192,6 +198,13 @@ export default function ExpenseForm({
             </select>
           </div>
         )}
+      </div>
+
+      <div>
+        <label className="label text-[10px]">Hører til produkt eller afgrøde (valgfrit)</label>
+        <input className="input w-full mt-0.5 text-sm" list="expense-products" placeholder="fx Tomat, Æg — så tæller den med i rangeringen"
+          value={productName} onChange={e => setProductName(e.target.value)} />
+        <datalist id="expense-products">{products.map(p => <option key={p} value={p} />)}</datalist>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
