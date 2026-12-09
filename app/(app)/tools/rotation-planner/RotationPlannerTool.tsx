@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Plus, X, RotateCcw, Lightbulb, AlertTriangle } from "lucide-react";
 import { toISODate } from "@/lib/calendarEvents";
-import { areaFromNet, autoAngle, bedBlockRings, layoutSections, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
+import { autoAngle, bedBlockRings, layoutNetCells, layoutSections, netDims, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
 
 const SectionLayoutMap = dynamic(() => import("./SectionLayoutMap"), {
   ssr: false,
   loading: () => <div className="w-full rounded-xl flex items-center justify-center text-[11px] text-earth-500" style={{ height: 320, background: "#111" }}>Kortet indlæses...</div>,
 });
-type FieldLayout = { sections: LSection[]; used: boolean; angle: number; manualAngle?: number; key: string; loadKey: number; stale?: boolean };
+type FieldLayout = { sections: LSection[]; used: boolean; angle: number; manualAngle?: number; variant?: number; key: string; loadKey: number; stale?: boolean };
 import {
   planGrazing, suggest, SPECIES_LABEL,
   type FieldInput, type FlockInput, type PlanInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
@@ -59,6 +59,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   ));
   const [zones, setZones] = useState<Record<string, Ring[]>>({});
   const [netM, setNetM] = useState<number | null>(null);
+  const [netShare, setNetShare] = useState(0.4);
 
   // Udkast gemmes i browseren, så det ikke går tabt
   const storageKey = `tend-rotation-draft-${farmId}`;
@@ -75,6 +76,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         if (d.layouts) setLayouts(prev => ({ ...prev, ...Object.fromEntries(Object.entries(d.layouts as Record<string, FieldLayout>).filter(([id, l]) => fields.some(f => f.id === id) && (l.sections ?? []).every(x => Array.isArray(x.pieces?.[0]?.[0]?.[0]))).map(([id, l]) => [id, { ...l, loadKey: (prev[id]?.loadKey ?? 0) + 1 }])) }));
         if (d.zones) setZones(d.zones);
         if (d.netM) setNetM(d.netM);
+        if (d.netShare) setNetShare(d.netShare);
       }
     } catch { /* ignorer */ }
     setHydrated(true);
@@ -84,8 +86,8 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
     if (!hydrated) return;
     const f: Record<string, Partial<FlockState>> = {};
     for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, from: s.from, startFieldId: s.startFieldId };
-    try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year, layouts, zones, netM })); } catch { /* ignorer */ }
-  }, [hydrated, storageKey, use, flockState, productivity, standing, year, layouts, zones, netM]);
+    try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year, layouts, zones, netM, netShare })); } catch { /* ignorer */ }
+  }, [hydrated, storageKey, use, flockState, productivity, standing, year, layouts, zones, netM, netShare]);
 
   // Brugbart areal pr. mark efter fradrag af bede og uegnede områder (kun marker med omrids på kortet)
   const usableByField = useMemo(() => {
@@ -118,14 +120,15 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
       settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing], sectionHa },
     };
   };
-  const netHa = netM ? areaFromNet(netM) / 10000 : null;
+  const net = netM ? netDims(netM, netShare) : null;
+  const netHa = net ? (net.a * net.b) / 10000 : null;
   const baseInput = useMemo(() => makeInput(false, netHa),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [fields, flockState, use, year, today, productivity, standing, netM, usableByField]);
+  [fields, flockState, use, year, today, productivity, standing, netM, netShare, usableByField]);
   const baseResult = useMemo(() => (step === "plan" ? planGrazing(baseInput) : null), [step, baseInput]);
   const input = useMemo(() => makeInput(true, netHa ?? baseResult?.sectionHa ?? null),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [fields, flockState, use, year, today, productivity, standing, netM, usableByField, layouts, baseResult]);
+  [fields, flockState, use, year, today, productivity, standing, netM, netShare, usableByField, layouts, baseResult]);
 
   const result = useMemo(() => (step === "plan" ? planGrazing(input) : null), [step, input]);
   const suggestions = useMemo(() => (result ? suggest(input, result) : []), [result, input]);
@@ -145,18 +148,27 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         const n = Math.max(1, baseResult.sections.filter(x => x.fieldId === f.id).length);
         const frac = Math.min(1, (useEff(f) * 10000) / usableM2);
         const zs = zones[f.id] ?? [];
-        const key = `${n}|${cur?.manualAngle ?? "auto"}|${frac.toFixed(3)}|${zs.map(z => z.length + ":" + z.reduce((a, p) => a + p[0] + p[1], 0).toFixed(6)).join("/")}`;
-        if (cur && cur.key === key) continue;
-        const o = { field: f.ring, beds: blocked, zones: zs, count: n, useFraction: frac, namePrefix: f.name };
-        const angle = cur?.manualAngle ?? autoAngle(o);
-        const { sections } = layoutSections({ ...o, angleDeg: angle });
-        next[f.id] = { sections, used: false, angle, manualAngle: cur?.manualAngle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
+        const zkey = zs.map(z => z.length + ":" + z.reduce((a, p) => a + p[0] + p[1], 0).toFixed(6)).join("/");
+        if (net) {
+          const key = `net|${netM}|${netShare}|${cur?.variant ?? 0}|${frac.toFixed(3)}|${zkey}`;
+          if (cur && cur.key === key) continue;
+          const maxCells = frac < 0.999 ? Math.max(1, Math.round((useEff(f) * 10000) / (net.a * net.b))) : undefined;
+          const { sections } = layoutNetCells({ field: f.ring, beds: blocked, zones: zs, a: net.a, b: net.b, maxCells, variant: cur?.variant ?? 0, namePrefix: f.name });
+          next[f.id] = { sections, used: false, angle: 0, variant: cur?.variant ?? 0, key, loadKey: (cur?.loadKey ?? 0) + 1 };
+        } else {
+          const key = `${n}|${cur?.manualAngle ?? "auto"}|${frac.toFixed(3)}|${zkey}`;
+          if (cur && cur.key === key) continue;
+          const o = { field: f.ring, beds: blocked, zones: zs, count: n, useFraction: frac, namePrefix: f.name };
+          const angle = cur?.manualAngle ?? autoAngle(o);
+          const { sections } = layoutSections({ ...o, angleDeg: angle });
+          next[f.id] = { sections, used: false, angle, manualAngle: cur?.manualAngle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
+        }
         changed = true;
       }
       return changed ? next : prev;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseResult, fields, use, zones, usableByField, blocked]);
+  }, [baseResult, fields, use, zones, usableByField, blocked, layouts, net?.a, net?.b, netM, netShare]);
 
   function editLayout(fid: string, sections: LSection[]) {
     setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { angle: 0, key: "", loadKey: 0 }), sections, used: true } }));
@@ -164,7 +176,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   function redraw(fid: string, turn: boolean) {
     const cur = layouts[fid];
     if (cur?.used && !window.confirm("Dine ændringer af sektionerne på denne mark erstattes af et nyt forslag. Fortsæt?")) return;
-    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], used: false, stale: false, key: "", manualAngle: turn ? (prev[fid].angle + 90) % 180 : undefined } } : prev));
+    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], used: false, stale: false, key: "", manualAngle: turn && !netM ? (prev[fid].angle + 90) % 180 : undefined, variant: netM ? (turn ? (prev[fid].variant ?? 0) + 1 : 0) : undefined } } : prev));
   }
   function changeZones(fid: string, next: Ring[], reload: boolean) {
     setZones(z => ({ ...z, [fid]: next }));
@@ -354,7 +366,20 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         <div>
           <label className="label text-[10px]">Har du et mobilt hegn? Længde i meter (valgfrit)</label>
           <input type="number" min="0" placeholder="fx 50" className="input w-full mt-0.5 text-sm" value={netM ?? ""} onChange={e => setNetM(Number(e.target.value) > 0 ? Number(e.target.value) : null)} />
-          {netM && <p className="text-[10px] text-earth-500 mt-1">Et net på {netM} m kan lukke en indhegning på ca. {Math.round(areaFromNet(netM))} m² (2 gange så lang som bred). Planen bruger den størrelse til sektionerne.</p>}
+          {net && (
+            <div className="mt-2 space-y-1.5">
+              <p className="text-[11px] text-earth-300">Hvilken form vil du lave af nettet? Planen lægger så mange af dem som muligt ind på marken, uden om bede og uegnede områder.</p>
+              <div className="flex gap-1.5">
+                {[0.2, 0.3, 0.4].map(sh => {
+                  const d = netDims(netM!, sh);
+                  return <button key={sh} type="button" className="flex-1 py-2 rounded-lg text-xs" onClick={() => setNetShare(sh)}
+                    style={{ background: netShare === sh ? "var(--clay, #c4622a)" : "var(--surface-raised)", color: netShare === sh ? "#fff" : "var(--text-muted)" }}>
+                    {d.a.toLocaleString("da-DK")} × {d.b.toLocaleString("da-DK")} m<span className="block text-[10px] opacity-80">{Math.round(d.a * d.b)} m²</span>
+                  </button>;
+                })}
+              </div>
+            </div>
+          )}
         </div>
         {usedFields.map(f => {
           const secs = r.sections.filter(x => x.fieldId === f.id);
@@ -382,11 +407,12 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
                   <SectionLayoutMap token={mapboxToken} field={f.ring} beds={bedBlockRings(f.ring, blocked)} zones={mine} sections={lay.sections} loadKey={lay.loadKey}
                     namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onZones={z => changeZones(f.id, z, false)} />
                 )}
+                {netM && areas.length === 0 && <p className="text-[11px]" style={{ color: "#fbbf24" }}>Der er ikke plads til en hel indhegning på {net?.a} × {net?.b} m her. Prøv en anden form, eller tag mere jord med.</p>}
                 {areas.length > 0 && <p className="text-[11px] text-earth-400">{areas.length} sektioner, {Math.round(Math.min(...areas))}–{Math.round(Math.max(...areas))} m² hver. Numrene på kortet er sektionernes rækkefølge.</p>}
                 {f.sections.length === 0 && (
                   <div className="flex gap-1.5">
-                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, false)}>Tegn sektionerne forfra</button>
-                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, true)}>Skær den anden vej</button>
+                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, false)}>{netM ? "Placér forfra" : "Tegn sektionerne forfra"}</button>
+                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, true)}>{netM ? "Prøv en anden placering" : "Skær den anden vej"}</button>
                   </div>
                 )}
                 {lay?.stale && <p className="text-[11px]" style={{ color: "#fbbf24" }}>Du har ændret uegnede områder. Tryk Tegn sektionerne forfra, så sektionerne tager hensyn til dem.</p>

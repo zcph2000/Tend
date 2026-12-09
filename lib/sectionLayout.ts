@@ -48,6 +48,20 @@ function clipAxis(ring: P[], ax: 0 | 1, c: number): P[] {
 }
 const areaBelow = (m: Poly[], ax: 0 | 1, c: number) => m.reduce((s, poly) => s + poly.reduce((a, r, i) => { const k = clipAxis(r, ax, c); return a + (i === 0 ? 1 : -1) * (k.length >= 3 ? ringArea(k) : 0); }, 0), 0);
 
+function clipRect(ring: P[], x0: number, x1: number, y0: number, y1: number): P[] {
+  const flip = (r: P[]) => r.map(([x, y]) => [-x, -y] as P);
+  let r = clipAxis(ring, 0, x1);
+  if (r.length < 3) return [];
+  r = flip(clipAxis(flip(r), 0, -x0));
+  if (r.length < 3) return [];
+  r = clipAxis(r, 1, y1);
+  if (r.length < 3) return [];
+  r = flip(clipAxis(flip(r), 1, -y0));
+  return r;
+}
+const areaInRect = (m: Poly[], x0: number, x1: number, y0: number, y1: number) =>
+  m.reduce((s, poly) => s + poly.reduce((a, r, i) => { const k = clipRect(r, x0, x1, y0, y1); return a + (i === 0 ? 1 : -1) * (k.length >= 3 ? ringArea(k) : 0); }, 0), 0);
+
 const asGeom = (ring: P[]) => [ring.map(p => [p[0], p[1]] as [number, number])] as [number, number][][];
 
 // ── Bede: gør dem til få, rene blokke ───────────────────────────
@@ -216,4 +230,85 @@ export function areaFromNet(netM: number): number {
 export function bedBlockRings(field: Ring, beds: Ring[]): Ring[] {
   const f = frameOf(field);
   return blocksFromBeds(beds, f).map(b => toLL(b, f));
+}
+
+
+export type NetOptions = {
+  field: Ring;
+  beds: Ring[];
+  zones: Ring[];
+  a: number;                  // indhegningens korte side (m)
+  b: number;                  // indhegningens lange side (m)
+  maxCells?: number;          // højst så mange (ellers alle der kan være)
+  variant?: number;           // 0 = bedste placering, 1 = næstbedste osv.
+  namePrefix: string;
+};
+
+/**
+ * Mobilt hegn: læg så mange hele indhegninger (a × b m) som muligt ind på det brugbare areal.
+ * Prøver flere retninger (ud fra markens kanter), begge vendinger og forskudte net, og vælger den placering
+ * der rummer flest hele indhegninger. Kun indhegninger, der ligger helt (mindst 92 %) på brugbart areal, tæller.
+ */
+export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2: number; tried: number } {
+  const f0 = frameOf(o.field);
+  const usable = multiArea(regionOf(o.field, o.beds, o.zones, f0));
+  if (usable <= 0 || o.a <= 0 || o.b <= 0) return { sections: [], usableM2: usable, tried: 0 };
+  const cellA = o.a * o.b;
+
+  // retninger: markens længste retning og de længste kanter
+  const pts = toM(o.field, f0).slice(0, -1);
+  const edges = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return { len: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: ((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI + 180) % 180 }; }).sort((x, y) => y.len - x.len);
+  const angles: number[] = [];
+  const addAngle = (a: number) => { const r = Math.round(a) % 180; if (!angles.some(x => Math.abs(x - r) < 6 || Math.abs(x - r) > 174)) angles.push(r); };
+  addAngle(bestAngle(o.field)); for (const e of edges.slice(0, 3)) addAngle(e.ang); addAngle(bestAngle(o.field) + 90);
+
+  type Cand = { angle: number; swap: boolean; ox: number; oy: number; cells: { i: number; j: number }[]; score: number };
+  const best: Cand[] = [];
+  for (const angle of angles) {
+    const f = frameOf(o.field, angle);
+    const region = regionOf(o.field, o.beds, o.zones, f);
+    const xs = region.flatMap(p => p[0].map(q => q[0])), ys = region.flatMap(p => p[0].map(q => q[1]));
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    for (const swap of [false, true]) {
+      const w = swap ? o.b : o.a, h = swap ? o.a : o.b;
+      let top: Cand | null = null;
+      for (const fx of [0, 1 / 3, 2 / 3]) for (const fy of [0, 1 / 3, 2 / 3]) {
+        const ox = minX - fx * w, oy = minY - fy * h;
+        const cells: { i: number; j: number }[] = [];
+        for (let i = 0; ox + i * w < maxX; i++) for (let j = 0; oy + j * h < maxY; j++) {
+          if (areaInRect(region, ox + i * w, ox + (i + 1) * w, oy + j * h, oy + (j + 1) * h) >= 0.92 * cellA) cells.push({ i, j });
+        }
+        if (!top || cells.length > top.cells.length) top = { angle, swap, ox, oy, cells, score: cells.length };
+      }
+      if (top && top.cells.length > 0) best.push(top);
+    }
+  }
+  best.sort((x, y) => y.score - x.score);
+  if (best.length === 0) return { sections: [], usableM2: usable, tried: 0 };
+  // næste variant = næste placering med en anden retning/vending
+  const v = Math.max(0, o.variant ?? 0) % Math.min(best.length, 6);
+  const pick = best[v];
+
+  const f = frameOf(o.field, pick.angle);
+  const region = regionOf(o.field, o.beds, o.zones, f);
+  const w = pick.swap ? o.b : o.a, h = pick.swap ? o.a : o.b;
+  // slangerækkefølge: søjle for søjle, frem og tilbage
+  const cols = new Map<number, number[]>();
+  for (const c of pick.cells) cols.set(c.i, [...(cols.get(c.i) ?? []), c.j]);
+  const order: { i: number; j: number }[] = [];
+  [...cols.keys()].sort((x, y) => x - y).forEach((i, k) => { const js = cols.get(i)!.sort((x, y) => x - y); if (k % 2 === 1) js.reverse(); js.forEach(j => order.push({ i, j })); });
+  const limited = o.maxCells ? order.slice(0, o.maxCells) : order;
+  const sections: LSection[] = [];
+  for (const c of limited) {
+    const cell = clipTo(region, rectPoly(pick.ox + c.i * w, pick.ox + (c.i + 1) * w, pick.oy + c.j * h, pick.oy + (c.j + 1) * h));
+    if (cell.length === 0) continue;
+    sections.push({ id: `L${sections.length + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: cell.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(cell) });
+  }
+  return { sections, usableM2: usable, tried: best.length };
+}
+
+/** Nettets form: a + b = halv omkreds. `share` er den korte sides andel (fx 0,4 → 10 × 15 m ved 50 m). */
+export function netDims(netM: number, share: number): { a: number; b: number } {
+  const half = netM / 2;
+  return { a: Math.round(half * share * 10) / 10, b: Math.round(half * (1 - share) * 10) / 10 };
 }
