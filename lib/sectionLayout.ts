@@ -1,99 +1,68 @@
-// Sektionsinddeling på kortet: ren geometri, ingen kort-bibliotek.
-// Marken skæres i lige store striber på tværs af markens længste retning.
-// Bede, ældre sektioner og områder brugeren har markeret som uegnede trækkes fra først,
-// så der aldrig lægges en sektion oven på dem.
+// Sektionsinddeling på kortet: ren geometri.
+// Marken skæres i lige store parallelle striber på tværs af den valgte retning.
+// Bede, ældre sektioner og uegnede områder trækkes fra først (rigtig polygon-subtraktion),
+// så sektioner aldrig lægges oven på dem, og hver sektion bliver én ren figur (evt. med hul).
+import polygonClipping from "polygon-clipping";
 
 export type Ring = [number, number][];                       // [lng, lat], lukket
-export type LSection = { id: string; name: string; pieces: Ring[]; areaM2: number };
+export type LPolygon = Ring[];                                // ydre ring + evt. huller
+export type LSection = { id: string; name: string; pieces: LPolygon[]; areaM2: number };
 
-type P = [number, number];                                    // meter
-type Frame = { lng0: number; lat0: number; mx: number; my: number };
+type P = [number, number];                                    // meter i drejet ramme: x = langs stribernes række, y = på tværs
+type Poly = P[][];                                            // ydre ring + huller
+type Frame = { lng0: number; lat0: number; mx: number; my: number; cos: number; sin: number };
 
-const frameOf = (ring: Ring): Frame => {
+const frameOf = (ring: Ring, angleDeg = 0): Frame => {
   const lng0 = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const lat0 = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-  return { lng0, lat0, mx: 111320 * Math.cos((lat0 * Math.PI) / 180), my: 111320 };
+  const r = (angleDeg * Math.PI) / 180;
+  return { lng0, lat0, mx: 111320 * Math.cos((lat0 * Math.PI) / 180), my: 111320, cos: Math.cos(r), sin: Math.sin(r) };
 };
-const toM = (r: Ring, f: Frame): P[] => r.map(([lng, lat]) => [(lng - f.lng0) * f.mx, (lat - f.lat0) * f.my]);
+const toM = (r: Ring, f: Frame): P[] => r.map(([lng, lat]) => {
+  const x = (lng - f.lng0) * f.mx, y = (lat - f.lat0) * f.my;
+  return [x * f.cos + y * f.sin, -x * f.sin + y * f.cos] as P;
+});
 const toLL = (pts: P[], f: Frame): Ring => {
-  const out: Ring = pts.map(([x, y]) => [x / f.mx + f.lng0, y / f.my + f.lat0]);
-  if (out.length && (out[0][0] !== out[out.length - 1][0] || out[0][1] !== out[out.length - 1][1])) out.push([...out[0]] as [number, number]);
+  const out: Ring = pts.map(([u, v]) => {
+    const x = u * f.cos - v * f.sin, y = u * f.sin + v * f.cos;
+    return [x / f.mx + f.lng0, y / f.my + f.lat0] as [number, number];
+  });
+  if (out.length && (out[0][0] !== out[out.length - 1][0] || out[0][1] !== out[out.length - 1][1])) out.push([out[0][0], out[0][1]]);
   return out;
 };
-const open = (pts: P[]): P[] => (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1] ? pts.slice(0, -1) : pts);
 
-const signedArea = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
-const area = (p: P[]) => Math.abs(signedArea(p));
-const ccw = (p: P[]): P[] => (signedArea(p) < 0 ? [...p].reverse() : p);
+const ringArea = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; };
+const polyArea = (poly: Poly) => poly.reduce((s, r, i) => s + (i === 0 ? 1 : -1) * ringArea(r), 0);
+const multiArea = (m: Poly[]) => m.reduce((s, p) => s + polyArea(p), 0);
 
-/** Behold den del af polygonen, hvor n·p <= c (Sutherland–Hodgman mod ét halvplan) */
-function clipHalf(poly: P[], nx: number, ny: number, c: number): P[] {
+/** Behold den del af en ring, hvor x <= c (Sutherland–Hodgman mod ét halvplan; arealet bliver rigtigt) */
+function clipX(ring: P[], c: number): P[] {
   const out: P[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length];
-    const da = nx * a[0] + ny * a[1] - c, db = nx * b[0] + ny * b[1] - c;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const da = a[0] - c, db = b[0] - c;
     if (da <= 0) out.push(a);
-    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
-      const t = da / (da - db);
-      out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-    }
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const t = da / (da - db); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
   }
   return out;
 }
+const areaBelow = (m: Poly[], c: number) => m.reduce((s, poly) => s + poly.reduce((a, r, i) => { const k = clipX(r, c); return a + (i === 0 ? 1 : -1) * (k.length >= 3 ? ringArea(k) : 0); }, 0), 0);
 
-/** Træk en konveks (ccw) polygon fra en polygon: giver op til n stykker */
-function subtractConvex(subject: P[], conv: P[]): P[][] {
-  const pieces: P[][] = [];
-  let rest = subject;
-  for (let i = 0; i < conv.length && rest.length >= 3; i++) {
-    const a = conv[i], b = conv[(i + 1) % conv.length];
-    // ccw: indersiden ligger til venstre for a→b. Normal der peger udad: (dy, -dx)
-    const nx = b[1] - a[1], ny = -(b[0] - a[0]);
-    const c = nx * a[0] + ny * a[1];
-    const outside = clipHalf(rest, -nx, -ny, -c);            // n·p >= c: uden for kanten
-    if (outside.length >= 3 && area(outside) > 0.01) pieces.push(outside);
-    rest = clipHalf(rest, nx, ny, c);                         // fortsæt med det, der er inden for kanten
+const asGeom = (ring: P[]) => [ring.map(p => [p[0], p[1]] as [number, number])] as [number, number][][];
+
+/** Marken minus bede/uegnede områder, som en liste af polygoner (meter, drejet ramme) */
+function regionOf(field: Ring, blocked: Ring[], f: Frame): Poly[] {
+  let region: Poly[] = [[toM(field, f)]];
+  for (const b of blocked) {
+    try {
+      const sub = asGeom(toM(b, f));
+      region = polygonClipping.difference(region as never, sub as never) as unknown as Poly[];
+    } catch { /* ugyldig figur (fx krydsende linjer) springes over */ }
   }
-  return pieces;                                              // resten er inde i conv og fjernes
+  return region.filter(p => polyArea(p) > 0.05);
 }
 
-/** Ear-clipping: del en (også konkav) polygon i trekanter, så hver kan trækkes fra som konveks */
-function triangulate(poly0: P[]): P[][] {
-  const poly = ccw(open(poly0));
-  if (poly.length < 3) return [];
-  const idx = poly.map((_, i) => i);
-  const tris: P[][] = [];
-  const cross = (a: P, b: P, c: P) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const inTri = (p: P, a: P, b: P, c: P) => cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
-  let guard = 0;
-  while (idx.length > 3 && guard++ < 5000) {
-    let cut = false;
-    for (let k = 0; k < idx.length; k++) {
-      const ia = idx[(k + idx.length - 1) % idx.length], ib = idx[k], ic = idx[(k + 1) % idx.length];
-      const a = poly[ia], b = poly[ib], c = poly[ic];
-      if (cross(a, b, c) <= 1e-9) continue;
-      if (idx.some(j => j !== ia && j !== ib && j !== ic && inTri(poly[j], a, b, c))) continue;
-      tris.push([a, b, c]); idx.splice(k, 1); cut = true; break;
-    }
-    if (!cut) break;
-  }
-  if (idx.length === 3) tris.push([poly[idx[0]], poly[idx[1]], poly[idx[2]]]);
-  return tris;
-}
-
-/** Marken minus bede/uegnede områder, som en liste af stykker (meter) */
-export function usableRegion(field: Ring, blocked: Ring[], f: Frame): P[][] {
-  let pieces: P[][] = [ccw(open(toM(field, f)))];
-  for (const ring of blocked) {
-    for (const tri of triangulate(toM(ring, f))) pieces = pieces.flatMap(p => subtractConvex(p, tri));
-  }
-  return pieces.filter(p => p.length >= 3 && area(p) > 0.05);
-}
-
-const totalArea = (pieces: P[][]) => pieces.reduce((s, p) => s + area(p), 0);
-const areaBelow = (pieces: P[][], dx: number, dy: number, u: number) => pieces.reduce((s, p) => { const c = clipHalf(p, dx, dy, u); return s + (c.length >= 3 ? area(c) : 0); }, 0);
-
-/** Retning (grader) der skærer på tværs af markens længste side */
+/** Retning (grader) som sektionerne følger: striberne skæres på tværs af markens længste side */
 export function bestAngle(field: Ring): number {
   const f = frameOf(field), pts = toM(field, f);
   let best = 0, bestLen = -1;
@@ -110,57 +79,50 @@ export type LayoutOptions = {
   field: Ring;
   blocked: Ring[];            // bede, ældre sektioner, uegnede områder
   count: number;              // antal sektioner
-  angleDeg: number;           // retning stribernes rækkefølge følger
+  angleDeg: number;           // retningen sektionerne følger efter hinanden
   useFraction?: number;       // 0–1: kun så stor en del af det brugbare areal skæres i sektioner
   namePrefix: string;
 };
 
-/** Skær det brugbare areal i `count` lige store striber */
+/** Skær det brugbare areal i `count` lige store parallelle striber */
 export function layoutSections(o: LayoutOptions): { sections: LSection[]; usableM2: number } {
-  const f = frameOf(o.field);
-  const pieces = usableRegion(o.field, o.blocked, f);
-  const usable = totalArea(pieces);
+  const f = frameOf(o.field, o.angleDeg);
+  const region = regionOf(o.field, o.blocked, f);
+  const usable = multiArea(region);
   const n = Math.max(1, Math.round(o.count));
   if (usable <= 0) return { sections: [], usableM2: 0 };
   const target = usable * Math.min(1, Math.max(0.01, o.useFraction ?? 1));
-  const r = (o.angleDeg * Math.PI) / 180, dx = Math.cos(r), dy = Math.sin(r);
-  const us = pieces.flat().map(p => p[0] * dx + p[1] * dy);
-  const lo = Math.min(...us) - 1, hi = Math.max(...us) + 1;
-  const bounds: number[] = [lo];
-  for (let k = 1; k < n; k++) {
-    const want = (target * k) / n;
-    let a = lo, b = hi;
-    for (let it = 0; it < 40; it++) { const m = (a + b) / 2; if (areaBelow(pieces, dx, dy, m) < want) a = m; else b = m; }
-    bounds.push((a + b) / 2);
-  }
-  const last = (() => { let a = lo, b = hi; for (let it = 0; it < 40; it++) { const m = (a + b) / 2; if (areaBelow(pieces, dx, dy, m) < target) a = m; else b = m; } return (a + b) / 2; })();
-  bounds.push(last);
+  const xs = region.flatMap(p => p[0].map(q => q[0])), ys = region.flatMap(p => p[0].map(q => q[1]));
+  const lo = Math.min(...xs) - 1, hi = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
+  const solve = (want: number) => { let a = lo, b = hi; for (let it = 0; it < 40; it++) { const m = (a + b) / 2; if (areaBelow(region, m) < want) a = m; else b = m; } return (a + b) / 2; };
+  const bounds = [lo];
+  for (let k = 1; k <= n; k++) bounds.push(solve((target * k) / n));
 
   const sections: LSection[] = [];
   for (let k = 0; k < n; k++) {
-    const stripPieces: P[][] = [];
-    for (const p of pieces) {
-      let c = clipHalf(p, dx, dy, bounds[k + 1]);
-      if (c.length >= 3 && k > 0) c = clipHalf(c, -dx, -dy, -bounds[k]);
-      if (c.length >= 3 && area(c) > 0.3) stripPieces.push(c);
-    }
-    if (stripPieces.length === 0) continue;
-    sections.push({ id: `L${k + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: stripPieces.map(p => toLL(p, f)), areaM2: totalArea(stripPieces) });
+    let strip: Poly[] = [];
+    try {
+      const rect = [[[bounds[k], y0], [bounds[k + 1], y0], [bounds[k + 1], y1], [bounds[k], y1], [bounds[k], y0]]];
+      strip = polygonClipping.intersection(region as never, rect as never) as unknown as Poly[];
+    } catch { strip = []; }
+    strip = strip.filter(p => polyArea(p) > 0.3);
+    if (strip.length === 0) continue;
+    sections.push({ id: `L${k + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: strip.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(strip) });
   }
   return { sections, usableM2: usable };
 }
 
-export const ringAreaM2 = (ring: Ring): number => { const f = frameOf(ring); return area(open(toM(ring, f))); };
-export const sectionAreaM2 = (pieces: Ring[]): number => pieces.reduce((s, r) => s + ringAreaM2(r), 0);
+const ringM2 = (ring: Ring): number => ringArea(toM(ring, frameOf(ring)).slice(0, -1));
+export const polygonAreaM2 = (poly: LPolygon): number => poly.reduce((s, r, i) => s + (i === 0 ? 1 : -1) * ringM2(r), 0);
+export const sectionAreaM2 = (pieces: LPolygon[]): number => pieces.reduce((s, p) => s + polygonAreaM2(p), 0);
 export const ringCentroid = (ring: Ring): [number, number] => {
-  const r = open(ring as unknown as P[]);
+  const r = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring;
   return [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 };
 
 /** Brugbart areal (m²) efter fradrag, uden at skære */
 export function usableAreaM2(field: Ring, blocked: Ring[]): number {
-  const f = frameOf(field);
-  return totalArea(usableRegion(field, blocked, f));
+  return multiArea(regionOf(field, blocked, frameOf(field)));
 }
 
 /** Sektionsstørrelse ud fra et mobilt nets længde: en indhegning på 2:1 (omkreds = nettets længde) */

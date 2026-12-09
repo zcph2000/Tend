@@ -10,7 +10,7 @@ const SectionLayoutMap = dynamic(() => import("./SectionLayoutMap"), {
   ssr: false,
   loading: () => <div className="w-full rounded-xl flex items-center justify-center text-[11px] text-earth-500" style={{ height: 320, background: "#111" }}>Kortet indlæses...</div>,
 });
-type FieldLayout = { sections: LSection[]; used: boolean; angle: number; key: string; loadKey: number };
+type FieldLayout = { sections: LSection[]; used: boolean; angle: number; key: string; loadKey: number; stale?: boolean };
 import {
   planGrazing, suggest, SPECIES_LABEL,
   type FieldInput, type FlockInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
@@ -54,7 +54,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   const [hydrated, setHydrated] = useState(false);
   const [layouts, setLayouts] = useState<Record<string, FieldLayout>>(() => Object.fromEntries(
     fields.filter(f => f.ring && f.sections.length > 0 && f.sections.every(s => s.ring)).map(f => [f.id, {
-      sections: f.sections.map(s => ({ id: s.id, name: s.name, pieces: [s.ring!], areaM2: s.areaHa * 10000 })), used: true, angle: 0, key: "db", loadKey: 0,
+      sections: f.sections.map(s => ({ id: s.id, name: s.name, pieces: [[s.ring!]], areaM2: s.areaHa * 10000 })), used: true, angle: 0, key: "db", loadKey: 0,
     }]),
   ));
   const [zones, setZones] = useState<Record<string, Ring[]>>({});
@@ -72,7 +72,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         if (d.productivity) setProductivity(d.productivity);
         if (d.standing) setStanding(d.standing);
         if (d.year) setYear(d.year);
-        if (d.layouts) setLayouts(prev => ({ ...prev, ...Object.fromEntries(Object.entries(d.layouts as Record<string, FieldLayout>).filter(([id]) => fields.some(f => f.id === id)).map(([id, l]) => [id, { ...l, loadKey: (prev[id]?.loadKey ?? 0) + 1 }])) }));
+        if (d.layouts) setLayouts(prev => ({ ...prev, ...Object.fromEntries(Object.entries(d.layouts as Record<string, FieldLayout>).filter(([id, l]) => fields.some(f => f.id === id) && (l.sections ?? []).every(x => Array.isArray(x.pieces?.[0]?.[0]?.[0]))).map(([id, l]) => [id, { ...l, loadKey: (prev[id]?.loadKey ?? 0) + 1 }])) }));
         if (d.zones) setZones(d.zones);
         if (d.netM) setNetM(d.netM);
       }
@@ -138,7 +138,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         const n = Math.max(1, result.sections.filter(x => x.fieldId === f.id).length);
         const angle = cur?.angle ?? bestAngle(f.ring);
         const frac = Math.min(1, (useEff(f) * 10000) / usableM2);
-        const key = `${n}|${angle}|${frac.toFixed(3)}|${(zones[f.id] ?? []).length}`;
+        const key = `${n}|${angle}|${frac.toFixed(3)}|${(zones[f.id] ?? []).map(z => z.length + ":" + z.reduce((a, p) => a + p[0] + p[1], 0).toFixed(6)).join("/")}`;
         if (cur && cur.key === key) continue;
         const { sections } = layoutSections({ field: f.ring, blocked: [...blocked, ...(zones[f.id] ?? [])], count: n, angleDeg: angle, useFraction: frac, namePrefix: f.name });
         next[f.id] = { sections, used: false, angle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
@@ -159,11 +159,10 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
     if (!f?.ring) return;
     setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { sections: [], loadKey: 0 }), used: false, key: "", angle: turn ? ((prev[fid]?.angle ?? bestAngle(f.ring!)) + 90) % 180 : (prev[fid]?.angle ?? bestAngle(f.ring!)) } }));
   }
-  function changeZones(fid: string, next: Ring[]) {
-    const cur = layouts[fid];
-    if (cur?.used && !window.confirm("Når du ændrer uegnede områder, tegnes sektionerne på marken forfra, og dine egne ændringer går tabt. Fortsæt?")) return;
+  function changeZones(fid: string, next: Ring[], reload: boolean) {
     setZones(z => ({ ...z, [fid]: next }));
-    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], used: false } } : prev));
+    // Rettet af brugeren: sektionerne røres ikke, men brugeren får besked om at tegne forfra
+    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], stale: prev[fid].used ? true : prev[fid].stale, loadKey: reload ? prev[fid].loadKey + 1 : prev[fid].loadKey } } : prev));
   }
 
   const usedHa = fields.reduce((s, f) => s + Math.min(f.areaHa, use[f.id] ?? 0), 0);
@@ -373,7 +372,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
               <div className="px-3 pb-3 space-y-2 border-t border-white/5 pt-3">
                 {lay && (
                   <SectionLayoutMap token={mapboxToken} field={f.ring} beds={blocked} zones={mine} sections={lay.sections} loadKey={lay.loadKey}
-                    namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onAddZone={z => changeZones(f.id, [...mine, z])} />
+                    namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onZones={z => changeZones(f.id, z, false)} />
                 )}
                 {areas.length > 0 && <p className="text-[11px] text-earth-400">{areas.length} sektioner, {Math.round(Math.min(...areas))}–{Math.round(Math.max(...areas))} m² hver. Numrene på kortet er sektionernes rækkefølge.</p>}
                 {f.sections.length === 0 && (
@@ -382,10 +381,12 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
                     <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, true)}>Skær den anden vej</button>
                   </div>
                 )}
+                {lay?.stale && <p className="text-[11px]" style={{ color: "#fbbf24" }}>Du har ændret uegnede områder. Tryk Tegn sektionerne forfra, så sektionerne tager hensyn til dem.</p>
+                }
                 {mine.map((z, i) => (
                   <div key={i} className="flex items-center justify-between text-[11px] text-earth-300">
                     <span>Uegnet område {i + 1}</span>
-                    <button type="button" className="text-earth-400 underline" onClick={() => changeZones(f.id, mine.filter((_, j) => j !== i))}>Fjern</button>
+                    <button type="button" className="text-earth-400 underline" onClick={() => changeZones(f.id, mine.filter((_, j) => j !== i), true)}>Fjern</button>
                   </div>
                 ))}
               </div>

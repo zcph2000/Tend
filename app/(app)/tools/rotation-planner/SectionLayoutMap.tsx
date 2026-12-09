@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ringCentroid, sectionAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
+import { ringCentroid, sectionAreaM2, type LPolygon, type LSection, type Ring } from "@/lib/sectionLayout";
 
 type Props = {
   token: string;
@@ -9,53 +9,70 @@ type Props = {
   beds: Ring[];                 // bede på kortet (kan ikke bruges)
   zones: Ring[];                // områder brugeren har markeret som uegnede
   sections: LSection[];
-  loadKey: number;              // tæl op for at få kortet til at tegne sektionerne forfra
+  loadKey: number;              // tæl op for at få kortet til at tegne sektioner og områder forfra
   namePrefix: string;
   onSections: (s: LSection[]) => void;
-  onAddZone: (r: Ring) => void;
+  onZones: (z: Ring[]) => void;
 };
 
+const notZone = ["!=", "user_zone", "1"], isZone = ["==", "user_zone", "1"];
 const STYLES = [
-  { id: "sec-fill-active", type: "fill", filter: ["all", ["==", "active", "true"], ["==", "$type", "Polygon"]], paint: { "fill-color": "#fbbf24", "fill-opacity": 0.45 } },
-  { id: "sec-fill-inactive", type: "fill", filter: ["all", ["==", "active", "false"], ["==", "$type", "Polygon"]], paint: { "fill-color": "#a3e635", "fill-opacity": 0.28 } },
-  { id: "sec-stroke-active", type: "line", filter: ["all", ["==", "active", "true"], ["==", "$type", "Polygon"]], paint: { "line-color": "#fbbf24", "line-width": 2.5 } },
-  { id: "sec-stroke-inactive", type: "line", filter: ["all", ["==", "active", "false"], ["==", "$type", "Polygon"]], paint: { "line-color": "#d9f99d", "line-width": 1.5 } },
-  { id: "sec-vertex", type: "circle", filter: ["all", ["==", "$type", "Point"], ["==", "meta", "vertex"]], paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-width": 2, "circle-stroke-color": "#d97706" } },
-  { id: "sec-midpoint", type: "circle", filter: ["all", ["==", "$type", "Point"], ["==", "meta", "midpoint"]], paint: { "circle-radius": 4, "circle-color": "#d97706" } },
+  { id: "sec-fill-active", type: "fill", filter: ["all", ["==", "active", "true"], ["==", "$type", "Polygon"], notZone], paint: { "fill-color": "#fbbf24", "fill-opacity": 0.45 } },
+  { id: "sec-fill-inactive", type: "fill", filter: ["all", ["==", "active", "false"], ["==", "$type", "Polygon"], notZone], paint: { "fill-color": "#a3e635", "fill-opacity": 0.28 } },
+  { id: "sec-stroke-active", type: "line", filter: ["all", ["==", "active", "true"], ["==", "$type", "Polygon"], notZone], paint: { "line-color": "#fbbf24", "line-width": 2.5 } },
+  { id: "sec-stroke-inactive", type: "line", filter: ["all", ["==", "active", "false"], ["==", "$type", "Polygon"], notZone], paint: { "line-color": "#d9f99d", "line-width": 1.5 } },
+  { id: "zone-fill-active", type: "fill", filter: ["all", ["==", "active", "true"], ["==", "$type", "Polygon"], isZone], paint: { "fill-color": "#f87171", "fill-opacity": 0.55 } },
+  { id: "zone-fill-inactive", type: "fill", filter: ["all", ["==", "active", "false"], ["==", "$type", "Polygon"], isZone], paint: { "fill-color": "#ef4444", "fill-opacity": 0.4 } },
+  { id: "zone-stroke", type: "line", filter: ["all", ["==", "$type", "Polygon"], isZone], paint: { "line-color": "#fecaca", "line-width": 2, "line-dasharray": [2, 2] } },
+  { id: "sec-vertex", type: "circle", filter: ["all", ["==", "$type", "Point"], ["==", "meta", "vertex"]], paint: { "circle-radius": 7, "circle-color": "#fff", "circle-stroke-width": 2, "circle-stroke-color": "#d97706" } },
+  { id: "sec-midpoint", type: "circle", filter: ["all", ["==", "$type", "Point"], ["==", "meta", "midpoint"]], paint: { "circle-radius": 5, "circle-color": "#d97706" } },
 ];
 
-export default function SectionLayoutMap({ token, field, beds, zones, sections, loadKey, namePrefix, onSections, onAddZone }: Props) {
+type Kind = "section" | "zone";
+type Feat = { id: string; properties: { secId?: string; zone?: string }; geometry: { type: string; coordinates: number[][][] } };
+
+export default function SectionLayoutMap({ token, field, beds, zones, sections, loadKey, namePrefix, onSections, onZones }: Props) {
   const box = useRef<HTMLDivElement>(null);
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const mapRef = useRef<any>(null);
   const drawRef = useRef<any>(null);
   /* eslint-enable @typescript-eslint/no-explicit-any */
-  const modeRef = useRef<"select" | "zone" | "new">("select");
-  const cb = useRef({ onSections, onAddZone, sections, namePrefix });
-  cb.current = { onSections, onAddZone, sections, namePrefix };
+  const kindRef = useRef<Kind | null>(null);
+  const ptsRef = useRef<[number, number][]>([]);
+  const cb = useRef({ onSections, onZones, sections, zones, namePrefix });
+  cb.current = { onSections, onZones, sections, zones, namePrefix };
   const [ready, setReady] = useState(false);
-  const [mode, setMode] = useState<"select" | "zone" | "new">("select");
+  const [kind, setKind] = useState<Kind | null>(null);
+  const [npts, setNpts] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
 
-  const setM = (m: "select" | "zone" | "new") => { modeRef.current = m; setMode(m); };
+  function showDrawing() {
+    const m = mapRef.current;
+    if (!m) return;
+    const pts = ptsRef.current;
+    const features: unknown[] = pts.map(p => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } }));
+    if (pts.length >= 2) features.push({ type: "Feature", properties: {}, geometry: { type: pts.length >= 3 ? "Polygon" : "LineString", coordinates: pts.length >= 3 ? [[...pts, pts[0]]] : pts } });
+    m.getSource("drawing")?.setData({ type: "FeatureCollection", features });
+    setNpts(pts.length);
+  }
 
   function emit() {
     const draw = drawRef.current;
     if (!draw) return;
     const groups = new Map<string, LSection>();
     const known = new Map(cb.current.sections.map(s => [s.id, s]));
+    const zs: Ring[] = [];
     let n = 0;
-    for (const f of draw.getAll().features as { id: string; properties: { secId?: string; name?: string }; geometry: { type: string; coordinates: number[][][] } }[]) {
+    for (const f of draw.getAll().features as Feat[]) {
       if (f.geometry.type !== "Polygon") continue;
-      const ring = f.geometry.coordinates[0] as Ring;
-      let id = f.properties?.secId;
-      if (!id) { id = `N${Date.now().toString(36)}${n++}`; }
+      if (f.properties?.zone === "1") { zs.push(f.geometry.coordinates[0] as Ring); continue; }
+      const id = f.properties?.secId ?? `N${Date.now().toString(36)}${n++}`;
       const g = groups.get(id);
-      if (g) g.pieces.push(ring);
-      else groups.set(id, { id, name: known.get(id)?.name ?? "", pieces: [ring], areaM2: 0 });
+      const poly = f.geometry.coordinates as LPolygon;
+      if (g) g.pieces.push(poly); else groups.set(id, { id, name: known.get(id)?.name ?? "", pieces: [poly], areaM2: 0 });
     }
-    const list = [...groups.values()].map((s, i) => ({ ...s, name: s.name || `${cb.current.namePrefix} ${i + 1}`, areaM2: sectionAreaM2(s.pieces) }));
-    cb.current.onSections(list);
+    cb.current.onSections([...groups.values()].map((s, i) => ({ ...s, name: s.name || `${cb.current.namePrefix} ${i + 1}`, areaM2: sectionAreaM2(s.pieces) })));
+    if (JSON.stringify(zs) !== JSON.stringify(cb.current.zones)) cb.current.onZones(zs);
   }
 
   // Opret kortet
@@ -67,8 +84,7 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
       const MapboxDraw = (await import("@mapbox/mapbox-gl-draw")).default;
       if (cancelled || !box.current) return;
       mapboxgl.accessToken = token;
-      const c = ringCentroid(field);
-      map = new mapboxgl.Map({ container: box.current, style: "mapbox://styles/mapbox/satellite-streets-v12", center: c, zoom: 17 });
+      map = new mapboxgl.Map({ container: box.current, style: "mapbox://styles/mapbox/satellite-streets-v12", center: ringCentroid(field), zoom: 17 });
       const draw = new MapboxDraw({ displayControlsDefault: false, controls: {}, defaultMode: "simple_select", styles: STYLES as never });
       map.addControl(draw);
       map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
@@ -81,24 +97,20 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
         map.addSource("beds", { type: "geojson", data: empty });
         map.addLayer({ id: "beds-fill", type: "fill", source: "beds", paint: { "fill-color": "#94a3b8", "fill-opacity": 0.55 } });
         map.addLayer({ id: "beds-line", type: "line", source: "beds", paint: { "line-color": "#cbd5e1", "line-width": 1 } });
-        map.addSource("zones", { type: "geojson", data: empty });
-        map.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": "#ef4444", "fill-opacity": 0.4 } });
-        map.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": "#fecaca", "line-width": 1.5, "line-dasharray": [2, 2] } });
         map.addSource("labels", { type: "geojson", data: empty });
-        map.addLayer({ id: "labels", type: "symbol", source: "labels", layout: { "text-field": ["get", "label"], "text-size": 12, "text-allow-overlap": false }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 1.5 } });
+        map.addLayer({ id: "labels", type: "symbol", source: "labels", layout: { "text-field": ["get", "label"], "text-size": 12 }, paint: { "text-color": "#fff", "text-halo-color": "#000", "text-halo-width": 1.5 } });
+        map.addSource("drawing", { type: "geojson", data: empty });
+        map.addLayer({ id: "drawing-fill", type: "fill", source: "drawing", filter: ["==", "$type", "Polygon"], paint: { "fill-color": "#fbbf24", "fill-opacity": 0.3 } });
+        map.addLayer({ id: "drawing-line", type: "line", source: "drawing", filter: ["!=", "$type", "Point"], paint: { "line-color": "#fbbf24", "line-width": 2.5 } });
+        map.addLayer({ id: "drawing-pts", type: "circle", source: "drawing", filter: ["==", "$type", "Point"], paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-width": 2, "circle-stroke-color": "#d97706" } });
         mapRef.current = map; drawRef.current = draw;
         setReady(true);
       });
-      map.on("draw.create", (e: { features: { id: string; geometry: { coordinates: number[][][] } }[] }) => {
-        if (modeRef.current === "zone") {
-          const f = e.features[0];
-          draw.delete(f.id);
-          cb.current.onAddZone(f.geometry.coordinates[0] as Ring);
-          setM("select");
-          return;
-        }
-        setM("select");
-        emit();
+      // Egne punkter: kun et rent klik sætter et punkt, så kortet kan flyttes og zoomes frit imellem
+      map.on("click", (e: { lngLat: { lng: number; lat: number } }) => {
+        if (!kindRef.current) return;
+        ptsRef.current = [...ptsRef.current, [e.lngLat.lng, e.lngLat.lat]];
+        showDrawing();
       });
       map.on("draw.update", emit);
       map.on("draw.delete", () => { setSelected(null); emit(); });
@@ -108,23 +120,21 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  // Bede og uegnede områder
+  // Bede
   useEffect(() => {
     if (!ready) return;
-    const m = mapRef.current;
-    const fc = (rings: Ring[]) => ({ type: "FeatureCollection", features: rings.map(r => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [r] } })) });
-    m.getSource("beds")?.setData(fc(beds));
-    m.getSource("zones")?.setData(fc(zones));
-  }, [ready, beds, zones]);
+    mapRef.current.getSource("beds")?.setData({ type: "FeatureCollection", features: beds.map(r => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [r] } })) });
+  }, [ready, beds]);
 
-  // Tegn sektionerne forfra, når forældren beder om det
+  // Tegn sektioner og uegnede områder forfra, når forældren beder om det
   useEffect(() => {
     if (!ready) return;
     const draw = drawRef.current;
     draw.deleteAll();
     for (const s of cb.current.sections) {
-      s.pieces.forEach((r, i) => draw.add({ type: "Feature", id: `${s.id}~${i}`, properties: { secId: s.id }, geometry: { type: "Polygon", coordinates: [r] } }));
+      s.pieces.forEach((poly, i) => draw.add({ type: "Feature", id: `${s.id}~${i}`, properties: { secId: s.id }, geometry: { type: "Polygon", coordinates: poly } }));
     }
+    cb.current.zones.forEach((r, i) => draw.add({ type: "Feature", id: `Z${i}`, properties: { zone: "1" }, geometry: { type: "Polygon", coordinates: [r] } }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, loadKey]);
 
@@ -134,31 +144,63 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
     mapRef.current.getSource("labels")?.setData({
       type: "FeatureCollection",
       features: sections.map((s, i) => {
-        const big = [...s.pieces].sort((a, b) => b.length - a.length)[0];
+        const big = [...s.pieces].sort((a, b) => b[0].length - a[0].length)[0][0];
         return { type: "Feature", properties: { label: String(i + 1) }, geometry: { type: "Point", coordinates: ringCentroid(big) } };
       }),
     });
   }, [ready, sections]);
 
-  function startZone() { drawRef.current?.changeMode("draw_polygon"); setM("zone"); }
-  function startNew() { drawRef.current?.changeMode("draw_polygon"); setM("new"); }
+  function start(k: Kind) {
+    drawRef.current?.changeMode("static");              // så et klik ikke vælger noget andet
+    kindRef.current = k; ptsRef.current = []; setKind(k); showDrawing();
+  }
+  function stop() {
+    kindRef.current = null; ptsRef.current = []; setKind(null); showDrawing();
+    drawRef.current?.changeMode("simple_select");
+  }
+  function finish() {
+    const pts = ptsRef.current, k = kindRef.current;
+    if (!k || pts.length < 3) return;
+    const ring = [...pts, pts[0]];
+    const stamp = Date.now().toString(36);
+    if (k === "zone") drawRef.current.add({ type: "Feature", id: `Z${stamp}`, properties: { zone: "1" }, geometry: { type: "Polygon", coordinates: [ring] } });
+    else drawRef.current.add({ type: "Feature", id: `N${stamp}~0`, properties: { secId: `N${stamp}` }, geometry: { type: "Polygon", coordinates: [ring] } });
+    stop();
+    emit();
+  }
+  function undo() { ptsRef.current = ptsRef.current.slice(0, -1); showDrawing(); }
   function editCorners() { if (selected) drawRef.current?.changeMode("direct_select", { featureId: selected }); }
   function removeSelected() { drawRef.current?.trash(); }
 
-  const btn = "flex-1 min-w-[30%] py-2 rounded-lg text-xs";
+  const btn = "flex-1 min-w-[30%] py-2.5 rounded-lg text-xs";
   const on = { background: "rgba(251,191,36,0.2)", color: "#fbbf24" }, off = { background: "var(--surface-raised)", color: "var(--text-muted)" };
+  const dim = { ...off, opacity: 0.5 };
   return (
     <div className="space-y-2">
-      <div ref={box} className="w-full rounded-xl overflow-hidden" style={{ height: 320, background: "#111" }} />
+      <div ref={box} className="w-full rounded-xl overflow-hidden" style={{ height: 360, background: "#111" }} />
       {!ready && <p className="text-[11px] text-earth-500 text-center">Kortet indlæses...</p>}
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" className={btn} style={mode === "new" ? on : off} onClick={startNew}>Tegn ny sektion</button>
-        <button type="button" className={btn} style={selected ? on : { ...off, opacity: 0.5 }} disabled={!selected} onClick={editCorners}>Ret hjørner</button>
-        <button type="button" className={btn} style={selected ? on : { ...off, opacity: 0.5 }} disabled={!selected} onClick={removeSelected}>Slet valgt</button>
-        <button type="button" className={btn} style={mode === "zone" ? { background: "rgba(239,68,68,0.25)", color: "#fca5a5" } : off} onClick={startZone}>Markér uegnet område</button>
-      </div>
-      {mode === "new" && <p className="text-[11px] text-earth-400">Tryk punkter langs sektionens kant. Tryk på det første punkt igen for at afslutte.</p>}
-      {mode === "zone" && <p className="text-[11px] text-earth-400">Tegn rundt om området (fx der hvor der står vand). Planen bruger det ikke.</p>}
+      {kind ? (
+        <div className="space-y-2">
+          <p className="text-[11px] text-earth-300">
+            {kind === "zone" ? "Tegn rundt om området, hvor der fx står vand." : "Tegn sektionens kant."} Tryk på kortet for hvert hjørne. Du kan flytte og zoome kortet imellem. {npts} {npts === 1 ? "punkt" : "punkter"} sat.
+          </p>
+          <div className="flex gap-1.5">
+            <button type="button" className={btn} style={npts >= 3 ? on : dim} disabled={npts < 3} onClick={finish}>Færdig</button>
+            <button type="button" className={btn} style={npts > 0 ? off : dim} disabled={npts === 0} onClick={undo}>Fortryd punkt</button>
+            <button type="button" className={btn} style={off} onClick={stop}>Annullér</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className={btn} style={off} onClick={() => start("section")}>Tegn ny sektion</button>
+            <button type="button" className={btn} style={selected ? on : dim} disabled={!selected} onClick={editCorners}>Ret hjørner</button>
+            <button type="button" className={btn} style={selected ? on : dim} disabled={!selected} onClick={removeSelected}>Slet valgt</button>
+            <button type="button" className={btn} style={{ background: "rgba(239,68,68,0.15)", color: "#fca5a5" }} onClick={() => start("zone")}>Markér uegnet område</button>
+          </div>
+          <p className="text-[10px] text-earth-500">Tryk på en sektion eller et rødt område for at vælge det. Tryk så på Ret hjørner for at trække i hjørnerne.</p>
+        </>
+      )}
     </div>
   );
 }
