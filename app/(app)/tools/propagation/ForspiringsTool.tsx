@@ -142,14 +142,15 @@ export default function ForspiringsTool({
 
   // ── Date calculations ──────────────────────────────────────────────────
   const { transplantDate, sowDate, harvestDate } = useMemo(() => {
-    if (!inputDate || !daysToHarvest) return { transplantDate: "", sowDate: "", harvestDate: "" };
+    if (!inputDate) return { transplantDate: "", sowDate: "", harvestDate: "" };
     const sowOffset = -(weeksToTransplant * 7);
     if (planMode === "fra_udplantning") {
-      return { transplantDate: inputDate, sowDate: addDays(inputDate, sowOffset), harvestDate: addDays(inputDate, daysToHarvest) };
-    } else {
-      const tx = addDays(inputDate, -daysToHarvest);
-      return { transplantDate: tx, sowDate: addDays(tx, sowOffset), harvestDate: inputDate };
+      // Kender sorten ikke tiden til høst, kan sådatoen stadig regnes ud; så er der bare ingen høstdato
+      return { transplantDate: inputDate, sowDate: addDays(inputDate, sowOffset), harvestDate: daysToHarvest ? addDays(inputDate, daysToHarvest) : "" };
     }
+    if (!daysToHarvest) return { transplantDate: "", sowDate: "", harvestDate: "" };
+    const tx = addDays(inputDate, -daysToHarvest);
+    return { transplantDate: tx, sowDate: addDays(tx, sowOffset), harvestDate: inputDate };
   }, [inputDate, planMode, daysToHarvest, weeksToTransplant]);
 
   // ── Optimal window ─────────────────────────────────────────────────────
@@ -658,7 +659,9 @@ export default function ForspiringsTool({
 
         {!canProceed && (
           <p className="text-center text-[11px] text-earth-600">
-            {!selectedVariety ? "Vælg en sort for at fortsætte" : "Vælg en dato for at fortsætte"}
+            {!selectedVariety ? "Vælg en sort for at fortsætte"
+              : inputDate && planMode === "fra_høst" && !daysToHarvest ? "Sorten har ingen kendt tid til høst, så den kan ikke regne baglæns fra høsten. Vælg Fra udplantningsdato."
+              : "Vælg en dato for at fortsætte"}
           </p>
         )}
       </div>
