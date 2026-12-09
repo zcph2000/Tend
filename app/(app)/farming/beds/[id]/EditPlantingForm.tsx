@@ -1,5 +1,6 @@
 "use client";
 
+import { syncPlantingTasks } from "@/lib/plantingTaskSync";
 import { useState, useMemo, useEffect } from "react";
 import { ChevronUp } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -26,6 +27,12 @@ export type PlantingForEdit = {
   zone_length_m: number | null;
   notes: string | null;
   is_perennial?: boolean | null;
+  // følger med fra databasen (select *), bruges til at holde opgaverne i takt med datoerne
+  farm_id?: string;
+  bed_id?: string | null;
+  variety_id?: string | null;
+  expected_harvest_end_at?: string | null;
+  plan_year?: number | null;
 };
 
 function openPicker(e: React.MouseEvent<HTMLInputElement>) {
@@ -115,7 +122,7 @@ export default function EditPlantingForm({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await supabase.from("bed_plantings").update({
+    const { error: updErr } = await supabase.from("bed_plantings").update({
       method,
       sowed_at: sowDate || null,
       transplanted_at: transplantDate || null,
@@ -129,6 +136,19 @@ export default function EditPlantingForm({
       notes: notes || null,
       ...(perennial !== !!planting.is_perennial ? { is_perennial: perennial } : {}),
     }).eq("id", planting.id);
+    if (!updErr && planting.farm_id) {
+      await syncPlantingTasks(supabase, {
+        id: planting.id, farm_id: planting.farm_id, bed_id: planting.bed_id ?? null, crop_name: planting.crop_name, variety: planting.variety,
+        variety_id: planting.variety_id ?? null, method, status, sowed_at: sowDate || null, transplanted_at: transplantDate || null,
+        expected_harvest_at: expectedHarvest || null,
+        expected_harvest_end_at: expectedHarvest === (planting.expected_harvest_at ?? "") ? planting.expected_harvest_end_at ?? null : null,
+        plan_year: planting.plan_year ?? null,
+      }, {
+        sow: (sowDate || null) !== (planting.sowed_at ?? null),
+        transplant: (transplantDate || null) !== (planting.transplanted_at ?? null),
+        harvest: (expectedHarvest || null) !== (planting.expected_harvest_at ?? null),
+      });
+    }
     setSaving(false);
     onClose();
     router.refresh();

@@ -34,9 +34,9 @@ type VarietyOption = {
 type Method = "direkte_sået" | "udplantet_eget" | "udplantet_købt";
 
 function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  // Regn i UTC, så sommertid ikke flytter datoen en dag
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 function calcExpectedHarvest(
@@ -125,6 +125,7 @@ export default function AddPlantingForm({
   const [status, setStatus] = useState("planlagt");
   const [notes, setNotes] = useState("");
   const [perennial, setPerennial] = useState(false);
+  const [sowTouched, setSowTouched] = useState(false);
 
   // Spacing + zone
   const [rowSpacing, setRowSpacing] = useState("");
@@ -211,6 +212,13 @@ export default function AddPlantingForm({
     if (!harvestOverride) setExpectedHarvest(calcExpectedHarvest(m, sd, td, paw, v, fam));
   }
 
+  // Sådato regnes baglæns fra udplantningen (planternes alder, ellers sortens uger, ellers 6), til brugeren selv retter den
+  const sowWeeks = plantAgeWeeks ? Number(plantAgeWeeks) : (selectedVariety?.weeks_to_transplant ?? 6);
+  useEffect(() => {
+    if (method === "direkte_sået" || sowTouched) return;
+    setSowDate(transplantDate && sowWeeks > 0 ? addDays(transplantDate, -sowWeeks * 7) : "");
+  }, [method, transplantDate, sowWeeks, sowTouched]);
+
   // Live layout
   const layout = useMemo(() => calcLayout(bedWidthM, {
     zoneLengthM: Math.min(zoneLengthM, bedLengthM - offsetM),
@@ -259,7 +267,7 @@ export default function AddPlantingForm({
     setQuery(""); setSelectedVariety(null); setCropName(""); setVarietyName("");
     setMethod("udplantet_eget"); setSowDate(""); setTransplantDate("");
     setPlantAgeWeeks(""); setExpectedHarvest(""); setHarvestOverride(false);
-    setStatus("planlagt"); setNotes(""); setPerennial(false);
+    setStatus("planlagt"); setNotes(""); setPerennial(false); setSowTouched(false);
     setRowSpacing(""); setPlantSpacing("");
     setOffsetM(firstFreeOffset(existingZones, bedLengthM));
     setZoneLengthM(bedLengthM);
@@ -634,10 +642,11 @@ export default function AddPlantingForm({
           <>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label text-[11px]">Sået (valgfrit)</label>
+                <label className="label text-[11px]">Sæt til at spire</label>
                 <input type="date" className="input w-full mt-1 text-xs cursor-pointer" value={sowDate}
                   onClick={openPicker}
-                  onChange={(e) => setSowDate(e.target.value)} />
+                  onChange={(e) => { setSowTouched(true); setSowDate(e.target.value); }} />
+                {sowDate && transplantDate && !sowTouched && <p className="text-[10px] text-earth-500 mt-0.5">Regnet ud: {sowWeeks} uger før udplantning</p>}
               </div>
               <div>
                 <label className="label text-[11px]">Udplantet *</label>
