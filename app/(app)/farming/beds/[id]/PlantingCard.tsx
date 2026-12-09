@@ -72,6 +72,7 @@ export default function PlantingCard({
   allActiveZones: PlantingZone[];
 }) {
   const [editing, setEditing] = useState(false);
+  const [details, setDetails] = useState(false);
 
   const cv = planting.crop_varieties;
   const species = cv?.crop_species?.name_da;
@@ -101,9 +102,6 @@ export default function PlantingCard({
               {planting.crop_name}
               {planting.variety && <span className="text-earth-400 font-normal"> · {planting.variety}</span>}
             </p>
-            {species && species !== planting.crop_name && (
-              <p className="text-[11px] text-earth-500 mt-0.5">{species}</p>
-            )}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
@@ -120,21 +118,12 @@ export default function PlantingCard({
             </button>
             <div className="flex flex-col items-end gap-1">
               <PlantingStatusBadge status={planting.status} />
-              {family && (
-                <span
-                  className="text-[10px] px-1.5 py-0.5 rounded-full"
-                  style={{ background: FAMILY_COLORS[family] ?? "var(--surface-raised)", color: "var(--text-muted)" }}
-                >
-                  {family}
-                </span>
-              )}
             </div>
           </div>
         </div>
 
         {/* Metadata-linje */}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-earth-500">
-          {planting.method && <span>{METHOD_LABEL[planting.method] ?? planting.method}</span>}
           {planting.sowed_at && (
             <span>
               {planting.status === "planlagt" ? "Planl. såning" : "Sået"} {fmt(planting.sowed_at)}
@@ -145,11 +134,28 @@ export default function PlantingCard({
               {planting.status === "planlagt" ? "Planl. udplantning" : "Udplantet"} {fmt(planting.transplanted_at)}
             </span>
           )}
-          {planting.plant_age_weeks_at_transplant && (
-            <span>{planting.plant_age_weeks_at_transplant} uger gammel ved udplantning</span>
-          )}
           {planting.quantity_plants && <span>{planting.quantity_plants} planter</span>}
+          {planting.expected_harvest_at && <span style={{ color: "#a3e635" }}>Høst fra {fmt(planting.expected_harvest_at)}</span>}
         </div>
+
+        <button type="button" onClick={() => setDetails(v => !v)}
+          className="text-[11px] text-earth-500 hover:text-earth-300 underline">
+          {details ? "Skjul detaljer" : "Detaljer"}
+        </button>
+
+        {details && (
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-earth-500">
+              {planting.method && <span>{METHOD_LABEL[planting.method] ?? planting.method}</span>}
+              {planting.plant_age_weeks_at_transplant && <span>{planting.plant_age_weeks_at_transplant} uger gammel ved udplantning</span>}
+              {species && species !== planting.crop_name && <span>{species}</span>}
+              {family && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full"
+                  style={{ background: FAMILY_COLORS[family] ?? "var(--surface-raised)", color: "var(--text-muted)" }}>
+                  {family}
+                </span>
+              )}
+            </div>
 
         {/* Afstandsinfo */}
         {(planting.row_spacing_cm || planting.plant_spacing_cm) && (
@@ -174,6 +180,8 @@ export default function PlantingCard({
         )}
 
         {planting.notes && <p className="text-[11px] text-earth-500 italic">{planting.notes}</p>}
+          </div>
+        )}
       </div>
 
       {/* Hint når høstdato mangler */}
@@ -184,7 +192,7 @@ export default function PlantingCard({
       )}
 
       {/* Høst + udbytte — fremtrædende blok i bunden */}
-      {planting.expected_harvest_at && (
+      {details && planting.expected_harvest_at && (
         <div
           className="px-4 py-3 flex items-center gap-3"
           style={{ background: "rgba(163,230,53,0.06)", borderTop: "1px solid rgba(163,230,53,0.12)" }}

@@ -3,13 +3,15 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Rows3, Compass, Droplets, Sprout, Pencil, Sun, Wind, CalendarDays, ClipboardList } from "lucide-react";
 import AddPlantingForm from "./AddPlantingForm";
-import BedLayoutSVG from "./BedLayoutSVG";
+import BedTimeView from "./BedTimeView";
+import { plantingSpan, groupByCrop, shortDate } from "@/lib/plantingTimeline";
 import PlantingCard, { type PlantingCardData } from "./PlantingCard";
 import KompostForm from "./KompostForm";
 import AreaTaskForm from "../AreaTaskForm";
 import SeriesTaskGroup from "../SeriesTaskGroup";
+import TaskList from "../TaskList";
 import CheckTaskButton from "@/app/(app)/operations/CheckTaskButton";
-import { zoneColor, type PlantingZone } from "@/lib/bedPlantingLayout";
+import { type PlantingZone } from "@/lib/bedPlantingLayout";
 
 const MONTHS = ["","Jan","Feb","Mar","Apr","Maj","Jun","Jul","Aug","Sep","Okt","Nov","Dec"];
 
@@ -243,21 +245,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
         {pendingBedTasks.length === 0 && (bedSeries ?? []).length === 0 ? (
           <p className="text-xs text-earth-600">Ingen ventende opgaver for dette bed</p>
         ) : (
-          <div className="space-y-2">
-            {pendingBedTasks.map((t) => (
-              <div key={t.id} className="flex items-start gap-2.5">
-                <CheckTaskButton taskId={t.id} taskType={t.task_type} estimatedMinutes={t.estimated_minutes} estimatedCostDkk={t.estimated_cost_dkk} bedPlantingId={t.bed_planting_id} dueDate={t.due_date} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-earth-100 leading-tight">{t.title}</p>
-                  <p className="text-[11px] text-earth-500 mt-0.5">
-                    {t.due_date ? fmt(t.due_date) : "Ingen dato"}
-                    {t.estimated_minutes ? ` · ~${t.estimated_minutes} min` : ""}
-                  </p>
-                  {t.notes && <p className="text-[11px] text-earth-400 mt-0.5 italic whitespace-pre-line">{t.notes}</p>}
-                </div>
-              </div>
-            ))}
-          </div>
+          <TaskList tasks={pendingBedTasks as any} />
         )}
 
         <AreaTaskForm
@@ -284,26 +272,13 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
             Bedvisning
           </h2>
           {activeZones.length > 0 ? (
-            <BedLayoutSVG
+            <BedTimeView
               bedLengthM={bedLengthM}
               bedWidthM={bedWidthM}
-              zones={activeZones}
+              items={active.map((p, i) => ({ zone: activeZones[i], ...plantingSpan(p as any) }))}
             />
           ) : (
             <p className="text-xs text-earth-600">Ingen aktive plantinger endnu</p>
-          )}
-          {activeZones.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {activeZones.map(z => (
-                <span key={z.id} className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
-                  style={{ background: `${zoneColor(z.family)}22`, color: zoneColor(z.family) }}>
-                  ● {z.cropName}{z.varietyName ? ` · ${z.varietyName}` : ""}
-                  {z.rowSpacingCm && z.plantSpacingCm && (
-                    <span style={{ opacity: 0.7 }}> · {z.rowSpacingCm}×{z.plantSpacingCm} cm</span>
-                  )}
-                </span>
-              ))}
-            </div>
           )}
         </div>
       )}
@@ -357,15 +332,33 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
           </div>
         ) : (
           <div className="space-y-2">
-            {active.map((p) => (
-              <PlantingCard
-                key={p.id}
-                planting={p as unknown as PlantingCardData}
-                bedLengthM={bedLengthM}
-                bedWidthM={bedWidthM}
-                allActiveZones={activeZones}
-              />
-            ))}
+            {groupByCrop(active as any[]).map((g) => {
+              const cards = g.items.map((p: any) => (
+                <PlantingCard
+                  key={p.id}
+                  planting={p as unknown as PlantingCardData}
+                  bedLengthM={bedLengthM}
+                  bedWidthM={bedWidthM}
+                  allActiveZones={activeZones}
+                />
+              ));
+              if (g.items.length === 1) return cards[0];
+              return (
+                <details key={g.key} className="rounded-xl group" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                  <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="text-sm text-earth-100">{g.cropName}{g.varietyName ? ` · ${g.varietyName}` : ""}</span>
+                      <span className="block text-[11px] text-earth-500">
+                        {g.items.length} partier{g.start ? ` · ${shortDate(g.start)}${g.end ? `–${shortDate(g.end)}` : ""}` : ""}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-earth-500 flex-shrink-0 group-open:hidden">Vis partier</span>
+                    <span className="text-[11px] text-earth-500 flex-shrink-0 hidden group-open:inline">Skjul</span>
+                  </summary>
+                  <div className="space-y-2 px-2 pb-2">{cards}</div>
+                </details>
+              );
+            })}
           </div>
         )}
       </div>

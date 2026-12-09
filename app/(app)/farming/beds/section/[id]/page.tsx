@@ -5,7 +5,11 @@ import { Plus, Rows3, Sprout, Droplets, Compass, ChevronLeft, ClipboardList } fr
 import DeleteSectionButton from "./DeleteSectionButton";
 import AreaTaskForm from "../../AreaTaskForm";
 import SeriesTaskGroup from "../../SeriesTaskGroup";
+import TaskList from "../../TaskList";
 import CheckTaskButton from "@/app/(app)/operations/CheckTaskButton";
+import SeasonStrip from "../../SeasonStrip";
+import { groupByCrop, plantingSpan, shortDate } from "@/lib/plantingTimeline";
+import { zoneColor } from "@/lib/bedPlantingLayout";
 
 function orientationLabel(deg: number | null) {
   if (deg === null) return null;
@@ -32,6 +36,9 @@ type Planting = {
   variety: string | null;
   status: string;
   expected_harvest_at: string | null;
+  expected_harvest_end_at: string | null;
+  sowed_at: string | null;
+  transplanted_at: string | null;
 };
 
 type Bed = {
@@ -52,7 +59,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user!.id).single();
 
-  const plantingSelect = `id, crop_name, variety, status, expected_harvest_at`;
+  const plantingSelect = `id, crop_name, variety, status, expected_harvest_at, expected_harvest_end_at, sowed_at, transplanted_at`;
   const bedSelect = `id, name, length_m, width_m, area_m2, orientation_degrees, has_drip_irrigation, status, bed_plantings (${plantingSelect})`;
 
   const { data: section } = await supabase
@@ -65,6 +72,8 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
   if (!section) notFound();
 
   const beds = (section.beds ?? []) as Bed[];
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const activePlantings = beds.flatMap(b => b.bed_plantings)
     .filter(p => p.status !== "fjernet" && p.status !== "høstet");
 
@@ -141,21 +150,7 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
         {pendingSectionTasks.length === 0 && (sectionSeries ?? []).length === 0 ? (
           <p className="text-xs text-earth-600">Ingen ventende opgaver for sektionen</p>
         ) : (
-          <div className="space-y-2">
-            {pendingSectionTasks.map((t) => (
-              <div key={t.id} className="flex items-start gap-2.5">
-                <CheckTaskButton taskId={t.id} taskType={t.task_type} estimatedMinutes={t.estimated_minutes} estimatedCostDkk={t.estimated_cost_dkk} bedPlantingId={t.bed_planting_id} dueDate={t.due_date} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-earth-100 leading-tight">{t.title}</p>
-                  <p className="text-[11px] text-earth-500 mt-0.5">
-                    {t.due_date ? fmtShort(t.due_date) : "Ingen dato"}
-                    {t.estimated_minutes ? ` · ~${t.estimated_minutes} min` : ""}
-                  </p>
-                  {t.notes && <p className="text-[11px] text-earth-400 mt-0.5 italic whitespace-pre-line">{t.notes}</p>}
-                </div>
-              </div>
-            ))}
-          </div>
+          <TaskList tasks={pendingSectionTasks as any} />
         )}
 
         <AreaTaskForm
@@ -199,12 +194,6 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-earth-100 text-sm">{bed.name}</span>
                     {bed.has_drip_irrigation && <Droplets size={11} className="text-sky-400 flex-shrink-0" />}
-                    {nextHarvest && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded ml-auto flex-shrink-0"
-                        style={{ background: "rgba(163,230,53,0.1)", color: "#a3e635" }}>
-                        Høst {fmtShort(nextHarvest)}
-                      </span>
-                    )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 text-[11px] text-earth-500">
                     {area && <span>{area}</span>}
@@ -215,19 +204,32 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
                       </>
                     )}
                   </div>
-                  {active.length > 0 ? (
-                    <div className="flex flex-wrap gap-1 mt-1.5">
-                      {active.slice(0, 5).map((p) => (
-                        <span key={p.id} className="text-[10px] px-1.5 py-0.5 rounded"
-                          style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }}>
-                          {p.crop_name}{p.variety ? ` · ${p.variety}` : ""}
-                        </span>
-                      ))}
-                      {active.length > 5 && (
-                        <span className="text-[10px] text-earth-500">+{active.length - 5}</span>
-                      )}
-                    </div>
-                  ) : (
+                  {active.length > 0 ? (() => {
+                    const groups = groupByCrop(active);
+                    const nowGroups = groups.filter(g => g.items.some(p => {
+                      const sp = plantingSpan(p);
+                      return sp.start && sp.start <= todayStr && (!sp.end || sp.end >= todayStr);
+                    }));
+                    const upcoming = groups.filter(g => g.start && g.start > todayStr)[0];
+                    return (
+                      <div className="mt-1.5 space-y-1.5">
+                        <p className="text-[11px] text-earth-300">
+                          {nowGroups.length > 0
+                            ? <>Nu: {nowGroups.map(g => g.cropName + (g.varietyName ? ` · ${g.varietyName}` : "")).join(", ")}</>
+                            : upcoming
+                              ? <>Næste: {upcoming.cropName}{upcoming.varietyName ? ` · ${upcoming.varietyName}` : ""} fra {shortDate(upcoming.start)}</>
+                              : "Ingenting står her lige nu"}
+                          {nextHarvest && <span className="text-earth-500"> · første høst {fmtShort(nextHarvest)}</span>}
+                        </p>
+                        <SeasonStrip compact rows={groups.map(g => ({
+                          key: g.key,
+                          label: `${g.cropName}${g.varietyName ? ` · ${g.varietyName}` : ""}${g.items.length > 1 ? ` (${g.items.length})` : ""}`,
+                          color: zoneColor(null),
+                          bars: g.items.map(p => plantingSpan(p)),
+                        }))} />
+                      </div>
+                    );
+                  })() : (
                     <span className="text-[10px] text-earth-600 flex items-center gap-1 mt-1">
                       <Sprout size={9} /> Tomt
                     </span>
