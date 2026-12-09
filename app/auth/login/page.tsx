@@ -26,7 +26,7 @@ export default function LoginPage() {
       else setMessage("Tjek din email for bekræftelseslink.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setError("Forkert email eller kodeord");
+      if (error) setError(error.message === "Invalid login credentials" ? "Forkert email eller kodeord" : `Kunne ikke logge ind: ${error.message}`);
       else router.push("/dashboard");
     }
     setLoading(false);
