@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   generateSectionGeoJSON,
   generateSectionOutline,
+  generateSectionBedLabels,
   type SectionConfig,
 } from "@/lib/bedGeometry";
 import { ChevronLeft } from "lucide-react";
@@ -37,6 +38,7 @@ type PlacedSection = {
   bed_width_m: number | null;
   path_width_m: number | null;
   location_type: string | null;
+  beds?: { id: string; name: string }[];
 };
 
 type PlacedBed = {
@@ -199,6 +201,27 @@ export default function FarmOverviewMap({
             paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,0.6)", "text-halo-width": 1.5 },
           });
           boundsPoints.push([s.center_lng, s.center_lat]);
+
+          // Bednumre (1, 2, 3 …) i hvert bed, så man kan se hvilket fysisk bed appen kalder hvad.
+          // Nummeret er det samme som i bedets navn ("… — Bed 3"); tryk på nummeret åbner bedet.
+          if (s.bed_count > 1) {
+            map.addSource(`${sid}-nums`, { type: "geojson", data: generateSectionBedLabels(cfg) });
+            map.addLayer({ id: `${sid}-nums-l`, type: "symbol", source: `${sid}-nums`, minzoom: 16,
+              layout: { "text-field": ["get", "label"], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true,
+                "text-font": ["DIN Offc Pro Bold", "Arial Unicode MS Bold"] },
+              paint: { "text-color": "#fff", "text-halo-color": "rgba(0,0,0,0.75)", "text-halo-width": 1.5 },
+            });
+            const byNumber = new Map<string, string>();
+            for (const b of s.beds ?? []) {
+              const m = /(\d+)\s*$/.exec(b.name);
+              if (m) byNumber.set(m[1], b.id);
+            }
+            map.on("click", `${sid}-nums-l`, (e: any) => {
+              const label = e.features?.[0]?.properties?.label as string | undefined;
+              const bedId = label ? byNumber.get(label) : undefined;
+              router.push(bedId ? `/farming/beds/${bedId}` : `/farming/beds/section/${s.id}`);
+            });
+          }
 
           map.on("click", `${sid}-fill-l`, () => router.push(`/farming/beds/section/${s.id}`));
           map.on("mouseenter", `${sid}-fill-l`, () => { map.getCanvas().style.cursor = "pointer"; });

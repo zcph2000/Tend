@@ -35,7 +35,7 @@ export default async function FarmMapPage() {
           .is("end_date", null),
         supabase
           .from("bed_sections")
-          .select("id, name, center_lat, center_lng, orientation_degrees, bed_count, bed_length_m, bed_width_m, path_width_m, location_type")
+          .select("id, name, center_lat, center_lng, orientation_degrees, bed_count, bed_length_m, bed_width_m, path_width_m, location_type, beds(id, name)")
           .eq("farm_id", farm.id)
           .not("center_lat", "is", null),
         supabase

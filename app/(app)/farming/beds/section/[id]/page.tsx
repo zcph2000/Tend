@@ -71,7 +71,8 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
 
   if (!section) notFound();
 
-  const beds = (section.beds ?? []) as Bed[];
+  // Bede i nummerorden (Bed 1, 2, 3 … 23), som på oversigtskortet
+  const beds = ([...(section.beds ?? [])] as Bed[]).sort((a, b) => a.name.localeCompare(b.name, "da", { numeric: true }));
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const activePlantings = beds.flatMap(b => b.bed_plantings)
