@@ -27,9 +27,6 @@ export default async function GroupsPage() {
           <h2 className="text-xl font-bold text-earth-50">Flokgrupper</h2>
           <p className="text-earth-300 text-sm">Organiser dine dyr i grupper</p>
         </div>
-        <Link href="/animals" className="text-sm text-earth-300 font-medium">
-          ← Alle dyr
-        </Link>
       </div>
 
       {/* Gruppe-liste */}

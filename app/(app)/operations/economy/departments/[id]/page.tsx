@@ -1,7 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import DepartmentDetailManager, { type SpeciesOption } from "./DepartmentDetailManager";
 
 export default async function DepartmentDetailPage({
@@ -65,9 +63,6 @@ export default async function DepartmentDetailPage({
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/operations/economy/departments" className="text-earth-300">
-          <ArrowLeft size={18} />
-        </Link>
         <h1 className="text-2xl font-bold text-earth-50">{department.name}</h1>
       </div>
 

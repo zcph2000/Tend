@@ -41,9 +41,6 @@ export default async function GroupDetailPage({
 
   return (
     <div className="space-y-4">
-      <Link href="/animals/groups" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Grupper
-      </Link>
 
       {/* Gruppe-header */}
       <div className="card">

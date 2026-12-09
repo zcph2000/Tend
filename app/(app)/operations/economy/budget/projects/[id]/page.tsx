@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
 import ProjectLineForm from "../ProjectLineForm";
 import ImpactLineForm from "../ImpactLineForm";
@@ -73,9 +72,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/operations/economy/budget?mode=projekter" className="text-earth-300">
-          <ArrowLeft size={18} />
-        </Link>
         <div>
           <h1 className="text-2xl font-bold text-earth-50">{project.name}</h1>
           <p className="text-earth-300 text-sm mt-0.5">

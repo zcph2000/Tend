@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { ArrowLeft, Wallet, Rocket } from "lucide-react";
+import { Wallet, Rocket } from "lucide-react";
 import NewBudgetForm from "./NewBudgetForm";
 import NewProjectForm from "./projects/NewProjectForm";
 
@@ -60,9 +60,6 @@ export default async function BudgetListPage({
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/operations/economy" className="text-earth-300">
-          <ArrowLeft size={18} />
-        </Link>
         <div>
           <h1 className="text-2xl font-bold text-earth-50">Budget</h1>
           <p className="text-earth-300 text-sm mt-0.5">

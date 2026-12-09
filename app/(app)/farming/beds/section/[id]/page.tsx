@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Plus, Rows3, Sprout, Droplets, Compass, ChevronLeft, ClipboardList } from "lucide-react";
+import { Plus, Rows3, Sprout, Droplets, Compass, ClipboardList } from "lucide-react";
 import DeleteSectionButton from "./DeleteSectionButton";
 import AreaTaskForm from "../../AreaTaskForm";
 import SeriesTaskGroup from "../../SeriesTaskGroup";
@@ -99,10 +99,6 @@ export default async function SectionDetailPage({ params }: { params: Promise<{ 
     <div className="space-y-4 pb-24">
       {/* Header */}
       <div>
-        <Link href="/farming/beds" className="flex items-center gap-1 text-xs text-earth-500 mb-3 hover:text-earth-300 transition-colors">
-          <ChevronLeft size={13} />
-          Alle sektioner
-        </Link>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-earth-50">{section.name}</h1>

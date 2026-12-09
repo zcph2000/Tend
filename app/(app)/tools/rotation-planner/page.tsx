@@ -41,9 +41,6 @@ export default async function PlannerPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/rotation" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Rotation
-      </Link>
 
       <div className="flex items-start justify-between">
         <div>

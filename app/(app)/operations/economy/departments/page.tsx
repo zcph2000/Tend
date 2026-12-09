@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { ArrowLeft, Building2, PawPrint, Sprout } from "lucide-react";
+import { Building2, PawPrint, Sprout } from "lucide-react";
 import AddDepartmentForm from "./AddDepartmentForm";
 
 export default async function DepartmentsPage() {
@@ -38,9 +38,6 @@ export default async function DepartmentsPage() {
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/operations/economy" className="text-earth-300">
-          <ArrowLeft size={18} />
-        </Link>
         <div>
           <h1 className="text-2xl font-bold text-earth-50">Afdelinger</h1>
           <p className="text-earth-300 text-sm mt-0.5">

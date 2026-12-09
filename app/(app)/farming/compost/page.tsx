@@ -1,5 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FlaskConical, Plus } from "lucide-react";
 
@@ -42,7 +41,6 @@ export default async function KompostPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/farming" className="text-sm text-earth-300 flex items-center gap-1">← Jordbrug</Link>
 
       <div>
         <h1 className="text-xl font-bold text-earth-50">Kompost</h1>

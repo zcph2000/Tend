@@ -1,5 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import ManageFlockAnimals from "./ManageFlockAnimals";
 import DeleteFlockButton from "./DeleteFlockButton";
@@ -44,9 +43,6 @@ export default async function FlockDetailPage({
 
   return (
     <div className="space-y-4">
-      <Link href="/animals/flocks" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Flokke
-      </Link>
 
       {/* Flok-header */}
       <div className="card">

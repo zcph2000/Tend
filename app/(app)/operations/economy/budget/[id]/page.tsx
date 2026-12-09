@@ -1,8 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { exVat } from "@/lib/economyOverview";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { buildDepartmentResolvers } from "@/lib/departmentAttribution";
 import { TASK_TYPE_LABELS } from "@/lib/taskTimeEstimates";
 import { EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
@@ -153,9 +151,6 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/operations/economy/budget" className="text-earth-300">
-          <ArrowLeft size={18} />
-        </Link>
         <div>
           <h1 className="text-2xl font-bold text-earth-50">{department?.name ?? "Hele gården"}</h1>
           <p className="text-earth-300 text-sm mt-0.5">

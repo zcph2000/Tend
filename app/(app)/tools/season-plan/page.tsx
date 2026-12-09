@@ -1,7 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import SeasonPlanTool from "./SeasonPlanTool";
 
 export default async function SeasonPlanPage() {
@@ -52,9 +50,6 @@ export default async function SeasonPlanPage() {
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center gap-2">
-        <Link href="/tools" className="text-earth-500 hover:text-earth-300 transition-colors p-1 -ml-1">
-          <ChevronLeft size={18} />
-        </Link>
         <div>
           <h1 className="text-2xl font-bold text-earth-50">Sæsonplan</h1>
           <p className="text-sm text-earth-300 mt-0.5">

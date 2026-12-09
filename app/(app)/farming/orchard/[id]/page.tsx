@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Scissors, Sprout, Bird } from "lucide-react";
+import { Scissors, Sprout, Bird } from "lucide-react";
 import { nextPruningWindow, pruningTaskDates } from "@/lib/pruningWindow";
 import PruneTaskButton from "../PruneTaskButton";
 
@@ -54,9 +53,6 @@ export default async function FruitPlantDetailPage({ params }: { params: Promise
 
   return (
     <div className="space-y-4">
-      <Link href="/farming/orchard" className="text-sm text-earth-300 flex items-center gap-1">
-        <ArrowLeft size={14} /> Frugtplantage
-      </Link>
 
       <div className="card">
         <div className="flex items-start justify-between gap-2">

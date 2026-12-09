@@ -33,9 +33,6 @@ export default async function FlocksPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/animals" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Alle dyr
-      </Link>
 
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-earth-50">Flokke</h2>

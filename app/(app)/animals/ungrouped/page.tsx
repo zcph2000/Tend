@@ -25,9 +25,6 @@ export default async function UngroupedAnimalsPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/animals" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Alle dyr
-      </Link>
 
       <div className="card">
         <div className="flex items-center justify-between">

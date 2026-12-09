@@ -22,9 +22,6 @@ function Section({ icon: Icon, title, children }: {
 export default function PlannerInfoPage() {
   return (
     <div className="space-y-4">
-      <Link href="/tools/rotation-planner" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Rotationsplanlægger
-      </Link>
 
       <div>
         <h1 className="text-xl font-bold text-earth-50">Principper og algoritme</h1>

@@ -238,15 +238,11 @@ export default async function OkonomiPage({
   }).filter(d => d.revenue > 0 || d.expense > 0 || d.minutes > 0);
 
   const card = { background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" } as const;
-  const back = (
-    <Link href="/operations/economy" className="text-sm text-earth-300 flex items-center gap-1">← Økonomi</Link>
-  );
 
   // ── Undervisninger ──────────────────────────────────────────────
   if (tab === "udgifter") {
     return (
       <div className="space-y-3 pb-24">
-        {back}
         <h1 className="text-xl font-bold text-earth-50">Udgifter og tilskud {currentYear}</h1>
         <ExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} projects={projects ?? []} products={[...productSet]} />
         <BulkExpenseForm farmId={farm.id} flocks={flocks} departments={departments ?? []} />
@@ -270,7 +266,6 @@ export default async function OkonomiPage({
   if (tab === "arbejdstid") {
     return (
       <div className="space-y-3 pb-24">
-        {back}
         <h1 className="text-xl font-bold text-earth-50">Arbejdstid {currentYear}</h1>
         <div className="rounded-2xl p-4" style={card}>
           <p className="text-2xl font-bold text-earth-50">{hoursText}</p>
@@ -303,7 +298,6 @@ export default async function OkonomiPage({
   if (tab === "afdelinger") {
     return (
       <div className="space-y-3 pb-24">
-        {back}
         <h1 className="text-xl font-bold text-earth-50">Pr. afdeling {currentYear}</h1>
         <div className="rounded-2xl overflow-hidden" style={card}>
           {deptRows.length === 0 ? (

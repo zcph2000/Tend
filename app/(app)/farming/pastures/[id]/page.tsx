@@ -4,7 +4,6 @@ import AddSectionForm from "./AddSectionForm";
 import FenceGuide from "./FenceGuide";
 import AddSoilObservationForm from "./AddSoilObservationForm";
 import EditSoilTypeForm from "./EditSoilTypeForm";
-import Link from "next/link";
 import { Leaf, Worm, Trash2, Fence } from "lucide-react";
 
 const PURPOSE_LABELS: Record<string, string> = {
@@ -93,9 +92,6 @@ export default async function FieldDetailPage({
 
   return (
     <div className="space-y-4">
-      <Link href="/farming/pastures" className="text-sm text-earth-300 flex items-center gap-1">
-        ← Marker
-      </Link>
 
       {/* Mark-header */}
       <div className="card">

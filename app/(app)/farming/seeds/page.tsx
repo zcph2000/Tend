@@ -1,5 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { Sprout } from "lucide-react";
 import AddSeedForm from "./AddSeedForm";
 import CopyListButton from "./CopyListButton";
@@ -50,7 +49,6 @@ export default async function FroPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/farming" className="text-sm text-earth-300 flex items-center gap-1">← Jordbrug</Link>
 
       <div>
         <h1 className="text-xl font-bold text-earth-50">Frø og forspiring</h1>

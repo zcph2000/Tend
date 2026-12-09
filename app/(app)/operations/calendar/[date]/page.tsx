@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ArrowLeft, CheckCircle, RefreshCw, Scissors, Sprout, ClipboardList, Euro, Shovel, PawPrint } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle, RefreshCw, Scissors, Sprout, ClipboardList, Euro, Shovel, PawPrint } from "lucide-react";
 import { getCalendarEvents, startOfDay, addDays, isSameDay, toISODate, type CalEvent } from "@/lib/calendarEvents";
 import HowTo from "@/components/ui/HowTo";
 import CheckTaskButton from "../../CheckTaskButton";
@@ -70,10 +70,6 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
 
   return (
     <div className="space-y-3 pb-4">
-      <Link href={`/operations/calendar?m=${monthParam(day)}`} className="flex items-center gap-1.5 text-xs text-earth-300 hover:text-earth-100 transition-colors">
-        <ArrowLeft size={13} />
-        Måned
-      </Link>
 
       <div className="flex items-center justify-between">
         <Link href={`/operations/calendar/${toISODate(prevDay)}`} className="btn-secondary p-2" aria-label="Forrige dag">

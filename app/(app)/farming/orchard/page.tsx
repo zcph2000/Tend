@@ -34,7 +34,6 @@ export default async function FrugtplantagePage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/farming" className="text-sm text-earth-300 flex items-center gap-1">← Jordbrug</Link>
 
       <div>
         <h1 className="text-xl font-bold text-earth-50">Frugtplantage</h1>
