@@ -6,6 +6,12 @@ import { createClient } from "@/lib/supabase/client";
 import { Save } from "lucide-react";
 
 type Species = { id: string; name_da: string; scientific_name: string | null; plant_type: string };
+type Family = { id: string; name_da: string; scientific_name: string | null };
+
+const NEW_SPECIES = "__ny__";
+const LIFE_CYCLES = [
+  { v: "etårig", l: "Etårig" }, { v: "toårig", l: "Toårig" }, { v: "flerårig", l: "Flerårig" }, { v: "vedplante", l: "Træ eller busk" },
+];
 
 const VARIETY_TYPES = ["grøntsag", "urt", "frugt", "bær", "nød", "dækafgrøde", "blomst", "løg", "rod"];
 const MONTHS = [
@@ -45,6 +51,10 @@ export default function NySortPage() {
   const [species, setSpecies] = useState<Species[]>([]);
   const [saving, setSaving] = useState(false);
   const [farmId, setFarmId] = useState<string | null>(null);
+  const [families, setFamilies] = useState<Family[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  // Ny art, hvis arten ikke findes i kataloget endnu
+  const [newSp, setNewSp] = useState({ name_da: "", scientific_name: "", family_id: "", plant_type: "etårig" });
 
   const [form, setForm] = useState({
     species_id: "",
@@ -91,11 +101,13 @@ export default function NySortPage() {
   useEffect(() => {
     async function load() {
       const supabase = createClient();
-      const [{ data: sp }, { data: { user } = {} as any }] = await Promise.all([
+      const [{ data: sp }, { data: fam }, { data: { user } = {} as any }] = await Promise.all([
         supabase.from("crop_species").select("id, name_da, scientific_name, plant_type").order("name_da"),
+        supabase.from("crop_families").select("id, name_da, scientific_name").order("name_da"),
         supabase.auth.getUser(),
       ]);
       if (sp) setSpecies(sp);
+      if (fam) setFamilies(fam);
       if (user) {
         const { data: farm } = await supabase.from("farms").select("id").eq("user_id", user.id).single();
         if (farm) setFarmId(farm.id);
@@ -104,13 +116,38 @@ export default function NySortPage() {
     load();
   }, []);
 
+  const creatingSpecies = form.species_id === NEW_SPECIES;
+
   async function save() {
     if (!form.name || !form.species_id || !farmId) return;
+    if (creatingSpecies && !newSp.name_da.trim()) return;
     setSaving(true);
+    setError(null);
     const supabase = createClient();
 
+    // Ny art: bruges den allerede (samme navn), genbruges den; ellers oprettes den først
+    let speciesId = form.species_id;
+    if (creatingSpecies) {
+      const name = newSp.name_da.trim();
+      const existing = species.find(x => x.name_da.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        speciesId = existing.id;
+      } else {
+        const { data: created, error: spErr } = await supabase.from("crop_species").insert({
+          name_da: name, scientific_name: newSp.scientific_name.trim() || null,
+          family_id: newSp.family_id || null, plant_type: newSp.plant_type,
+        }).select("id").single();
+        if (spErr || !created) {
+          setSaving(false);
+          setError(`Arten kunne ikke oprettes: ${spErr?.message ?? "ukendt fejl"}`);
+          return;
+        }
+        speciesId = created.id;
+      }
+    }
+
     const payload = {
-      species_id: form.species_id,
+      species_id: speciesId,
       name: form.name,
       synonyms: form.synonyms || null,
       heritage: form.heritage,
@@ -153,11 +190,10 @@ export default function NySortPage() {
       farm_id: farmId,
     };
 
-    const { data, error } = await supabase.from("crop_varieties").insert(payload).select("id").single();
+    const { data, error: varErr } = await supabase.from("crop_varieties").insert(payload).select("id").single();
     setSaving(false);
-    if (!error && data) {
-      router.push(`/farming/crops/${data.id}`);
-    }
+    if (varErr || !data) { setError(`Sorten kunne ikke gemmes: ${varErr?.message ?? "ukendt fejl"}`); return; }
+    router.push(`/farming/crops/${data.id}`);
   }
 
   const set = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
@@ -176,6 +212,7 @@ export default function NySortPage() {
         <Field label="Art *">
           <select value={form.species_id} onChange={(e) => set("species_id", e.target.value)} className="input w-full">
             <option value="">Vælg art…</option>
+            <option value={NEW_SPECIES}>+ Ny art, som ikke står på listen</option>
             {species.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name_da}{s.scientific_name ? ` (${s.scientific_name})` : ""}
@@ -183,6 +220,36 @@ export default function NySortPage() {
             ))}
           </select>
         </Field>
+
+        {creatingSpecies && (
+          <div className="rounded-xl p-3 space-y-3" style={{ background: "var(--surface-raised)" }}>
+            <p className="text-xs text-earth-300">Arten oprettes i artskataloget sammen med sorten.</p>
+            <Field label="Dansk navn på arten *" hint="fx Frøkenhat. Sortens eget navn (fx Pumila mix) skriver du længere nede.">
+              <input type="text" value={newSp.name_da} onChange={(e) => setNewSp(n => ({ ...n, name_da: e.target.value }))} className="input w-full" />
+            </Field>
+            <Field label="Latinsk navn">
+              <input type="text" value={newSp.scientific_name} onChange={(e) => setNewSp(n => ({ ...n, scientific_name: e.target.value }))}
+                placeholder="fx Zinnia elegans" className="input w-full" />
+            </Field>
+            <Field label="Plantefamilie" hint="Bruges til sædskifte og farver. Kan stå tom.">
+              <select value={newSp.family_id} onChange={(e) => setNewSp(n => ({ ...n, family_id: e.target.value }))} className="input w-full">
+                <option value="">Ved ikke</option>
+                {families.map(f => <option key={f.id} value={f.id}>{f.name_da}{f.scientific_name ? ` (${f.scientific_name})` : ""}</option>)}
+              </select>
+            </Field>
+            <Field label="Levetid">
+              <div className="flex flex-wrap gap-1.5">
+                {LIFE_CYCLES.map(l => (
+                  <button key={l.v} type="button" onClick={() => setNewSp(n => ({ ...n, plant_type: l.v }))}
+                    className="px-3 py-1.5 rounded-lg text-xs"
+                    style={{ background: newSp.plant_type === l.v ? "var(--clay)" : "var(--surface)", color: newSp.plant_type === l.v ? "#fff" : "var(--text-muted)" }}>
+                    {l.l}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          </div>
+        )}
 
         <Field label="Sortnavn *">
           <input type="text" value={form.name} onChange={(e) => set("name", e.target.value)}
@@ -443,10 +510,12 @@ export default function NySortPage() {
         </Field>
       </div>
 
+      {error && <p className="text-sm" style={{ color: "#f87171" }}>{error}</p>}
+
       {/* Gem */}
       <button
         onClick={save}
-        disabled={!form.name || !form.species_id || saving}
+        disabled={!form.name || !form.species_id || (creatingSpecies && !newSp.name_da.trim()) || saving}
         className="btn-primary w-full flex items-center justify-center gap-2"
       >
         <Save size={18} />
