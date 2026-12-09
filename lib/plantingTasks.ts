@@ -26,6 +26,11 @@ export type PlantingTaskInput = {
   harvestEndDate?: string | null;
   /** Sås direkte i bedet (ingen forspiring): opgaven hedder "Så …" i stedet for "Sæt … til at spire" */
   directSow?: boolean;
+  /** Sæsonplanen laver ét samlet frøindkøb og én forspiring pr. dato, så pr.-plantning-opgaverne udelades */
+  skipBuy?: boolean;
+  skipIndoorSow?: boolean;
+  /** Færdige tidsestimater (minutter) — sparer opslag, når mange plantninger oprettes på én gang */
+  estimates?: { sow?: number | null; transplant?: number | null; harvest?: number | null };
 };
 
 /**
@@ -46,15 +51,15 @@ export async function buildPlantingTaskRows(
   const suffix = bedName ? ` — ${bedName}` : "";
   const todayStr = toISODate(new Date());
 
-  const includeBuy = status === "planlagt" && !!seedsToBuy;
-  const includeSow = status === "planlagt" && !!sowDate;
+  const includeBuy = status === "planlagt" && !!seedsToBuy && !input.skipBuy;
+  const includeSow = status === "planlagt" && !!sowDate && !(input.skipIndoorSow && !input.directSow);
   const includeTransplant = (status === "planlagt" || status === "spiret") && !!transplantDate;
   const includeHarvest = status !== "høstet" && !!harvestDate;
 
   const [sowEst, transplantEst, harvestEst, buyEst] = await Promise.all([
-    includeSow ? getEstimatedMinutes(supabase, farmId, "såning") : Promise.resolve(null),
-    includeTransplant ? getEstimatedMinutes(supabase, farmId, "udplantning") : Promise.resolve(null),
-    includeHarvest ? getEstimatedMinutes(supabase, farmId, "høst") : Promise.resolve(null),
+    includeSow ? (input.estimates ? Promise.resolve(input.estimates.sow ?? null) : getEstimatedMinutes(supabase, farmId, "såning")) : Promise.resolve(null),
+    includeTransplant ? (input.estimates ? Promise.resolve(input.estimates.transplant ?? null) : getEstimatedMinutes(supabase, farmId, "udplantning")) : Promise.resolve(null),
+    includeHarvest ? (input.estimates ? Promise.resolve(input.estimates.harvest ?? null) : getEstimatedMinutes(supabase, farmId, "høst")) : Promise.resolve(null),
     includeBuy ? getEstimatedSeedCost(supabase, farmId, input.varietyId) : Promise.resolve(null),
   ]);
 

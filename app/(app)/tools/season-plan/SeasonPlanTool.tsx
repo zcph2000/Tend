@@ -21,6 +21,7 @@ import BulkDemandImport from "./BulkDemandImport";
 import WeeklyDemandImport from "./WeeklyDemandImport";
 import PlanReview from "./PlanReview";
 import YearVarietiesImport from "./YearVarietiesImport";
+import DeletePlanButton from "./DeletePlanButton";
 import { useSeasonDraft, readLocalDraft, type DraftData } from "./useSeasonDraft";
 
 type Step = "list" | "review";
@@ -473,6 +474,8 @@ export default function SeasonPlanTool({
             ))}
           </div>
         )}
+
+        <DeletePlanButton farmId={farmId} year={year} />
 
         {(restoredAt || draft.status !== "idle" || demand.length > 0) && (
           <div className="flex items-center justify-between gap-3 text-[11px] text-earth-500">

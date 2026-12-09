@@ -363,7 +363,7 @@ function TaskRow({ task, today: isToday }: { task: UnifiedTask; today: boolean }
           {task.label}
         </p>
         {task.sub && (
-          <p className="text-xs text-earth-300 mt-0.5 leading-snug">{task.sub}</p>
+          <p className="text-xs text-earth-300 mt-0.5 leading-snug whitespace-pre-line">{task.sub}</p>
         )}
       </div>
 

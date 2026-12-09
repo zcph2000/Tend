@@ -116,8 +116,11 @@ export async function getCalendarEvents(
   }
 
   // Høst
+  // Har plantningen en åben høstopgave (fx fra sæsonplanen), vises høsten via opgaven — ikke to gange
+  const plantingsWithHarvestTask = new Set(
+    (farmTasks ?? []).filter(t => t.task_type === "høst" && t.bed_planting_id).map(t => t.bed_planting_id as string));
   for (const p of upcomingHarvests ?? []) {
-    if (!p.expected_harvest_at) continue;
+    if (!p.expected_harvest_at || plantingsWithHarvestTask.has(p.id)) continue;
     const bedName = (p.beds as unknown as { name: string } | null)?.name;
     events.push({
       date: startOfDay(new Date(p.expected_harvest_at)),

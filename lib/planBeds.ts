@@ -32,7 +32,9 @@ export function toPlanBeds(beds: BedOption[], year: number, includeExisting: boo
       }
       return {
         id: b.id,
-        name: b.bed_sections?.name ? `${b.bed_sections.name} · ${b.name}` : b.name,
+        // Bedets eget navn indeholder ofte allerede sektionen ("NORDFOLD SYD — Bed 23") — så sættes den ikke foran igen
+        name: b.bed_sections?.name && !b.name.toLowerCase().startsWith(b.bed_sections.name.toLowerCase())
+          ? `${b.bed_sections.name} · ${b.name}` : b.name,
         lengthM: b.length_m ?? 0,
         widthM: b.width_m ?? 1.2,
         warm: b.location_type === "polytunnel",

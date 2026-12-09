@@ -124,7 +124,7 @@ function CalEventRow({ ev, day }: { ev: CalEvent; day: Date }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-earth-50 leading-tight">{ev.label}</p>
         {(ev.sub || ev.estimatedMinutes || ev.estimatedCostDkk || isRange) && (
-          <p className="text-xs text-earth-300 mt-0.5">
+          <p className="text-xs text-earth-300 mt-0.5 whitespace-pre-line">
             {isRange && `Dag ${dayNumber} af ${totalDays}`}
             {isRange && (ev.sub || ev.estimatedMinutes || ev.estimatedCostDkk) ? " · " : ""}
             {ev.sub}
