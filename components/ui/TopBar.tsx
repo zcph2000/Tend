@@ -9,6 +9,13 @@ import { resolveNav } from "@/lib/navigation";
 /** Sider hvor man ikke vil tilbage til (formularer): tilbage går da til oversiden i stedet */
 const FORM_PAGE = /\/(new|edit)$/;
 
+/** Samme visning, bare et andet udsnit: samme side, eller to dage i kalenderen */
+function sameView(a: string, b: string) {
+  if (a === b) return true;
+  const day = /^\/operations\/calendar\/\d{4}-\d{2}-\d{2}$/;
+  return day.test(a) && day.test(b);
+}
+
 function Bar() {
   const pathname = usePathname();
   const search = useSearchParams();
@@ -17,22 +24,55 @@ function Bar() {
   const isDeep = nav.parent !== null;
 
   // Huskeliste over de sider man har besøgt i denne omgang, så "Tilbage" kan gå
-  // præcis ét skridt tilbage (som telefonens tilbage-knap).
+  // præcis ét skridt tilbage. Skift mellem søskende-visninger på samme side
+  // (fanerne på budgetsiden, måneder i kalenderen) tæller som ét skridt: de
+  // slås sammen til én post, og Tilbage hopper hele posten over.
+  type Entry = { key: string; path: string; parent: string | null; n: number };
   const key = pathname + (search.toString() ? `?${search.toString()}` : "");
-  const stack = useRef<string[]>([]);
+  const stack = useRef<Entry[]>([]);
+  const ownBack = useRef(false);
+  const userBack = useRef(false);
+
+  useEffect(() => {
+    const onPop = () => { if (!ownBack.current) userBack.current = true; };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   useEffect(() => {
     const s = stack.current;
-    if (s[s.length - 1] === key) return;
-    if (s.length >= 2 && s[s.length - 2] === key) s.pop();   // vi gik tilbage
-    else s.push(key);
-  }, [key]);
+    const top = s[s.length - 1];
+    if (top && top.key === key) return;
+
+    if (ownBack.current) {                       // vi gik tilbage med knappen
+      ownBack.current = false;
+      s.pop();
+      const now = s[s.length - 1];
+      if (now) now.key = key; else s.push({ key, path: pathname, parent: nav.parent, n: 1 });
+      return;
+    }
+    if (userBack.current) {                      // tilbage med telefonens/browserens knap
+      userBack.current = false;
+      if (top && top.n > 1) { top.n -= 1; top.key = key; return; }
+      s.pop();
+      const now = s[s.length - 1];
+      if (now) now.key = key; else s.push({ key, path: pathname, parent: nav.parent, n: 1 });
+      return;
+    }
+    if (top && sameView(top.path, pathname) && top.parent === nav.parent) {
+      top.key = key; top.n += 1;                 // søskende-visning: samme skridt
+    } else {
+      s.push({ key, path: pathname, parent: nav.parent, n: 1 });
+    }
+  }, [key, pathname, nav.parent]);
 
   function goBack() {
     const s = stack.current;
+    const top = s[s.length - 1];
     const previous = s.length >= 2 ? s[s.length - 2] : null;
-    const previousPath = previous?.split("?")[0] ?? "";
-    if (previous && !FORM_PAGE.test(previousPath)) {
-      router.back();
+    if (top && previous && !FORM_PAGE.test(previous.path)) {
+      ownBack.current = true;
+      window.history.go(-top.n);
     } else if (nav.parent) {
       router.push(nav.parent);
     }
