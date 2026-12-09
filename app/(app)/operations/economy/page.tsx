@@ -4,6 +4,7 @@ import { Wallet, Building2, ChevronRight, Clock3, FileText } from "lucide-react"
 import ProductionRegister from "./ProductionRegister";
 import type { PlantingPick } from "./PlantProductionForm";
 import { type FlockOption, type AnimalOption } from "./AnimalProductForm";
+import RecentList, { type RecentItem } from "./RecentList";
 import { buildEntries, buildOverview, norm } from "@/lib/economyOverview";
 import ExpenseForm from "./ExpenseForm";
 import ExpenseListRow from "./ExpenseListRow";
@@ -172,27 +173,35 @@ export default async function OkonomiPage({
   });
   const initialPlanting = preOpenId ? plantingPicks.find(p => p.id === preOpenId) ?? null : null;
 
-  // Seneste registreringer (produktion og udgifter blandet)
-  type Recent = { key: string; date: string; title: string; sub: string; amount: number; kind: "eget" | "solgt" | "udgift" | "tilskud" };
-  const recent: Recent[] = [
-    ...entries.map<Recent>(e => ({
-      key: `p${e.id}`, date: e.date,
-      title: `${e.product} · ${e.quantity % 1 === 0 ? e.quantity : e.quantity.toFixed(1)} ${e.unit}`,
-      sub: e.use === "solgt" ? `Solgt${e.customer ? ` til ${e.customer}` : ""}` : e.missingPrice ? "Eget køkken · mangler indkøbspris" : "Eget køkken",
-      amount: e.amount, kind: e.use,
-    })),
-    ...(expenses ?? []).map<Recent>(x => ({
-      key: `x${x.id}`, date: x.date, title: x.description || x.category,
+  // Seneste registreringer (produktion og udgifter blandet) — kan rettes og slettes
+  const harvestById = new Map((harvestLogs ?? []).map(h => [h.id, h]));
+  const animalById = new Map((animalLogs ?? []).map(a => [a.id, a]));
+  const recent: RecentItem[] = [
+    ...entries.map<RecentItem>(e => {
+      const h = e.source === "harvest" ? harvestById.get(e.id) : undefined;
+      const a = e.source === "animal" ? animalById.get(e.id) : undefined;
+      const raw = h ? (e.use === "solgt" ? h.price_per_kg : h.value_per_unit) : a ? (e.use === "solgt" ? a.price_per_unit : a.value_per_unit) : null;
+      return {
+        key: `p${e.id}`, date: e.date, dateLabel: fmtDate(e.date),
+        title: `${e.product} · ${e.quantity % 1 === 0 ? e.quantity : e.quantity.toFixed(1)} ${e.unit}`,
+        sub: e.use === "solgt" ? `Solgt${e.customer ? ` til ${e.customer}` : ""}` : e.missingPrice ? "Eget køkken · mangler indkøbspris" : "Eget køkken",
+        amountText: `${e.use === "solgt" ? "+" : ""}${kr(e.amount)}`,
+        color: "#a3e635",
+        production: {
+          table: e.source === "harvest" ? "harvest_logs" : "animal_product_logs", id: e.id, date: e.date, product: e.product,
+          quantity: e.quantity, unit: e.unit, use: e.use, unitPrice: raw ?? null,
+          vatIncluded: (h?.vat_included ?? a?.vat_included) !== false, customer: e.customer,
+        },
+      };
+    }),
+    ...(expenses ?? []).map<RecentItem>(x => ({
+      key: `x${x.id}`, date: x.date, dateLabel: fmtDate(x.date), title: x.description || x.category,
       sub: x.product_name ? `${x.category} · ${x.product_name}` : x.category,
-      amount: Math.abs(x.amount_dkk), kind: x.amount_dkk < 0 ? "udgift" : "tilskud",
+      amountText: `${x.amount_dkk < 0 ? "−" : "+"}${kr(Math.abs(x.amount_dkk))}`,
+      color: x.amount_dkk < 0 ? "#f87171" : "#a3e635",
+      expense: x as never,
     })),
   ].sort((a, b) => (a.date < b.date ? 1 : -1));
-  const KIND = {
-    eget: { label: "Sparet", color: "#a3e635", sign: "" },
-    solgt: { label: "Salg", color: "#a3e635", sign: "+" },
-    udgift: { label: "Udgift", color: "#f87171", sign: "−" },
-    tilskud: { label: "Tilskud", color: "#a3e635", sign: "+" },
-  } as const;
 
   // ── Arbejdstid fordelt på opgavetype ───────────────────────────
   const byTaskType = new Map<string, { minutes: number; count: number }>();
@@ -350,7 +359,7 @@ export default async function OkonomiPage({
     <div className="space-y-4 pb-24">
       <div>
         <h1 className="text-2xl font-bold text-earth-50">Økonomi</h1>
-        <p className="text-sm text-earth-300 mt-0.5">{currentYear}</p>
+        <p className="text-sm text-earth-300 mt-0.5">{currentYear} · alle tal er eks. moms</p>
       </div>
 
       {/* Tre tal */}
@@ -438,24 +447,12 @@ export default async function OkonomiPage({
 
       {/* Seneste */}
       <div className="rounded-2xl overflow-hidden" style={card}>
-        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Seneste</p>
+        <p className="px-4 py-3 text-sm font-semibold text-earth-100 border-b border-white/5">Seneste <span className="text-[11px] font-normal text-earth-500">· tryk for at rette eller slette</span></p>
         {recent.length === 0 ? (
           <p className="px-4 py-6 text-center text-xs text-earth-500">Intet registreret endnu i år</p>
         ) : (
-          <div className="divide-y divide-white/5">
-            {recent.slice(0, 10).map(r => (
-              <div key={r.key} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="text-[11px] text-earth-500 w-14 flex-shrink-0">{fmtDate(r.date)}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-earth-100 truncate">{r.title}</p>
-                  <p className="text-[11px] text-earth-400 truncate">{r.sub}</p>
-                </div>
-                <span className="text-xs font-semibold flex-shrink-0" style={{ color: KIND[r.kind].color }}>
-                  {KIND[r.kind].sign}{kr(r.amount)}
-                </span>
-              </div>
-            ))}
-          </div>
+          <RecentList items={recent} farmId={farm.id} flocks={flocks} departments={departments ?? []}
+            projects={projects ?? []} products={[...productSet]} />
         )}
       </div>
 

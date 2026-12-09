@@ -118,6 +118,8 @@ Oversigt med links til undermoduler:
 - Rangering grupperer pr. afgrødenavn (høst) eller flok (dyr, ellers produkttype). Udgifter høre til via `farm_expenses.product_name` (nyt, valgfrit felt i udgiftsformularen) eller `flock_id`; udgifter uden begge er "fælles" og ikke med i rangeringen. Tid kommer fra afkrydsede opgaver (`actual_minutes`) via `bed_planting_id`/`flock_id`. Værdi pr. m² bed er IKKE bygget endnu
 - Registrering: `ProductionRegister` (vælg "Fra jord og træer" → `PlantProductionForm`, eller "Fra dyr" → `AnimalProductForm`). Eget forbrug spørger om indkøbspris pr. enhed og husker den sidst brugte pr. produkt/enhed (`lastValues`); solgt spørger pris, moms, kundetype og navn. Høstopgavens "Log den høstede mængde" åbner `?planting=ID` med formularen udfyldt
 - Migrering `supabase/economy_production_migration.sql`: `harvest_logs.product_name/use_type/value_per_unit`, `animal_product_logs.value_per_unit`, `farm_expenses.product_name`
+- **Moms:** alle økonomital er eks. moms (`VAT_FACTOR` 1,25 og `exVat()` i `lib/economyOverview.ts`). Produktionsformularerne har "Eks./Inkl. moms" ved både indkøbspris og salgspris (gemmes i `vat_included`, regnes om ved visning, standard eks.). Udgiftsformularen gemmer ALTID `amount_dkk` eks. moms (inkl.-beløb deles med 1,25 ved gem), så budget og regnskab ligner hinanden. Ældre udgifter er uændrede. Driftsbudgettets "faktisk salg" bruger samme `exVat`
+- **Ret/slet:** "Seneste" (`RecentList.tsx`) kan rettes og slettes pr. række, både produktion (`ProductionEdit`) og udgifter (`ExpenseForm` med `existing`). Vis ældre = op til 60
 - Den gamle lange liste over alle plantninger (`PlantingHarvestRow`) og de fem faner er fjernet
 
 ### Biodiversitet (`/biodiversity`)

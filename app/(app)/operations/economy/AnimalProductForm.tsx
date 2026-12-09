@@ -81,7 +81,7 @@ export default function AnimalProductForm({
   const [qty, setQty]                 = useState("");
   const [unit, setUnit]               = useState("stk");
   const [price, setPrice]             = useState("");
-  const [vatIncluded, setVatIncluded] = useState(true);
+  const [vatIncluded, setVatIncluded] = useState(false);
   const [useType, setUseType]       = useState<"eget" | "solgt">("eget");
   const [value, setValue]             = useState("");
   const [customerType, setCustomerType] = useState("gårdsalg");
@@ -365,13 +365,32 @@ export default function AnimalProductForm({
           </div>
 
           {useType === "eget" ? (
-            <div>
-              <label className="label text-[10px]">Hvad ville det koste at købe ind? (kr pr. {unit})</label>
-              <input type="number" step="0.5" min="0"
-                className="input w-full mt-0.5 text-xs"
-                placeholder={lastValues[`${productType}|${unit}`] != null ? `${lastValues[`${productType}|${unit}`]} (sidst brugt)` : "fx 3"}
-                value={value} onChange={e => setValue(e.target.value)} />
-              <p className="text-[10px] text-earth-500 mt-1">Det er det, firmaet sparer. Lader du feltet stå tomt, bruges sidste pris.</p>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label text-[10px]">Indkøbspris (kr pr. {unit})</label>
+                  <input type="number" step="0.5" min="0"
+                    className="input w-full mt-0.5 text-xs"
+                    placeholder={lastValues[`${productType}|${unit}`] != null ? `${lastValues[`${productType}|${unit}`]} (sidst)` : "fx 3"}
+                    value={value} onChange={e => setValue(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label text-[10px]">Beløbet er</label>
+                  <div className="flex gap-1 mt-1">
+                    {[{ v: false, l: "Eks. moms" }, { v: true, l: "Inkl. moms" }].map(opt => (
+                      <button key={String(opt.v)} type="button" onClick={() => setVatIncluded(opt.v)}
+                        className="flex-1 py-1 rounded-lg text-xs transition-colors"
+                        style={{
+                          background: vatIncluded === opt.v ? "var(--clay, #c4622a)" : "var(--surface)",
+                          color: vatIncluded === opt.v ? "#fff" : "var(--text-muted)",
+                        }}>
+                        {opt.l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <p className="text-[10px] text-earth-500">Hvad det ville have kostet at købe ind. Det er det, firmaet sparer. Tomt felt bruger sidste pris.</p>
             </div>
           ) : (
             <>
@@ -383,9 +402,9 @@ export default function AnimalProductForm({
                     value={price} onChange={e => setPrice(e.target.value)} />
                 </div>
                 <div>
-                  <label className="label text-[10px]">Moms</label>
+                  <label className="label text-[10px]">Beløbet er</label>
                   <div className="flex gap-1 mt-1">
-                    {[{ v: true, l: "Inkl." }, { v: false, l: "Ekskl." }].map(opt => (
+                    {[{ v: false, l: "Eks. moms" }, { v: true, l: "Inkl. moms" }].map(opt => (
                       <button key={String(opt.v)} type="button"
                         onClick={() => setVatIncluded(opt.v)}
                         className="flex-1 py-1 rounded-lg text-xs transition-colors"

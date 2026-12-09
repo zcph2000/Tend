@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { type FlockOption } from "./AnimalProductForm";
 import { EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
+import { VAT_FACTOR } from "@/lib/economyOverview";
 
 function openPicker(e: React.MouseEvent<HTMLInputElement>) {
   try { (e.currentTarget as HTMLInputElement).showPicker?.(); } catch { /* ikke understøttet */ }
@@ -63,6 +64,8 @@ export default function ExpenseForm({
   const [projectId, setProjectId] = useState(existing?.project_id ?? "");
   const [hours, setHours]         = useState(existing?.hours != null ? String(existing.hours) : "");
   const [productName, setProductName] = useState(existing?.product_name ?? "");
+  // Beløb gemmes altid eks. moms; er det indtastet inkl. moms, regnes det om ved gem
+  const [vatIncl, setVatIncl]     = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
@@ -70,7 +73,8 @@ export default function ExpenseForm({
     e.preventDefault();
     if (!amount) return;
     setSaving(true);
-    const amountVal = Number(amount) * (isIncome ? 1 : -1);
+    const exAmount = vatIncl ? Math.round(Number(amount) / VAT_FACTOR * 100) / 100 : Number(amount);
+    const amountVal = exAmount * (isIncome ? 1 : -1);
     const payload = {
       date,
       category,
@@ -159,6 +163,25 @@ export default function ExpenseForm({
             className="input w-full mt-0.5 text-xs" placeholder="0"
             value={amount} onChange={e => setAmount(e.target.value)} />
         </div>
+      </div>
+
+      {/* Moms */}
+      <div>
+        <label className="label text-[10px]">Beløbet er</label>
+        <div className="flex gap-1 mt-1">
+          {[{ v: false, l: "Eks. moms" }, { v: true, l: "Inkl. moms" }].map(o => (
+            <button key={String(o.v)} type="button" onClick={() => setVatIncl(o.v)}
+              className="flex-1 py-1.5 rounded-lg text-xs transition-colors"
+              style={{ background: vatIncl === o.v ? "var(--clay, #c4622a)" : "var(--surface-raised)", color: vatIncl === o.v ? "#fff" : "var(--text-muted)" }}>
+              {o.l}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-earth-500 mt-1">
+          {vatIncl && amount
+            ? `Gemmes som ${Math.round(Number(amount) / VAT_FACTOR).toLocaleString("da-DK")} kr eks. moms.`
+            : "Økonomien regner alt eks. moms."}
+        </p>
       </div>
 
       {/* Kategori */}

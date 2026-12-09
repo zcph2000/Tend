@@ -4,16 +4,24 @@
  * Ren kode uden databasekald.
  */
 
+/** Alle tal i økonomien regnes eks. moms. Danmark: 25 %. */
+export const VAT_FACTOR = 1.25;
+export function exVat(amount: number, vatIncluded: boolean | null | undefined): number {
+  return vatIncluded === false ? amount : amount / VAT_FACTOR;
+}
+
 export type RawHarvest = {
   id: string; planting_id: string | null; harvest_date: string;
   quantity_kg: number | null; quantity_unit: string | null;
   price_per_kg: number | null; sold_to: string | null; customer_type: string | null;
   use_type: string | null; product_name: string | null; value_per_unit: number | null;
+  vat_included: boolean | null;
 };
 export type RawAnimalLog = {
   id: string; log_date: string; product_type: string; flock_id: string | null;
   quantity: number; unit: string; sold_to_type: string | null; sold_to_name: string | null;
   price_per_unit: number | null; value_per_unit: number | null;
+  vat_included: boolean | null;
 };
 export type RawExpense = {
   id: string; date: string; category: string; description: string | null;
@@ -54,7 +62,8 @@ export function buildEntries(args: {
     const qty = h.quantity_kg ?? 0;
     // Ældre registreringer uden valg: har de en pris, er de solgt
     const use: "eget" | "solgt" = h.use_type === "solgt" || (h.use_type == null && (h.price_per_kg ?? 0) > 0) ? "solgt" : "eget";
-    const unitPrice = use === "solgt" ? h.price_per_kg : h.value_per_unit;
+    const rawPrice = use === "solgt" ? h.price_per_kg : h.value_per_unit;
+    const unitPrice = rawPrice != null ? exVat(rawPrice, h.vat_included) : null;
     out.push({
       id: h.id, source: "harvest", date: h.harvest_date, product, group: product,
       quantity: qty, unit: h.quantity_unit ?? "kg", use, unitPrice,
@@ -66,7 +75,8 @@ export function buildEntries(args: {
   for (const a of args.animal) {
     const product = ANIMAL_LABEL[a.product_type] ?? a.product_type;
     const use: "eget" | "solgt" = a.sold_to_type === "ikke_solgt" || a.sold_to_type == null ? "eget" : "solgt";
-    const unitPrice = use === "solgt" ? a.price_per_unit : a.value_per_unit;
+    const rawPrice = use === "solgt" ? a.price_per_unit : a.value_per_unit;
+    const unitPrice = rawPrice != null ? exVat(rawPrice, a.vat_included) : null;
     out.push({
       id: a.id, source: "animal", date: a.log_date, product,
       group: a.flock_id ? args.flockName[a.flock_id] ?? product : product,

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { exVat } from "@/lib/economyOverview";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -80,9 +81,9 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
     supabase.from("budget_lines").select("*").eq("operating_budget_id", id).order("created_at"),
     supabase.from("farm_expenses").select("category, amount_dkk, flock_id, department_id")
       .eq("farm_id", farm.id).gte("date", budget.period_start).lte("date", budget.period_end),
-    supabase.from("harvest_logs").select("planting_id, quantity_kg, price_per_kg")
+    supabase.from("harvest_logs").select("planting_id, quantity_kg, price_per_kg, vat_included")
       .eq("farm_id", farm.id).gte("harvest_date", budget.period_start).lte("harvest_date", budget.period_end),
-    supabase.from("animal_product_logs").select("flock_id, quantity, price_per_unit, sold_to_type")
+    supabase.from("animal_product_logs").select("flock_id, quantity, price_per_unit, sold_to_type, vat_included")
       .eq("farm_id", farm.id).gte("log_date", budget.period_start).lte("log_date", budget.period_end),
     supabase.from("farm_tasks").select("task_type, actual_minutes, flock_id, bed_planting_id, done_at")
       .eq("farm_id", farm.id).eq("status", "done").not("actual_minutes", "is", null)
@@ -99,10 +100,10 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
   const salgTotal =
     (harvestLogs ?? [])
       .filter((l) => matchesDept(resolvers.deptForPlantingId(l.planting_id)))
-      .reduce((s, l) => s + (l.quantity_kg ?? 0) * (l.price_per_kg ?? 0), 0) +
+      .reduce((s, l) => s + exVat((l.quantity_kg ?? 0) * (l.price_per_kg ?? 0), l.vat_included), 0) +
     (animalLogs ?? [])
       .filter((l) => l.sold_to_type !== "ikke_solgt" && matchesDept(resolvers.deptForFlockId(l.flock_id)))
-      .reduce((s, l) => s + l.quantity * (l.price_per_unit ?? 0), 0);
+      .reduce((s, l) => s + exVat(l.quantity * (l.price_per_unit ?? 0), l.vat_included), 0);
 
   function actualExpenseForCategory(category: string): number {
     return (expenses ?? [])

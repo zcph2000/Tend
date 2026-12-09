@@ -14,6 +14,23 @@ const CUSTOMER_TYPES = [
   { v: "butik", l: "Butik" }, { v: "privat", l: "Privat" }, { v: "andet", l: "Andet" },
 ] as const;
 
+function VatToggle({ vat, setVat }: { vat: boolean; setVat: (v: boolean) => void }) {
+  return (
+    <div>
+      <label className="label text-[10px]">Beløbet er</label>
+      <div className="flex gap-1 mt-1">
+        {[{ v: false, l: "Eks. moms" }, { v: true, l: "Inkl. moms" }].map(o => (
+          <button key={String(o.v)} type="button" onClick={() => setVat(o.v)}
+            className="flex-1 py-1 rounded-lg text-xs transition-colors"
+            style={{ background: vat === o.v ? "var(--clay, #c4622a)" : "var(--surface)", color: vat === o.v ? "#fff" : "var(--text-muted)" }}>
+            {o.l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export type PlantingPick = { id: string; bedId: string; crop: string; label: string };
 
 /** Registrering af høst fra afgrøder, frugt og andet fra jorden eller træerne */
@@ -38,7 +55,7 @@ export default function PlantProductionForm({
   const [use, setUse] = useState<"eget" | "solgt">("eget");
   const [value, setValue] = useState("");
   const [price, setPrice] = useState("");
-  const [vat, setVat] = useState(true);
+  const [vat, setVat] = useState(false);
   const [customerType, setCustomerType] = useState<string>("gårdsalg");
   const [soldTo, setSoldTo] = useState("");
   const [saving, setSaving] = useState(false);
@@ -128,12 +145,17 @@ export default function PlantProductionForm({
       </div>
 
       {use === "eget" ? (
-        <div>
-          <label className="label text-[10px]">Hvad ville det koste at købe ind? (kr pr. {unit})</label>
-          <input type="number" step="0.5" min="0" className="input w-full mt-0.5 text-xs"
-            placeholder={last != null ? `${last} (sidst brugt)` : "fx 45"}
-            value={value} onChange={e => setValue(e.target.value)} />
-          <p className="text-[10px] text-earth-500 mt-1">Det er det, firmaet sparer. Lader du feltet stå tomt, bruges sidste pris.</p>
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="label text-[10px]">Indkøbspris (kr pr. {unit})</label>
+              <input type="number" step="0.5" min="0" className="input w-full mt-0.5 text-xs"
+                placeholder={last != null ? `${last} (sidst)` : "fx 45"}
+                value={value} onChange={e => setValue(e.target.value)} />
+            </div>
+            <VatToggle vat={vat} setVat={setVat} />
+          </div>
+          <p className="text-[10px] text-earth-500">Hvad det ville have kostet at købe ind. Det er det, firmaet sparer. Tomt felt bruger sidste pris.</p>
         </div>
       ) : (
         <>
@@ -143,18 +165,7 @@ export default function PlantProductionForm({
               <input type="number" step="0.5" min="0" className="input w-full mt-0.5 text-xs" placeholder="—"
                 value={price} onChange={e => setPrice(e.target.value)} />
             </div>
-            <div>
-              <label className="label text-[10px]">Moms</label>
-              <div className="flex gap-1 mt-1">
-                {[{ v: true, l: "Inkl." }, { v: false, l: "Ekskl." }].map(o => (
-                  <button key={String(o.v)} type="button" onClick={() => setVat(o.v)}
-                    className="flex-1 py-1 rounded-lg text-xs transition-colors"
-                    style={{ background: vat === o.v ? "var(--clay, #c4622a)" : "var(--surface)", color: vat === o.v ? "#fff" : "var(--text-muted)" }}>
-                    {o.l}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <VatToggle vat={vat} setVat={setVat} />
           </div>
           <div>
             <label className="label text-[10px]">Solgt til</label>
