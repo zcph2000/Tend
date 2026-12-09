@@ -123,17 +123,28 @@ function regionOf(field: Ring, beds: Ring[], zones: Ring[], f: Frame): Poly[] {
   return region.filter(p => polyArea(p) > 0.05);
 }
 
-/** Retning (grader) som sektionerne følger: striberne skæres på tværs af markens længste side */
+/** Markens egen retning: den retning (mod 90°) som de fleste og længste kanter følger */
+export function edgeAngle(field: Ring): number {
+  const f = frameOf(field), pts = toM(field, f).slice(0, -1);
+  let sx = 0, sy = 0, total = 0, longest = 0, longestAng = 0;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.01) return;
+    const ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    sx += len * Math.cos(4 * ang); sy += len * Math.sin(4 * ang); total += len;     // 4x: kanter 90° fra hinanden tæller som samme retning
+    if (len > longest) { longest = len; longestAng = ang; }
+  });
+  // næsten ens i alle retninger (fx en rund mark): brug den længste kant
+  const ang = total > 0 && Math.hypot(sx, sy) / total > 0.3 ? Math.atan2(sy, sx) / 4 : longestAng;
+  return (((ang * 180) / Math.PI) % 90 + 90) % 90;
+}
+
+/** Retning (grader) som sektionerne følger: parallelt med markens kanter, og så den vej marken er længst */
 export function bestAngle(field: Ring): number {
   const f = frameOf(field), pts = toM(field, f);
-  let best = 0, bestLen = -1;
-  for (let a = 0; a < 180; a += 5) {
-    const r = (a * Math.PI) / 180, dx = Math.cos(r), dy = Math.sin(r);
-    const us = pts.map(p => p[0] * dx + p[1] * dy);
-    const len = Math.max(...us) - Math.min(...us);
-    if (len > bestLen) { bestLen = len; best = a; }
-  }
-  return best;
+  const base = edgeAngle(field);
+  const extent = (a: number) => { const r = (a * Math.PI) / 180, dx = Math.cos(r), dy = Math.sin(r); const us = pts.map(p => p[0] * dx + p[1] * dy); return Math.max(...us) - Math.min(...us); };
+  return extent(base) >= extent(base + 90) ? base : (base + 90) % 180;
 }
 
 export type LayoutOptions = {
@@ -201,7 +212,7 @@ export function autoAngle(o: Omit<LayoutOptions, "angleDeg">): number {
     if (sections.length === 0) continue;
     const verts = sections.reduce((t, s) => t + s.pieces.reduce((u, p) => u + p.reduce((v, r) => v + r.length - 1, 0), 0), 0);
     const pieces = sections.reduce((t, s) => t + s.pieces.length + s.pieces.reduce((u, p) => u + p.length - 1, 0), 0);
-    const score = verts + 25 * (pieces - sections.length) + (a === base ? 0 : 6);
+    const score = verts + 25 * (pieces - sections.length) + (a === base ? 0 : a === (base + 90) % 180 ? 6 : 60);
     if (score < bestScore) { bestScore = score; best = a; }
   }
   return best;
@@ -260,8 +271,10 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
   const edges = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return { len: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: ((Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI + 180) % 180 }; }).sort((x, y) => y.len - x.len);
   const angles: number[] = [];
   const addAngle = (a: number) => { const r = Math.round(a) % 180; if (!angles.some(x => Math.abs(x - r) < 6 || Math.abs(x - r) > 174)) angles.push(r); };
-  addAngle(bestAngle(o.field)); for (const e of edges.slice(0, 3)) addAngle(e.ang); addAngle(bestAngle(o.field) + 90);
+  addAngle(bestAngle(o.field)); addAngle(bestAngle(o.field) + 90); for (const e of edges.slice(0, 3)) addAngle(e.ang);
 
+  const dom = edgeAngle(o.field);
+  const aligned = (a: number) => { const d = (((a - dom) % 90) + 90) % 90; return Math.min(d, 90 - d) <= 6; };   // følger markens kanter
   type Cand = { angle: number; swap: boolean; ox: number; oy: number; cells: { i: number; j: number }[]; score: number };
   const best: Cand[] = [];
   for (const angle of angles) {
@@ -278,7 +291,7 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
         for (let i = 0; ox + i * w < maxX; i++) for (let j = 0; oy + j * h < maxY; j++) {
           if (areaInRect(region, ox + i * w, ox + (i + 1) * w, oy + j * h, oy + (j + 1) * h) >= 0.92 * cellA) cells.push({ i, j });
         }
-        if (!top || cells.length > top.cells.length) top = { angle, swap, ox, oy, cells, score: cells.length };
+        if (!top || cells.length > top.cells.length) top = { angle, swap, ox, oy, cells, score: cells.length + (aligned(angle) ? 1.5 : 0) };
       }
       if (top && top.cells.length > 0) best.push(top);
     }

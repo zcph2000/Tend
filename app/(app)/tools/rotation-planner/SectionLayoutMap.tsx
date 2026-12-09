@@ -85,7 +85,9 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
       if (cancelled || !box.current) return;
       mapboxgl.accessToken = token;
       map = new mapboxgl.Map({ container: box.current, style: "mapbox://styles/mapbox/satellite-streets-v12", center: ringCentroid(field), zoom: 17 });
-      const draw = new MapboxDraw({ displayControlsDefault: false, controls: {}, defaultMode: "simple_select", styles: STYLES as never });
+      // "static" findes ikke i Draw som standard: en tilstand, hvor intet kan vælges eller flyttes, mens man sætter punkter
+      const StaticMode = { onSetup() { return {}; }, toDisplayFeatures(_s: unknown, geojson: unknown, display: (g: unknown) => void) { display(geojson); } };
+      const draw = new MapboxDraw({ displayControlsDefault: false, controls: {}, defaultMode: "simple_select", styles: STYLES as never, modes: { ...MapboxDraw.modes, static: StaticMode } as never });
       map.addControl(draw);
       map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
       map.on("load", () => {
@@ -151,12 +153,12 @@ export default function SectionLayoutMap({ token, field, beds, zones, sections, 
   }, [ready, sections]);
 
   function start(k: Kind) {
-    drawRef.current?.changeMode("static");              // så et klik ikke vælger noget andet
     kindRef.current = k; ptsRef.current = []; setKind(k); showDrawing();
+    try { drawRef.current?.changeMode("static"); } catch { /* tegningen virker også uden */ }   // så et klik ikke vælger noget andet
   }
   function stop() {
     kindRef.current = null; ptsRef.current = []; setKind(null); showDrawing();
-    drawRef.current?.changeMode("simple_select");
+    try { drawRef.current?.changeMode("simple_select"); } catch { /* ignorér */ }
   }
   function finish() {
     const pts = ptsRef.current, k = kindRef.current;

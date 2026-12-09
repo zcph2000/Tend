@@ -376,16 +376,37 @@ export function suggest(input: PlanInput, base: PlanResult): Suggestion[] {
     }
   }
 
-  // Høns: hvor mange kan pladsen bære, når hver sektion skal hvile 35 dage og de går 4 dage ad gangen
-  const hens = input.flocks.filter(f => f.species === "chickens" && f.count > 0);
-  if (hens.length > 0 && base.usedHa > 0) {
-    const sectionsNeeded = 35 / 4 + 1;
-    const maxHens = Math.floor((base.usedHa * 10000) / (sectionsNeeded * 4));
-    const total = hens.reduce((s, f) => s + f.count, 0);
-    out.push({ kind: "kapacitet", title: total <= maxHens ? `Der er plads til ca. ${maxHens} høns` : `Der er kun plads til ca. ${maxHens} høns`,
-      detail: total <= maxHens
-        ? `Du regner med ${total}. Med 4 dages ophold og 35 dages hvile mellem hver gang på samme sted, og mindst 4 m² pr. høne pr. ophold, kan jorden rumme op til ca. ${maxHens}.`
-        : `Du regner med ${total}. Med 35 dages hvile mellem hver gang kan jorden kun rumme ca. ${maxHens}. Tag mere jord med eller færre høns.` });
+  // Høns på egen plan: er der nok sektioner til hvilen, og er sektionerne store nok til dyrene?
+  const ownHens = input.flocks.filter(f => f.species === "chickens" && f.count > 0 && (f.chickenMode === "egen" || grazers.length === 0));
+  const henOnly = grazers.length === 0;
+  if (ownHens.length > 0 && base.sections.length > 0) {
+    const total = ownHens.reduce((s, f) => s + f.count, 0);
+    const from = ownHens.map(f => f.fromDate).filter((d): d is string => !!d).sort()[0] ?? input.startDate;
+    const fromIdx = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1;
+    const henRest = (m: number) => (MIN_REST_DAYS[m] > 0 ? Math.max(35, MIN_REST_DAYS[m]) : 0);
+    const maxRest = Math.max(35, ...base.months.filter(m => m.year * 12 + m.month >= fromIdx).map(m => henRest(m.month)));
+    const S = base.sections.length;
+    const needed = Math.ceil(maxRest / 4) + 1;                 // 4 dage pr. sektion: hvile = (antal - 1) x 4
+    const gotRest = (S - 1) * 4;
+    const totalM2 = base.sections.reduce((s, x) => s + x.ha * 10000, 0);
+    const avgM2 = Math.round(totalM2 / S), minM2 = Math.min(...base.sections.map(x => x.ha * 10000));
+    const perHen = minM2 / total;
+    const maxHens = Math.floor(totalM2 / (needed * 4));
+    if (S < needed) {
+      if (maxHens >= total) {
+        out.push({ kind: "hvile", title: `Sektionerne er for store til ${maxRest} dages hvile`,
+          detail: `Hønsene er 4 dage ad gangen. Med ${S} sektioner hviler hver kun ca. ${gotRest} dage, men der skal være ${maxRest} i de måneder, græsset vokser langsomt. Du behøver ikke færre høns: ${total} høns kan nøjes med ca. ${total * 4} m² pr. sektion (nu ca. ${avgM2} m²). Med mindre sektioner (fx et kortere stykke net) giver jorden ca. ${Math.floor(totalM2 / (total * 4))} sektioner, og så er der hvile nok.` });
+      } else {
+        out.push({ kind: "kapacitet", title: `Der er kun plads til ca. ${maxHens} høns med ${maxRest} dages hvile`,
+          detail: `Du regner med ${total}. Hver sektion skal bruge mindst 4 m² pr. høne, og hele jorden (ca. ${Math.round(totalM2)} m²) skal række til ${needed} sektioner. Tag mere jord med eller færre høns.` });
+      }
+    } else if (perHen < 4) {
+      out.push({ kind: "kapacitet", title: `Sektionerne er små til ${total} høns`,
+        detail: `Under 4 m² pr. høne (ca. ${Math.round(perHen * 10) / 10}). Brug større sektioner eller færre høns.` });
+    } else {
+      out.push({ kind: "kapacitet", title: `Pladsen passer til dine ${total} høns`,
+        detail: `${S} sektioner à ca. ${avgM2} m², ca. ${Math.round(perHen)} m² pr. høne. Hver sektion hviler ca. ${gotRest} dage, før hønsene er tilbage (kravet er ${maxRest}).${maxHens > total * 1.3 ? ` Jorden kan rumme op til ca. ${maxHens} høns, hvis sektionerne skæres mindre.` : ""}` });
+    }
   }
 
   // Marker der ikke er med
@@ -393,15 +414,15 @@ export function suggest(input: PlanInput, base: PlanResult): Suggestion[] {
     const withField: PlanInput = { ...input, fields: input.fields.map(x => x.id === f.id ? { ...x, useHa: x.areaHa } : x), settings: { ...input.settings, sectionHa: sec } };
     const r = simulate(withField, sec);
     const saved = base.totalHayKg - r.totalHayKg;
-    if (saved > base.totalDemandKg * 0.03 || base.shortDays - r.shortDays >= 5) {
-      out.push({ kind: "mark", title: `Tag ${f.name} med (${f.areaHa.toLocaleString("da-DK")} ha)`,
-        detail: `Det sparer ca. ${kg(Math.max(0, saved) / HAY_DM)} kg hø${base.shortDays - r.shortDays >= 5 ? ` og fjerner ${base.shortDays - r.shortDays} dage med for kort hvile` : ""}.` });
+    const parts = [saved / HAY_DM >= 25 && saved > base.totalDemandKg * 0.03 ? `sparer ca. ${kg(saved / HAY_DM)} kg hø` : "", base.shortDays - r.shortDays >= 5 ? `fjerner ${base.shortDays - r.shortDays} dage med for kort hvile` : ""].filter(Boolean);
+    if (parts.length > 0) {
+      out.push({ kind: "mark", title: `Tag ${f.name} med (${f.areaHa.toLocaleString("da-DK")} ha)`, detail: `Det ${parts.join(" og ")}.` });
     }
   }
 
   // Kort hvile
   const shortMonths = base.months.filter(m => m.shortDays > 0);
-  if (shortMonths.length > 0) {
+  if (shortMonths.length > 0 && grazers.length > 0) {
     const names = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
     out.push({ kind: "hvile", title: `For kort hvile i ${shortMonths.map(m => names[m.month]).join(", ")}`,
       detail: `Græsset når ikke at komme sig, før dyrene er tilbage: ${base.shortDays} dage går dyrene på en sektion, der ikke har hvilet længe nok. Flere sektioner, færre dyr eller mere jord i de måneder.` });
