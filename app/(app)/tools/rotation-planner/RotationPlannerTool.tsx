@@ -19,7 +19,7 @@ import {
   type FieldInput, type FlockInput, type PlanInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
 } from "@/lib/grazingPlanner";
 
-export type FieldRow = { id: string; name: string; areaHa: number; ring: Ring | null; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null; ring: Ring | null }[] };
+export type FieldRow = { id: string; name: string; areaHa: number; ring: Ring | null; plants: { name: string; quantity: number; young: boolean }[]; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null; ring: Ring | null }[] };
 export type FlockRow = { id: string; name: string; species: string; count: number; startFieldId: string | null; startSectionId: string | null; startSince: string | null };
 
 type FlockState = {
@@ -35,6 +35,20 @@ const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "a
 const SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const KIND_LABEL: Record<ChangeKind, string> = { lam: "Lam født", købt: "Købt", slagtet: "Slagtet", død: "Død", andet: "Andet" };
 const fmtHa = (ha: number) => (ha < 0.1 ? `${Math.round(ha * 10000)} m²` : `${ha.toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha`);
+/** Sætning om træer og buske på en mark: hvor mange der er trukket fra, og om unge må beskyttes mod dyrene */
+function plantNote(f: FieldRow): { text: string; young: string | null } | null {
+  if (f.plants.length === 0) return null;
+  const total = f.plants.reduce((s, p) => s + p.quantity, 0);
+  const young = f.plants.filter(p => p.young);
+  const youngN = young.reduce((s, p) => s + p.quantity, 0);
+  const names = young.slice(0, 3).map(p => p.name).join(", ") + (young.length > 3 ? " m.fl." : "");
+  return {
+    text: f.sections.length > 0
+      ? `${total} træer og buske står på marken. Sektionerne findes allerede, så tjek at de ikke ligger oven i dem.`
+      : `${total} træer og buske står på marken og er trukket fra arealet, med lidt luft rundt om.`,
+    young: youngN > 0 ? `${youngN} er unge (${names}). Dyr æder bark og skud, så de skal hegnes ind eller beskyttes, ellers kan de gå til.` : null,
+  };
+}
 const fmtNum = (n: number) => Math.round(n).toLocaleString("da-DK");
 const fmtDay = (iso: string) => { const d = new Date(iso + "T12:00:00Z"); return `${d.getUTCDate()}. ${SHORT[d.getUTCMonth()]}`; };
 
@@ -246,6 +260,9 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
                     </span>
                     {on && <span className="text-xs text-earth-300">{ha.toLocaleString("da-DK", { maximumFractionDigits: 2 })} ha</span>}
                   </label>
+                  {on && (() => { const n = plantNote(f); return n && (
+                    <p className="text-[11px] text-earth-400 mt-1.5 pl-7">{n.text}{n.young && <span style={{ color: "#fbbf24" }}> {n.young}</span>}</p>
+                  ); })()}
                   {on && f.areaHa > 0.3 && f.sections.length === 0 && (
                     <input type="range" min={Math.round(f.areaHa * 10) / 10 * 0.1} max={f.areaHa} step={0.05} value={ha}
                       onChange={e => setUse(u => ({ ...u, [f.id]: Number(e.target.value) }))} className="w-full mt-2" aria-label="Hvor meget af marken" />
@@ -428,6 +445,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
                     namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onZones={z => changeZones(f.id, z, false)} />
                 )}
                 {netM && areas.length === 0 && <p className="text-[11px]" style={{ color: "#fbbf24" }}>Der er ikke plads til en hel indhegning på {net?.a} × {net?.b} m her. Prøv en anden form, eller tag mere jord med.</p>}
+                {(() => { const n = plantNote(f); return n && <p className="text-[11px] text-earth-400">{n.text}{n.young && <span style={{ color: "#fbbf24" }}> {n.young}</span>}</p>; })()}
                 {areas.length > 0 && <p className="text-[11px] text-earth-400">{areas.length} sektioner, {Math.round(Math.min(...areas))}–{Math.round(Math.max(...areas))} m² hver. Numrene på kortet er sektionernes rækkefølge.</p>}
                 {f.sections.length === 0 && (
                   <div className="flex gap-1.5">

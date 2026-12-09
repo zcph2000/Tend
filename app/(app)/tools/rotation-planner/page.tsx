@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import RotationPlannerTool, { type FieldRow, type FlockRow } from "./RotationPlannerTool";
 import { generateSectionOutline } from "@/lib/bedGeometry";
 import type { Ring } from "@/lib/sectionLayout";
+import { plantsByField, type PlantRow } from "@/lib/plantObstacles";
 
 // Yderring af et GeoJSON-polygon (første polygon, hvis flere)
 function outerRing(g: unknown): Ring | null {
@@ -31,13 +32,15 @@ export default async function PlannerPage() {
     return <div className="card text-center py-8"><p className="text-earth-300 text-sm">Opret din gård i Indstillinger først</p></div>;
   }
 
-  const [{ data: fields }, { data: sections }, { data: flocks }, { data: animals }, { data: active }, { data: history }] = await Promise.all([
+  const [{ data: fields }, { data: sections }, { data: flocks }, { data: animals }, { data: active }, { data: history }, { data: plantRows }] = await Promise.all([
     supabase.from("fields").select("id, name, area_ha, geojson").eq("farm_id", farm.id).order("name"),
     supabase.from("sections").select("id, field_id, name, area_ha, geojson").eq("farm_id", farm.id).order("name"),
     supabase.from("flocks").select("id, name, species").eq("farm_id", farm.id).order("name"),
     supabase.from("animals").select("flock_id, is_batch, head_count_female, head_count_male").eq("farm_id", farm.id).eq("status", "active"),
     supabase.from("grazing_records").select("flock_id, section_id, start_date").eq("farm_id", farm.id).is("end_date", null),
     supabase.from("grazing_records").select("section_id, end_date").eq("farm_id", farm.id).not("end_date", "is", null).order("end_date", { ascending: false }).limit(300),
+    // Træer, buske og rækker med en placering på kortet (trækkes fra markens brugbare areal)
+    supabase.from("fruit_plants").select("id, name, plant_type, quantity, planted_year, status, geojson, spacing_m, crown_m, field_id").eq("farm_id", farm.id).not("geojson", "is", null),
   ]);
 
   // Bede på kortet: de trækkes fra, så der ikke planlægges sektioner oven på dem
@@ -56,6 +59,13 @@ export default async function PlannerPage() {
     }
   }
 
+  const plantsOnField = plantsByField(
+    ((plantRows ?? []) as unknown as PlantRow[]).map(p => ({ ...p, spacing_m: p.spacing_m ? Number(p.spacing_m) : null, crown_m: p.crown_m ? Number(p.crown_m) : null })),
+    (fields ?? []).map(f => ({ id: f.id, ring: outerRing(f.geojson) })),
+    new Date().getFullYear(),
+  );
+  for (const list of Object.values(plantsOnField)) for (const p of list) blocked.push(p.ring as Ring);
+
   const { data: planRow } = await supabase.from("rotation_plans").select("created_at, plan_year").eq("farm_id", farm.id).maybeSingle();
   const lastEnd: Record<string, string> = {};
   for (const h of history ?? []) if (h.section_id && h.end_date && !lastEnd[h.section_id]) lastEnd[h.section_id] = h.end_date;
@@ -65,6 +75,7 @@ export default async function PlannerPage() {
 
   const fieldRows: FieldRow[] = (fields ?? []).map(f => ({
     id: f.id, name: f.name, areaHa: Number(f.area_ha), ring: outerRing(f.geojson),
+    plants: (plantsOnField[f.id] ?? []).map(p => ({ name: p.name, quantity: p.quantity, young: p.young })),
     sections: (sections ?? []).filter(s => s.field_id === f.id).map(s => ({
       id: s.id, name: s.name, areaHa: Number(s.area_ha), lastGrazedEnd: lastEnd[s.id] ?? null, ring: outerRing(s.geojson),
     })),
