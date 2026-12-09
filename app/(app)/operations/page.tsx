@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import HowTo from "@/components/ui/HowTo";
 import { fetchTaskInfos } from "@/lib/plantingHowTo";
-import { splitGroupable, type TaskGroup, type GroupableTask } from "@/lib/taskGrouping";
+import { buildTaskGroups, type TaskGroup } from "@/lib/taskGrouping";
 import TaskGroupCard from "./TaskGroupCard";
 import CheckTaskButton from "./CheckTaskButton";
 
@@ -186,18 +186,17 @@ export default async function DriftPage() {
 
   // 3. Manual farm_tasks
   const infos = await fetchTaskInfos(supabase, farmTasks ?? []);
-  const groupable: GroupableTask[] = (farmTasks ?? []).flatMap(t =>
-    t.due_date && t.bed_planting_id && t.task_type && infos[t.id]
-      ? [{ taskId: t.id, taskType: t.task_type, bedPlantingId: t.bed_planting_id, dueDate: t.due_date,
-           dueDateEnd: (t as any).due_date_end ?? null, estimatedMinutes: t.estimated_minutes, info: infos[t.id] }]
-      : []);
-  const { groups } = splitGroupable(groupable);
-  const groupedIds = new Set(groups.flatMap(g => g.items.map(i => i.taskId)));
+  const { groups, leftoverIds } = buildTaskGroups(
+    (farmTasks ?? []).filter(t => t.due_date).map(t => ({
+      id: t.id, title: t.title, notes: t.notes, task_type: t.task_type, bed_planting_id: t.bed_planting_id,
+      due_date: t.due_date as string, due_date_end: (t as any).due_date_end ?? null,
+      estimated_minutes: t.estimated_minutes, estimated_cost_dkk: t.estimated_cost_dkk,
+    })), infos);
   for (const g of groups) {
     const du = daysUntil(g.dueDate, today);
     allTasks.push({
       key: `group-${g.key}`,
-      label: `${g.kind} ${g.items.length} opgaver`,
+      label: g.title,
       daysUntil: du,
       urgent: du < 0,
       iconKind: "jordbrug",
@@ -205,7 +204,7 @@ export default async function DriftPage() {
     });
   }
 
-  for (const t of (farmTasks ?? []).filter(t => !groupedIds.has(t.id))) {
+  for (const t of (farmTasks ?? []).filter(t => !t.due_date || leftoverIds.has(t.id))) {
     const du = t.due_date ? daysUntil(t.due_date, today) : 99;
     allTasks.push({
       key: `task-${t.id}`,

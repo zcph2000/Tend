@@ -22,12 +22,18 @@ const LOCATION: Record<string, string> = { polytunnel: "polytunnel", drivhus_opv
 
 /** Linjer til udfoldningen. Tom liste, hvis opgaven ikke er en så-/udplantningsopgave. */
 export function howToLines(taskType: string | null | undefined, p: HowToPlanting): string[] {
-  if (taskType !== "udplantning" && taskType !== "såning") return [];
+  if (taskType !== "udplantning" && taskType !== "såning" && taskType !== "høst") return [];
   const name = `${p.crop_name}${p.variety ? ` · ${p.variety}` : ""}`;
   const where = p.bedName
     ? `${p.bedName}${p.locationType && LOCATION[p.locationType] && !p.bedName.toLowerCase().includes(LOCATION[p.locationType]) ? ` (${LOCATION[p.locationType]})` : ""}`
     : null;
   const lines: string[] = [];
+
+  if (taskType === "høst") {
+    lines.push(`Høst ${name}${where ? ` i ${where}` : ""}${p.quantity_plants ? ` (${p.quantity_plants} planter)` : ""}.`);
+    lines.push("Høst løbende, efterhånden som det er modent. Log den høstede mængde bagefter.");
+    return lines;
+  }
 
   const layout = p.bedWidthM && p.row_spacing_cm && p.plant_spacing_cm
     ? calcLayout(p.bedWidthM, {
@@ -84,7 +90,7 @@ export async function fetchTaskInfos(
   supabase: Sb,
   tasks: { id: string; task_type?: string | null; bed_planting_id?: string | null }[],
 ): Promise<Record<string, TaskInfo>> {
-  const wanted = tasks.filter(t => t.bed_planting_id && (t.task_type === "udplantning" || t.task_type === "såning"));
+  const wanted = tasks.filter(t => t.bed_planting_id && (t.task_type === "udplantning" || t.task_type === "såning" || t.task_type === "høst"));
   if (wanted.length === 0) return {};
   const ids = [...new Set(wanted.map(t => t.bed_planting_id as string))];
   const byId = new Map<string, HowToPlanting>();

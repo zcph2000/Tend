@@ -5,7 +5,7 @@ import { getCalendarEvents, startOfDay, addDays, isSameDay, toISODate, type CalE
 import HowTo from "@/components/ui/HowTo";
 import CheckTaskButton from "../../CheckTaskButton";
 import TaskGroupCard from "../../TaskGroupCard";
-import { splitGroupable, type GroupableTask } from "@/lib/taskGrouping";
+import { buildTaskGroups } from "@/lib/taskGrouping";
 import AddTaskForm from "../AddTaskForm";
 
 const DA_DAYS   = ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"];
@@ -58,15 +58,15 @@ export default async function CalendarDayPage({ params }: { params: Promise<{ da
 
   const events = await getCalendarEvents(supabase, farm.id, day, day);
 
-  // Dagens så-/udplantningsopgaver samles pr. slags og vindue
-  const groupable: GroupableTask[] = events.flatMap(ev =>
-    ev.farmTaskId && ev.bedPlantingId && ev.taskType && ev.info
-      ? [{ taskId: ev.farmTaskId, taskType: ev.taskType, bedPlantingId: ev.bedPlantingId, dueDate: toISODate(ev.date),
-           dueDateEnd: ev.endDate ? toISODate(ev.endDate) : null, estimatedMinutes: ev.estimatedMinutes, info: ev.info }]
-      : []);
-  const { groups } = splitGroupable(groupable);
-  const groupedIds = new Set(groups.flatMap(g => g.items.map(i => i.taskId)));
-  const rest = events.filter(ev => !(ev.farmTaskId && groupedIds.has(ev.farmTaskId)));
+  // Dagens ensartede opgaver (udplant, så, høst, forspir, køb frø) samles under én overskrift
+  const infos = Object.fromEntries(events.filter(ev => ev.farmTaskId && ev.info).map(ev => [ev.farmTaskId as string, ev.info!]));
+  const { groups, leftoverIds } = buildTaskGroups(
+    events.filter(ev => ev.farmTaskId).map(ev => ({
+      id: ev.farmTaskId as string, title: ev.label, notes: ev.sub ?? null, task_type: ev.taskType, bed_planting_id: ev.bedPlantingId,
+      due_date: toISODate(ev.date), due_date_end: ev.endDate ? toISODate(ev.endDate) : null,
+      estimated_minutes: ev.estimatedMinutes, estimated_cost_dkk: ev.estimatedCostDkk,
+    })), infos, { dayKey: toISODate(day) });
+  const rest = events.filter(ev => !ev.farmTaskId || leftoverIds.has(ev.farmTaskId));
 
   return (
     <div className="space-y-3 pb-4">

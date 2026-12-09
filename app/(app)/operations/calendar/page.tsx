@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Sprout, Scissors, PawPrint, RefreshCw, ClipboardList, Euro, Shovel } from "lucide-react";
 import { getCalendarEvents, startOfDay, addDays, isSameDay, toISODate, type CalEvent } from "@/lib/calendarEvents";
+import { buildTaskGroups, groupKind, summarizeKind, type RawTask } from "@/lib/taskGrouping";
 import AddTaskForm from "./AddTaskForm";
 import PrintButton from "./PrintButton";
 
@@ -27,6 +28,45 @@ const ICON: Record<string, React.ReactNode> = {
   økonomi:  <Euro size={11} />,
   andet:    <Shovel size={11} />,
 };
+
+function toRaw(ev: CalEvent, dayKey?: string): RawTask {
+  return {
+    id: ev.farmTaskId as string, title: ev.label, notes: ev.sub ?? null, task_type: ev.taskType, bed_planting_id: ev.bedPlantingId,
+    due_date: dayKey ?? toISODate(ev.date), due_date_end: ev.endDate ? toISODate(ev.endDate) : null,
+    estimated_minutes: ev.estimatedMinutes, estimated_cost_dkk: ev.estimatedCostDkk,
+  };
+}
+
+/** Én linje pr. slags opgave på en dag: "Udplant: tomat, agurk" i stedet for en linje pr. bed og sort. */
+function daySummaries(dayEvents: CalEvent[], day: Date): { label: string; iconKind: string }[] {
+  const withTask = dayEvents.filter((e) => e.farmTaskId);
+  const infos = Object.fromEntries(withTask.filter((e) => e.info).map((e) => [e.farmTaskId as string, e.info!]));
+  const { groups, leftoverIds } = buildTaskGroups(withTask.map((e) => toRaw(e)), infos, { dayKey: toISODate(day) });
+  return [
+    ...groups.map((g) => ({ label: summarizeKind(g), iconKind: g.kind === "Køb frø" ? "økonomi" : "jordbrug" })),
+    ...dayEvents.filter((e) => !e.farmTaskId || leftoverIds.has(e.farmTaskId)).map((e) => ({ label: e.label, iconKind: e.iconKind })),
+  ];
+}
+
+/** Periode-bjælker med samme slags og samme vindue (fx høst af flere afgrøder) samles til én bjælke. */
+function mergeRanges(ranges: CalEvent[]): CalEvent[] {
+  const buckets = new Map<string, CalEvent[]>();
+  const out: CalEvent[] = [];
+  for (const e of ranges) {
+    if (e.farmTaskId && e.info && e.taskType && e.bedPlantingId) {
+      const key = `${groupKind(e.taskType, e.info.method)}|${toISODate(e.date)}|${e.endDate ? toISODate(e.endDate) : ""}`;
+      buckets.set(key, [...(buckets.get(key) ?? []), e]);
+    } else out.push(e);
+  }
+  for (const list of buckets.values()) {
+    if (list.length < 2) { out.push(...list); continue; }
+    const kind = groupKind(list[0].taskType as string, list[0].info!.method);
+    const crops = [...new Set(list.map((e) => e.info!.crop.toLowerCase()))];
+    out.push({ ...list[0], farmTaskId: undefined, bedPlantingId: null, info: undefined,
+      label: `${kind}: ${crops.slice(0, 3).join(", ")}${crops.length > 3 ? ` +${crops.length - 3}` : ""}` });
+  }
+  return out;
+}
 
 function mondayIndex(d: Date): number {
   return (d.getDay() + 6) % 7; // 0=mandag ... 6=søndag
@@ -101,7 +141,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
 
   const events = await getCalendarEvents(supabase, farm.id, gridStart, gridEnd);
   const pointEvents = events.filter((e) => !e.endDate || isSameDay(e.date, e.endDate));
-  const rangeEvents = events.filter((e) => e.endDate && !isSameDay(e.date, e.endDate));
+  const rangeEvents = mergeRanges(events.filter((e) => e.endDate && !isSameDay(e.date, e.endDate)));
 
   const prevMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1);
   const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
@@ -163,7 +203,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
             {weeks[wi].map((day, di) => {
               const inMonth = day.getMonth() === monthStart.getMonth();
               const isToday = isSameDay(day, today);
-              const dayPointEvents = pointEvents.filter((e) => isSameDay(e.date, day));
+              const dayPointEvents = daySummaries(pointEvents.filter((e) => isSameDay(e.date, day)), day);
               return (
                 <Link
                   key={di}
