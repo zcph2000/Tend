@@ -314,7 +314,9 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
 
   const dom = edgeAngle(o.field);
   const aligned = (a: number) => { const d = (((a - dom) % 90) + 90) % 90; return Math.min(d, 90 - d) <= 6; };   // følger markens kanter
-  type Cand = { angle: number; swap: boolean; ox: number; oy: number; cells: { i: number; j: number }[]; score: number };
+  type Rect = { x0: number; x1: number; y0: number; y1: number };
+  type Cand = { angle: number; swap: boolean; rects: Rect[]; score: number };
+  const overlaps = (r: Rect, list: Rect[]) => list.some(q => r.x0 < q.x1 - 1e-6 && r.x1 > q.x0 + 1e-6 && r.y0 < q.y1 - 1e-6 && r.y1 > q.y0 + 1e-6);
   const best: Cand[] = [];
   for (const angle of angles) {
     const f = frameOf(o.field, angle);
@@ -323,16 +325,28 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     for (const swap of [false, true]) {
       const w = swap ? o.b : o.a, h = swap ? o.a : o.b;
-      let top: Cand | null = null;
+      let top: Rect[] | null = null;
       for (const fx of [0, 1 / 3, 2 / 3]) for (const fy of [0, 1 / 3, 2 / 3]) {
         const ox = minX - fx * w, oy = minY - fy * h;
-        const cells: { i: number; j: number }[] = [];
+        const rects: Rect[] = [];
         for (let i = 0; ox + i * w < maxX; i++) for (let j = 0; oy + j * h < maxY; j++) {
-          if (areaInRect(region, ox + i * w, ox + (i + 1) * w, oy + j * h, oy + (j + 1) * h) >= 0.92 * cellA) cells.push({ i, j });
+          const r = { x0: ox + i * w, x1: ox + (i + 1) * w, y0: oy + j * h, y1: oy + (j + 1) * h };
+          if (areaInRect(region, r.x0, r.x1, r.y0, r.y1) >= 0.92 * cellA) rects.push(r);
         }
-        if (!top || cells.length > top.cells.length) top = { angle, swap, ox, oy, cells, score: cells.length + (aligned(angle) ? 1.5 : 0) };
+        if (!top || rects.length > top.length) top = rects;
       }
-      if (top && top.cells.length > 0) best.push(top);
+      if (!top || top.length === 0) continue;
+      // Fyld resten op: først med indhegninger vendt vinkelret på rækken, derefter på samme led, hvor som helst der er plads
+      const rects = [...top];
+      const STEP = 1.5;
+      for (const [cw, ch] of [[h, w], [w, h]]) {
+        for (let x = minX; x + cw <= maxX + 1e-6; x += STEP) for (let y = minY; y + ch <= maxY + 1e-6; y += STEP) {
+          const r = { x0: x, x1: x + cw, y0: y, y1: y + ch };
+          if (overlaps(r, rects)) continue;
+          if (areaInRect(region, r.x0, r.x1, r.y0, r.y1) >= 0.92 * cellA) rects.push(r);
+        }
+      }
+      best.push({ angle, swap, rects, score: rects.length + (aligned(angle) ? 1.5 : 0) });
     }
   }
   best.sort((x, y) => y.score - x.score);
@@ -343,15 +357,14 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
 
   const f = frameOf(o.field, pick.angle);
   const region = regionOf(o.field, o.beds, o.zones, f);
-  const w = pick.swap ? o.b : o.a, h = pick.swap ? o.a : o.b;
   // rækkefølge: en sammenhængende rute gennem indhegningerne (korteste vej, uden spring)
-  const ordered = chainOrder(pick.cells.map(c => [pick.ox + (c.i + 0.5) * w, pick.oy + (c.j + 0.5) * h] as [number, number])).map(k => pick.cells[k]);
+  const ordered = chainOrder(pick.rects.map(r => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2] as [number, number])).map(k => pick.rects[k]);
   const limited = o.maxCells ? ordered.slice(0, o.maxCells) : ordered;
   const sections: LSection[] = [];
-  for (const c of limited) {
-    const cell = clipTo(region, rectPoly(pick.ox + c.i * w, pick.ox + (c.i + 1) * w, pick.oy + c.j * h, pick.oy + (c.j + 1) * h));
+  for (const r of limited) {
+    const cell = clipTo(region, rectPoly(r.x0, r.x1, r.y0, r.y1));
     if (cell.length === 0) continue;
-    sections.push({ id: `L${sections.length + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: cell.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(cell) });
+    sections.push({ id: `L${sections.length + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: cell.map(p => p.map(r2 => toLL(r2, f))), areaM2: multiArea(cell) });
   }
   return { sections, usableM2: usable, tried: best.length };
 }
