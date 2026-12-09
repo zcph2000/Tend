@@ -56,6 +56,7 @@ export default async function PlannerPage() {
     }
   }
 
+  const { data: planRow } = await supabase.from("rotation_plans").select("created_at, plan_year").eq("farm_id", farm.id).maybeSingle();
   const lastEnd: Record<string, string> = {};
   for (const h of history ?? []) if (h.section_id && h.end_date && !lastEnd[h.section_id]) lastEnd[h.section_id] = h.end_date;
 
@@ -98,7 +99,7 @@ export default async function PlannerPage() {
           ? Principper
         </Link>
       </div>
-      <RotationPlannerTool farmId={farm.id} fields={fieldRows} flocks={flockRows} blocked={blocked} mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ""} />
+      <RotationPlannerTool farmId={farm.id} fields={fieldRows} flocks={flockRows} blocked={blocked} mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ""} plan={planRow ? { createdAt: planRow.created_at, year: planRow.plan_year } : null} />
     </div>
   );
 }

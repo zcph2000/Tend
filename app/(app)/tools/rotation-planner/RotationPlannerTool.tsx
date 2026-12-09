@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { commitRotationPlan } from "@/lib/rotationPlanCommit";
 import { Plus, X, RotateCcw, Lightbulb, AlertTriangle } from "lucide-react";
 import { toISODate } from "@/lib/calendarEvents";
 import { autoAngle, bedBlockRings, layoutNetCells, layoutSections, netDims, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
@@ -39,8 +42,11 @@ function asSpecies(s: string): Species {
   return (["sheep", "cattle", "goats", "chickens", "pigs", "other"] as const).includes(s as Species) ? (s as Species) : "other";
 }
 
-export default function RotationPlannerTool({ farmId, fields, flocks, blocked, mapboxToken }: { farmId: string; fields: FieldRow[]; flocks: FlockRow[]; blocked: Ring[]; mapboxToken: string }) {
+export default function RotationPlannerTool({ farmId, fields, flocks, blocked, mapboxToken, plan }: { farmId: string; fields: FieldRow[]; flocks: FlockRow[]; blocked: Ring[]; mapboxToken: string; plan: { createdAt: string; year: number } | null }) {
   const today = toISODate(new Date());
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(Number(today.slice(5, 7)) >= 10 ? thisYear + 1 : thisYear);
   const [step, setStep] = useState<"input" | "plan">("input");
@@ -188,6 +194,20 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   const usedFields = fields.filter(f => (use[f.id] ?? 0) > 0);
   const nanimals = flockState.filter(f => f.species !== "chickens").reduce((s, f) => s + f.count, 0);
   const canPlan = usedHa > 0 && flockState.some(f => f.count > 0);
+
+  async function implement() {
+    if (!result) return;
+    setSaving(true); setSaveErr(null);
+    const out = await commitRotationPlan(createClient(), { farmId, year, today, result, fields, layouts });
+    if ("error" in out) { setSaving(false); setSaveErr(out.error); return; }
+    // Sektionerne findes nu i databasen: kortudkastet for de marker er ikke længere nødvendigt
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) { const d = JSON.parse(raw); for (const f of fields) if (d.layouts) delete d.layouts[f.id]; localStorage.setItem(storageKey, JSON.stringify(d)); }
+    } catch { /* ignorer */ }
+    router.push("/rotation");
+    router.refresh();
+  }
 
   function patchFlock(id: string, patch: Partial<FlockState>) {
     setFlockState(prev => prev.map(f => (f.id === id ? { ...f, ...patch } : f)));
@@ -444,9 +464,25 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         </ul>
       </details>
 
-      <p className="text-[11px] text-earth-500 text-center px-4">
-        Næste skridt, at gemme planen som sektioner og flytninger i kalenderen, kommer efter du har prøvet planlægningen.
-      </p>
+      {(() => {
+        const dbIds = new Set(fields.flatMap(f => f.sections.map(x => x.id)));
+        const fresh = result.sections.filter(x => !dbIds.has(x.key)).length;
+        const reuse = result.sections.length - fresh;
+        const moves = result.stays.filter(x => x.to >= today).length;
+        return (
+          <section className="card space-y-2.5">
+            <h3 className="text-sm font-semibold text-earth-100">Implementér planen</h3>
+            <p className="text-xs text-earth-300 leading-relaxed">
+              {fresh > 0 ? `${fresh} nye sektioner oprettes på marken${reuse > 0 ? `, og ${reuse} eksisterende bruges` : ""}. ` : `De ${reuse} eksisterende sektioner bruges. `}
+              De {moves} flytninger frem til 31. december kommer i kalenderen og under Drift, og du krydser dem af på Rotation-siden, når dyrene er flyttet. Sektioner, bede og tidligere flytninger bliver ikke slettet.
+            </p>
+            {plan && <p className="text-[11px]" style={{ color: "#fbbf24" }}>Du har allerede en plan fra {new Date(plan.createdAt).toLocaleDateString("da-DK")}. Den erstattes af denne.</p>}
+            <p className="text-[11px] text-earth-500">Vil du ændre noget senere, kan du åbne planen igen og regne fra i dag med dyrenes faktiske placering.</p>
+            {saveErr && <p className="text-xs" style={{ color: "#fca5a5" }}>{saveErr}</p>}
+            <button type="button" onClick={implement} disabled={saving || moves === 0} className="btn-primary w-full">{saving ? "Gemmer..." : "Implementér planen"}</button>
+          </section>
+        );
+      })()}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { fetchTaskInfos, type TaskInfo } from "@/lib/plantingHowTo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { daysSince, getGrazingRecommendation } from "@/lib/utils";
+import { loadPlannedMoves, moveLabel } from "@/lib/rotationPlanMoves";
 
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -94,11 +95,20 @@ export async function getCalendarEvents(
     return acc;
   }, {});
 
+  // Rotationsplanen (hvis implementeret): hver kommende flytning står på sin dag
+  const plan = await loadPlannedMoves(supabase, farmId, toISODate(today));
+  for (const m of plan.moves) {
+    const d = startOfDay(new Date(m.date));
+    const date = m.overdue ? today : d;
+    if (date < rangeStart || date > rangeEnd) continue;
+    events.push({ date, label: moveLabel(m), sub: m.overdue ? `Skulle være flyttet ${m.date.slice(8)}/${m.date.slice(5, 7)}` : undefined, urgent: m.overdue, href: "/rotation", iconKind: "rotation" });
+  }
+
   // Rotation — beregnet ud fra "i dag", vist kun hvis den beregnede flyttedato falder i intervallet
   for (const record of activeGrazing ?? []) {
     const flock = record.flock as unknown as { id: string; name: string; species: string | null } | null;
     const section = record.section as unknown as { id: string; name: string; area_ha: number } | null;
-    if (!flock || !section) continue;
+    if (!flock || !section || plan.flocksWithPlan.has(flock.id)) continue;
 
     const animalCount = animalCountByFlock[flock.id] ?? 0;
     const daysGrazing = daysSince(record.start_date);

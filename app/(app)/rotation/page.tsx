@@ -2,6 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, daysSince, getGrazingRecommendation, getOptimalSectionSize } from "@/lib/utils";
 import { getEstimatedMoveMinutes } from "@/lib/taskTimeEstimates";
 import MoveFlockButton from "./MoveFlockButton";
+import PlannedMoves from "./PlannedMoves";
+import { loadPlannedMoves } from "@/lib/rotationPlanMoves";
+import { toISODate } from "@/lib/calendarEvents";
 import Link from "next/link";
 import { PawPrint, AlertTriangle, ChevronRight, Lightbulb, CheckCircle, Ruler } from "lucide-react";
 
@@ -78,6 +81,8 @@ export default async function RotationPage() {
     .limit(50);
 
   const estimatedMoveMinutes = await getEstimatedMoveMinutes(supabase, farm.id);
+  const todayIso = toISODate(new Date());
+  const plan = await loadPlannedMoves(supabase, farm.id, todayIso);
 
   const month = new Date().getMonth() + 1;
   const totalHa = sections?.reduce((s, sec) => s + sec.area_ha, 0) ?? 0;
@@ -103,6 +108,11 @@ export default async function RotationPage() {
 
   return (
     <div className="space-y-4">
+
+      {plan.hasPlan && plan.year && plan.createdAt && (
+        <PlannedMoves farmId={farm.id} year={plan.year} createdAt={plan.createdAt} moves={plan.moves} today={todayIso}
+          activeRecordIds={activeGrazingIds} counts={Object.fromEntries(flocks.map(f => [f.id, f.animal_count]))} minutes={estimatedMoveMinutes ?? null} />
+      )}
 
       {/* ── 1. ANBEFALET ROTATIONSPLAN ── */}
       {totalAnimals > 0 && totalHa > 0 && (

@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import HowTo from "@/components/ui/HowTo";
 import { toISODate } from "@/lib/calendarEvents";
+import { loadPlannedMoves, moveLabel } from "@/lib/rotationPlanMoves";
 import { fetchTaskInfos } from "@/lib/plantingHowTo";
 import { buildTaskGroups, type TaskGroup } from "@/lib/taskGrouping";
 import TaskGroupCard from "./TaskGroupCard";
@@ -111,11 +112,23 @@ export async function loadUnifiedTasks(supabase: SupabaseClient, farmId: string)
   // Build unified task list
   const allTasks: UnifiedTask[] = [];
 
-  // 1. Rotation tasks
+  // 1. Rotation tasks — først rotationsplanen (hvis den er implementeret), ellers de beregnede flytninger
+  const plan = await loadPlannedMoves(supabase, farmId, toISODate(today));
+  for (const m of plan.moves) {
+    const du = Math.max(daysUntil(m.date, today), m.overdue ? -1 : 0);
+    if (du > 14) continue;
+    allTasks.push({
+      key: `rotation-plan-${m.flockId}-${m.date}`,
+      label: moveLabel(m),
+      sub: m.overdue ? `Skulle være sket ${fmtShort(m.date)}` : du === 0 ? "Planlagt i dag" : du === 1 ? "Planlagt i morgen" : `Planlagt ${fmtShort(m.date)}`,
+      daysUntil: m.overdue ? -1 : du, urgent: m.overdue,
+      href: "/rotation", iconKind: "rotation",
+    });
+  }
   for (const record of activeGrazing ?? []) {
     const flock = record.flock as unknown as { id: string; name: string; species: string | null } | null;
     const section = record.section as unknown as { id: string; name: string; area_ha: number } | null;
-    if (!flock || !section) continue;
+    if (!flock || !section || plan.flocksWithPlan.has(flock.id)) continue;
 
     const animalCount = animalCountByFlock[flock.id] ?? 0;
     const daysGrazing = daysSince(record.start_date);
