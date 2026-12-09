@@ -1,14 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Plus, X, RotateCcw, Lightbulb, AlertTriangle } from "lucide-react";
 import { toISODate } from "@/lib/calendarEvents";
+import { areaFromNet, bestAngle, layoutSections, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
+
+const SectionLayoutMap = dynamic(() => import("./SectionLayoutMap"), {
+  ssr: false,
+  loading: () => <div className="w-full rounded-xl flex items-center justify-center text-[11px] text-earth-500" style={{ height: 320, background: "#111" }}>Kortet indlæses...</div>,
+});
+type FieldLayout = { sections: LSection[]; used: boolean; angle: number; key: string; loadKey: number };
 import {
   planGrazing, suggest, SPECIES_LABEL,
   type FieldInput, type FlockInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
 } from "@/lib/grazingPlanner";
 
-export type FieldRow = { id: string; name: string; areaHa: number; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null }[] };
+export type FieldRow = { id: string; name: string; areaHa: number; ring: Ring | null; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null; ring: Ring | null }[] };
 export type FlockRow = { id: string; name: string; species: string; count: number; startFieldId: string | null; startSectionId: string | null; startSince: string | null };
 
 type FlockState = {
@@ -31,7 +39,7 @@ function asSpecies(s: string): Species {
   return (["sheep", "cattle", "goats", "chickens", "pigs", "other"] as const).includes(s as Species) ? (s as Species) : "other";
 }
 
-export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId: string; fields: FieldRow[]; flocks: FlockRow[] }) {
+export default function RotationPlannerTool({ farmId, fields, flocks, blocked, mapboxToken }: { farmId: string; fields: FieldRow[]; flocks: FlockRow[]; blocked: Ring[]; mapboxToken: string }) {
   const today = toISODate(new Date());
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(Number(today.slice(5, 7)) >= 10 ? thisYear + 1 : thisYear);
@@ -44,6 +52,13 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
   const [productivity, setProductivity] = useState<keyof typeof LEVEL>("middel");
   const [standing, setStanding] = useState<keyof typeof STANDING>("middel");
   const [hydrated, setHydrated] = useState(false);
+  const [layouts, setLayouts] = useState<Record<string, FieldLayout>>(() => Object.fromEntries(
+    fields.filter(f => f.ring && f.sections.length > 0 && f.sections.every(s => s.ring)).map(f => [f.id, {
+      sections: f.sections.map(s => ({ id: s.id, name: s.name, pieces: [s.ring!], areaM2: s.areaHa * 10000 })), used: true, angle: 0, key: "db", loadKey: 0,
+    }]),
+  ));
+  const [zones, setZones] = useState<Record<string, Ring[]>>({});
+  const [netM, setNetM] = useState<number | null>(null);
 
   // Udkast gemmes i browseren, så det ikke går tabt
   const storageKey = `tend-rotation-draft-${farmId}`;
@@ -57,19 +72,41 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
         if (d.productivity) setProductivity(d.productivity);
         if (d.standing) setStanding(d.standing);
         if (d.year) setYear(d.year);
+        if (d.layouts) setLayouts(prev => ({ ...prev, ...Object.fromEntries(Object.entries(d.layouts as Record<string, FieldLayout>).filter(([id]) => fields.some(f => f.id === id)).map(([id, l]) => [id, { ...l, loadKey: (prev[id]?.loadKey ?? 0) + 1 }])) }));
+        if (d.zones) setZones(d.zones);
+        if (d.netM) setNetM(d.netM);
       }
     } catch { /* ignorer */ }
     setHydrated(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
   useEffect(() => {
     if (!hydrated) return;
     const f: Record<string, Partial<FlockState>> = {};
     for (const s of flockState) f[s.id] = { count: s.count, locks: s.locks, changes: s.changes, allowed: s.allowed, mode: s.mode, follows: s.follows, from: s.from, startFieldId: s.startFieldId };
-    try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year })); } catch { /* ignorer */ }
-  }, [hydrated, storageKey, use, flockState, productivity, standing, year]);
+    try { localStorage.setItem(storageKey, JSON.stringify({ use, flocks: f, productivity, standing, year, layouts, zones, netM })); } catch { /* ignorer */ }
+  }, [hydrated, storageKey, use, flockState, productivity, standing, year, layouts, zones, netM]);
+
+  // Brugbart areal pr. mark efter fradrag af bede og uegnede områder (kun marker med omrids på kortet)
+  const usableByField = useMemo(() => {
+    const o: Record<string, number> = {};
+    for (const f of fields) if (f.ring) o[f.id] = usableAreaM2(f.ring, [...blocked, ...(zones[f.id] ?? [])]) / 10000;
+    return o;
+  }, [fields, blocked, zones]);
+  const useEff = (f: FieldRow) => {
+    const u = Math.min(f.areaHa, use[f.id] ?? 0);
+    return f.ring && f.sections.length === 0 && usableByField[f.id] !== undefined ? Math.min(u, usableByField[f.id]) : u;
+  };
 
   const input = useMemo(() => {
-    const fieldInputs: FieldInput[] = fields.map(f => ({ id: f.id, name: f.name, areaHa: f.areaHa, useHa: Math.min(f.areaHa, use[f.id] ?? 0), sections: f.sections }));
+    const fieldInputs: FieldInput[] = fields.map(f => {
+      const lay = layouts[f.id];
+      if (lay?.used && lay.sections.length > 0 && (use[f.id] ?? 0) > 0) {
+        const secs = lay.sections.map(x => ({ id: x.id, name: x.name, areaHa: x.areaM2 / 10000, lastGrazedEnd: f.sections.find(y => y.id === x.id)?.lastGrazedEnd ?? null }));
+        return { id: f.id, name: f.name, areaHa: f.areaHa, useHa: secs.reduce((a, x) => a + x.areaHa, 0), sections: secs };
+      }
+      return { id: f.id, name: f.name, areaHa: f.areaHa, useHa: useEff(f), sections: f.sections };
+    });
     const flockInputs: FlockInput[] = flockState.filter(f => f.count > 0 || f.changes.length > 0).map(f => ({
       id: f.id, name: f.name, species: f.species, count: f.count, changes: f.changes.filter(c => c.date && c.delta),
       startFieldId: f.startFieldId, startSectionId: f.startSectionId, startSince: f.startSince,
@@ -78,12 +115,56 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
     }));
     return {
       fields: fieldInputs, flocks: flockInputs, startDate: today, endDate: `${year}-12-31`,
-      settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing] },
+      settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing], sectionHa: netM ? areaFromNet(netM) / 10000 : null },
     };
-  }, [fields, flockState, use, year, today, productivity, standing]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fields, flockState, use, year, today, productivity, standing, layouts, netM, usableByField]);
 
   const result = useMemo(() => (step === "plan" ? planGrazing(input) : null), [step, input]);
   const suggestions = useMemo(() => (result ? suggest(input, result) : []), [result, input]);
+
+  // Forslag til sektioner på kortet (så længe brugeren ikke har rettet dem selv)
+  useEffect(() => {
+    if (!result) return;
+    setLayouts(prev => {
+      let changed = false;
+      const next = { ...prev };
+      for (const f of fields) {
+        if (!f.ring || f.sections.length > 0 || (use[f.id] ?? 0) <= 0) continue;
+        const cur = prev[f.id];
+        if (cur?.used) continue;
+        const usableM2 = (usableByField[f.id] ?? 0) * 10000;
+        if (usableM2 <= 0) continue;
+        const n = Math.max(1, result.sections.filter(x => x.fieldId === f.id).length);
+        const angle = cur?.angle ?? bestAngle(f.ring);
+        const frac = Math.min(1, (useEff(f) * 10000) / usableM2);
+        const key = `${n}|${angle}|${frac.toFixed(3)}|${(zones[f.id] ?? []).length}`;
+        if (cur && cur.key === key) continue;
+        const { sections } = layoutSections({ field: f.ring, blocked: [...blocked, ...(zones[f.id] ?? [])], count: n, angleDeg: angle, useFraction: frac, namePrefix: f.name });
+        next[f.id] = { sections, used: false, angle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, fields, use, zones, usableByField, blocked]);
+
+  function editLayout(fid: string, sections: LSection[]) {
+    setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { angle: 0, key: "", loadKey: 0 }), sections, used: true } }));
+  }
+  function redraw(fid: string, turn: boolean) {
+    const cur = layouts[fid];
+    if (cur?.used && !window.confirm("Dine ændringer af sektionerne på denne mark erstattes af et nyt forslag. Fortsæt?")) return;
+    const f = fields.find(x => x.id === fid);
+    if (!f?.ring) return;
+    setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { sections: [], loadKey: 0 }), used: false, key: "", angle: turn ? ((prev[fid]?.angle ?? bestAngle(f.ring!)) + 90) % 180 : (prev[fid]?.angle ?? bestAngle(f.ring!)) } }));
+  }
+  function changeZones(fid: string, next: Ring[]) {
+    const cur = layouts[fid];
+    if (cur?.used && !window.confirm("Når du ændrer uegnede områder, tegnes sektionerne på marken forfra, og dine egne ændringer går tabt. Fortsæt?")) return;
+    setZones(z => ({ ...z, [fid]: next }));
+    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], used: false } } : prev));
+  }
 
   const usedHa = fields.reduce((s, f) => s + Math.min(f.areaHa, use[f.id] ?? 0), 0);
   const usedFields = fields.filter(f => (use[f.id] ?? 0) > 0);
@@ -258,19 +339,61 @@ export default function RotationPlannerTool({ farmId, fields, flocks }: { farmId
         ))}
       </section>
 
-      <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-        <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
-          <span className="text-sm font-semibold text-earth-100">Sektioner ({r.sections.length})</span>
-          <span className="text-xs text-earth-400"><span className="group-open:hidden">Vis ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
-        </summary>
-        <div className="px-4 pb-4 border-t border-white/5 pt-3 space-y-1">
-          {usedFields.map(f => {
-            const secs = r.sections.filter(s => s.fieldId === f.id);
-            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {secs.length} {secs.length === 1 ? "sektion" : "sektioner"} à ca. {fmtHa(secs[0]?.ha ?? 0)}</p>;
-          })}
-          <p className="text-[11px] text-earth-500 pt-1">Størrelsen er valgt, så der er mest muligt græs, færrest mulige flytninger og nok hvile.</p>
+      <section className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <div>
+          <p className="text-sm font-semibold text-earth-100">Sektioner på kortet</p>
+          <p className="text-[11px] text-earth-400 mt-0.5">Sådan deler planen marken. Ret dem, så de passer til virkeligheden. Bede (grå) bliver ikke brugt. Markér områder, hvor der står vand (rødt), så undgår planen dem.</p>
         </div>
-      </details>
+        <div>
+          <label className="label text-[10px]">Har du et mobilt hegn? Længde i meter (valgfrit)</label>
+          <input type="number" min="0" placeholder="fx 50" className="input w-full mt-0.5 text-sm" value={netM ?? ""} onChange={e => setNetM(Number(e.target.value) > 0 ? Number(e.target.value) : null)} />
+          {netM && <p className="text-[10px] text-earth-500 mt-1">Et net på {netM} m kan lukke en indhegning på ca. {Math.round(areaFromNet(netM))} m² (2 gange så lang som bred). Planen bruger den størrelse til sektionerne.</p>}
+        </div>
+        {usedFields.map(f => {
+          const secs = r.sections.filter(x => x.fieldId === f.id);
+          const lay = layouts[f.id];
+          const line = `${secs.length} ${secs.length === 1 ? "sektion" : "sektioner"} à ca. ${fmtHa(secs[0]?.ha ?? 0)}`;
+          if (!f.ring || !mapboxToken) {
+            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {line}. Marken har ikke noget omrids på kortet, så sektionerne kan ikke vises. Tegn marken under Jordbrug › Marker.</p>;
+          }
+          if (f.sections.length > 0 && !f.sections.every(x => x.ring)) {
+            return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {f.sections.length} sektioner findes allerede uden kort. Planen bruger deres størrelse.</p>;
+          }
+          const mine = zones[f.id] ?? [];
+          const areas = lay?.sections.map(x => x.areaM2) ?? [];
+          return (
+            <details key={f.id} className="group rounded-xl" style={{ background: "rgba(255,255,255,0.03)" }} open={usedFields.length === 1}>
+              <summary className="list-none cursor-pointer px-3 py-2.5 flex items-center justify-between select-none gap-2">
+                <span className="min-w-0">
+                  <span className="block text-sm text-earth-100">{f.name}</span>
+                  <span className="block text-[11px] text-earth-400">{line}{lay?.used && f.sections.length === 0 ? " · rettet af dig" : ""}</span>
+                </span>
+                <span className="text-xs text-earth-400 flex-shrink-0"><span className="group-open:hidden">Vis kort ›</span><span className="hidden group-open:inline">Skjul ‹</span></span>
+              </summary>
+              <div className="px-3 pb-3 space-y-2 border-t border-white/5 pt-3">
+                {lay && (
+                  <SectionLayoutMap token={mapboxToken} field={f.ring} beds={blocked} zones={mine} sections={lay.sections} loadKey={lay.loadKey}
+                    namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onAddZone={z => changeZones(f.id, [...mine, z])} />
+                )}
+                {areas.length > 0 && <p className="text-[11px] text-earth-400">{areas.length} sektioner, {Math.round(Math.min(...areas))}–{Math.round(Math.max(...areas))} m² hver. Numrene på kortet er sektionernes rækkefølge.</p>}
+                {f.sections.length === 0 && (
+                  <div className="flex gap-1.5">
+                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, false)}>Tegn sektionerne forfra</button>
+                    <button type="button" className="flex-1 py-2 rounded-lg text-xs" style={{ background: "var(--surface-raised)", color: "var(--text-muted)" }} onClick={() => redraw(f.id, true)}>Skær den anden vej</button>
+                  </div>
+                )}
+                {mine.map((z, i) => (
+                  <div key={i} className="flex items-center justify-between text-[11px] text-earth-300">
+                    <span>Uegnet område {i + 1}</span>
+                    <button type="button" className="text-earth-400 underline" onClick={() => changeZones(f.id, mine.filter((_, j) => j !== i))}>Fjern</button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          );
+        })}
+        <p className="text-[11px] text-earth-500">Planen bruger de sektioner, du ser her, når du har rettet dem. Størrelsen foreslås, så der er mest muligt græs, færrest mulige flytninger og nok hvile.</p>
+      </section>
 
       <details className="group rounded-2xl" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
         <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between select-none">
