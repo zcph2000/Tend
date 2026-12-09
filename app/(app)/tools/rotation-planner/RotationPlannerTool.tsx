@@ -4,16 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Plus, X, RotateCcw, Lightbulb, AlertTriangle } from "lucide-react";
 import { toISODate } from "@/lib/calendarEvents";
-import { areaFromNet, bestAngle, layoutSections, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
+import { areaFromNet, autoAngle, bedBlockRings, layoutSections, usableAreaM2, type LSection, type Ring } from "@/lib/sectionLayout";
 
 const SectionLayoutMap = dynamic(() => import("./SectionLayoutMap"), {
   ssr: false,
   loading: () => <div className="w-full rounded-xl flex items-center justify-center text-[11px] text-earth-500" style={{ height: 320, background: "#111" }}>Kortet indlæses...</div>,
 });
-type FieldLayout = { sections: LSection[]; used: boolean; angle: number; key: string; loadKey: number; stale?: boolean };
+type FieldLayout = { sections: LSection[]; used: boolean; angle: number; manualAngle?: number; key: string; loadKey: number; stale?: boolean };
 import {
   planGrazing, suggest, SPECIES_LABEL,
-  type FieldInput, type FlockInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
+  type FieldInput, type FlockInput, type PlanInput, type FlockChange, type LockedMove, type Species, type ChangeKind, type Stay,
 } from "@/lib/grazingPlanner";
 
 export type FieldRow = { id: string; name: string; areaHa: number; ring: Ring | null; sections: { id: string; name: string; areaHa: number; lastGrazedEnd: string | null; ring: Ring | null }[] };
@@ -90,7 +90,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   // Brugbart areal pr. mark efter fradrag af bede og uegnede områder (kun marker med omrids på kortet)
   const usableByField = useMemo(() => {
     const o: Record<string, number> = {};
-    for (const f of fields) if (f.ring) o[f.id] = usableAreaM2(f.ring, [...blocked, ...(zones[f.id] ?? [])]) / 10000;
+    for (const f of fields) if (f.ring) o[f.id] = usableAreaM2(f.ring, blocked, zones[f.id] ?? []) / 10000;
     return o;
   }, [fields, blocked, zones]);
   const useEff = (f: FieldRow) => {
@@ -98,10 +98,10 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
     return f.ring && f.sections.length === 0 && usableByField[f.id] !== undefined ? Math.min(u, usableByField[f.id]) : u;
   };
 
-  const input = useMemo(() => {
+  const makeInput = (withLayouts: boolean, sectionHa: number | null): PlanInput => {
     const fieldInputs: FieldInput[] = fields.map(f => {
       const lay = layouts[f.id];
-      if (lay?.used && lay.sections.length > 0 && (use[f.id] ?? 0) > 0) {
+      if (withLayouts && lay && lay.sections.length > 0 && (use[f.id] ?? 0) > 0) {
         const secs = lay.sections.map(x => ({ id: x.id, name: x.name, areaHa: x.areaM2 / 10000, lastGrazedEnd: f.sections.find(y => y.id === x.id)?.lastGrazedEnd ?? null }));
         return { id: f.id, name: f.name, areaHa: f.areaHa, useHa: secs.reduce((a, x) => a + x.areaHa, 0), sections: secs };
       }
@@ -115,17 +115,24 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
     }));
     return {
       fields: fieldInputs, flocks: flockInputs, startDate: today, endDate: `${year}-12-31`,
-      settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing], sectionHa: netM ? areaFromNet(netM) / 10000 : null },
+      settings: { productivity: LEVEL[productivity], startStanding: STANDING[standing], sectionHa },
     };
+  };
+  const netHa = netM ? areaFromNet(netM) / 10000 : null;
+  const baseInput = useMemo(() => makeInput(false, netHa),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fields, flockState, use, year, today, productivity, standing, layouts, netM, usableByField]);
+  [fields, flockState, use, year, today, productivity, standing, netM, usableByField]);
+  const baseResult = useMemo(() => (step === "plan" ? planGrazing(baseInput) : null), [step, baseInput]);
+  const input = useMemo(() => makeInput(true, netHa ?? baseResult?.sectionHa ?? null),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [fields, flockState, use, year, today, productivity, standing, netM, usableByField, layouts, baseResult]);
 
   const result = useMemo(() => (step === "plan" ? planGrazing(input) : null), [step, input]);
   const suggestions = useMemo(() => (result ? suggest(input, result) : []), [result, input]);
 
   // Forslag til sektioner på kortet (så længe brugeren ikke har rettet dem selv)
   useEffect(() => {
-    if (!result) return;
+    if (!baseResult) return;
     setLayouts(prev => {
       let changed = false;
       const next = { ...prev };
@@ -135,19 +142,21 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         if (cur?.used) continue;
         const usableM2 = (usableByField[f.id] ?? 0) * 10000;
         if (usableM2 <= 0) continue;
-        const n = Math.max(1, result.sections.filter(x => x.fieldId === f.id).length);
-        const angle = cur?.angle ?? bestAngle(f.ring);
+        const n = Math.max(1, baseResult.sections.filter(x => x.fieldId === f.id).length);
         const frac = Math.min(1, (useEff(f) * 10000) / usableM2);
-        const key = `${n}|${angle}|${frac.toFixed(3)}|${(zones[f.id] ?? []).map(z => z.length + ":" + z.reduce((a, p) => a + p[0] + p[1], 0).toFixed(6)).join("/")}`;
+        const zs = zones[f.id] ?? [];
+        const key = `${n}|${cur?.manualAngle ?? "auto"}|${frac.toFixed(3)}|${zs.map(z => z.length + ":" + z.reduce((a, p) => a + p[0] + p[1], 0).toFixed(6)).join("/")}`;
         if (cur && cur.key === key) continue;
-        const { sections } = layoutSections({ field: f.ring, blocked: [...blocked, ...(zones[f.id] ?? [])], count: n, angleDeg: angle, useFraction: frac, namePrefix: f.name });
-        next[f.id] = { sections, used: false, angle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
+        const o = { field: f.ring, beds: blocked, zones: zs, count: n, useFraction: frac, namePrefix: f.name };
+        const angle = cur?.manualAngle ?? autoAngle(o);
+        const { sections } = layoutSections({ ...o, angleDeg: angle });
+        next[f.id] = { sections, used: false, angle, manualAngle: cur?.manualAngle, key, loadKey: (cur?.loadKey ?? 0) + 1 };
         changed = true;
       }
       return changed ? next : prev;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, fields, use, zones, usableByField, blocked]);
+  }, [baseResult, fields, use, zones, usableByField, blocked]);
 
   function editLayout(fid: string, sections: LSection[]) {
     setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { angle: 0, key: "", loadKey: 0 }), sections, used: true } }));
@@ -155,9 +164,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   function redraw(fid: string, turn: boolean) {
     const cur = layouts[fid];
     if (cur?.used && !window.confirm("Dine ændringer af sektionerne på denne mark erstattes af et nyt forslag. Fortsæt?")) return;
-    const f = fields.find(x => x.id === fid);
-    if (!f?.ring) return;
-    setLayouts(prev => ({ ...prev, [fid]: { ...(prev[fid] ?? { sections: [], loadKey: 0 }), used: false, key: "", angle: turn ? ((prev[fid]?.angle ?? bestAngle(f.ring!)) + 90) % 180 : (prev[fid]?.angle ?? bestAngle(f.ring!)) } }));
+    setLayouts(prev => (prev[fid] ? { ...prev, [fid]: { ...prev[fid], used: false, stale: false, key: "", manualAngle: turn ? (prev[fid].angle + 90) % 180 : undefined } } : prev));
   }
   function changeZones(fid: string, next: Ring[], reload: boolean) {
     setZones(z => ({ ...z, [fid]: next }));
@@ -267,6 +274,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
   const flockById = new Map(flockState.map(f => [f.id, f]));
   const secLabel = new Map(r.sections.map(s => [s.key, s]));
   const hasGrazers = r.totalDemandKg > 0;
+  const meanHa = r.sections.length ? r.sections.reduce((a, x) => a + x.ha, 0) / r.sections.length : r.sectionHa;
   const hayPct = r.totalDemandKg > 0 ? Math.round((r.totalHayKg / r.totalDemandKg) * 100) : 0;
 
   return (
@@ -281,12 +289,12 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         <div className="grid grid-cols-2 gap-2">
           <Tile label="Tilskudsfoder" value={r.totalHayKg < 20 ? "Ikke nødvendigt" : `ca. ${r.hayBales} baller hø`} sub={r.totalHayKg < 20 ? "græsset rækker hele året" : `${hayPct} % af dyrenes foder skal købes eller slås`} warn={hayPct > 15} />
           <Tile label="Græsset udnyttes" value={`${Math.round(r.utilization * 100)} %`} sub={r.utilization < 0.4 ? "der er meget ubrugt græs" : "af det der gror"} warn={false} />
-          <Tile label="Flytninger" value={`${r.moves}`} sub={`mellem ${r.sections.length} sektioner à ca. ${fmtHa(r.sectionHa)}`} warn={false} />
+          <Tile label="Flytninger" value={`${r.moves}`} sub={`mellem ${r.sections.length} sektioner à ca. ${fmtHa(meanHa)}`} warn={false} />
           <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub={r.shortDays === 0 ? "alle sektioner når at hvile" : "dyrene er tilbage, før græsset er klar"} warn={r.shortDays > 0} />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <Tile label="Sektioner" value={`${r.sections.length}`} sub={`à ca. ${fmtHa(r.sectionHa)} hver`} warn={false} />
+          <Tile label="Sektioner" value={`${r.sections.length}`} sub={`à ca. ${fmtHa(meanHa)} hver`} warn={false} />
           <Tile label="Flytninger" value={`${r.moves}`} sub="hele perioden" warn={false} />
           <Tile label="Hvile mellem besøg" value={`ca. ${r.avgRestDays} dage`} sub="før høns er tilbage på samme sted" warn={r.avgRestDays < 35} />
           <Tile label="For kort hvile" value={r.shortDays === 0 ? "Ingen" : `${r.shortDays} dage`} sub={r.shortDays === 0 ? "alle sektioner når at hvile" : "tilbage, før jorden er hvilet"} warn={r.shortDays > 0} />
@@ -341,7 +349,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
       <section className="rounded-2xl p-4 space-y-3" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
         <div>
           <p className="text-sm font-semibold text-earth-100">Sektioner på kortet</p>
-          <p className="text-[11px] text-earth-400 mt-0.5">Sådan deler planen marken. Ret dem, så de passer til virkeligheden. Bede (grå) bliver ikke brugt. Markér områder, hvor der står vand (rødt), så undgår planen dem.</p>
+          <p className="text-[11px] text-earth-400 mt-0.5">Sådan deler planen marken. Ret dem, så de passer til virkeligheden. Bede (grå, med lidt luft omkring) bliver ikke brugt. Markér områder, hvor der står vand (rødt), så undgår planen dem.</p>
         </div>
         <div>
           <label className="label text-[10px]">Har du et mobilt hegn? Længde i meter (valgfrit)</label>
@@ -351,7 +359,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
         {usedFields.map(f => {
           const secs = r.sections.filter(x => x.fieldId === f.id);
           const lay = layouts[f.id];
-          const line = `${secs.length} ${secs.length === 1 ? "sektion" : "sektioner"} à ca. ${fmtHa(secs[0]?.ha ?? 0)}`;
+          const line = `${secs.length} ${secs.length === 1 ? "sektion" : "sektioner"} à ca. ${fmtHa(secs.length ? secs.reduce((a, x) => a + x.ha, 0) / secs.length : 0)}`;
           if (!f.ring || !mapboxToken) {
             return <p key={f.id} className="text-[12px] text-earth-300"><span className="text-earth-100">{f.name}</span>: {line}. Marken har ikke noget omrids på kortet, så sektionerne kan ikke vises. Tegn marken under Jordbrug › Marker.</p>;
           }
@@ -371,7 +379,7 @@ export default function RotationPlannerTool({ farmId, fields, flocks, blocked, m
               </summary>
               <div className="px-3 pb-3 space-y-2 border-t border-white/5 pt-3">
                 {lay && (
-                  <SectionLayoutMap token={mapboxToken} field={f.ring} beds={blocked} zones={mine} sections={lay.sections} loadKey={lay.loadKey}
+                  <SectionLayoutMap token={mapboxToken} field={f.ring} beds={bedBlockRings(f.ring, blocked)} zones={mine} sections={lay.sections} loadKey={lay.loadKey}
                     namePrefix={f.name} onSections={sx => editLayout(f.id, sx)} onZones={z => changeZones(f.id, z, false)} />
                 )}
                 {areas.length > 0 && <p className="text-[11px] text-earth-400">{areas.length} sektioner, {Math.round(Math.min(...areas))}–{Math.round(Math.max(...areas))} m² hver. Numrene på kortet er sektionernes rækkefølge.</p>}

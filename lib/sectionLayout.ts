@@ -35,29 +35,76 @@ const ringArea = (p: P[]) => { let a = 0; for (let i = 0; i < p.length; i++) { c
 const polyArea = (poly: Poly) => poly.reduce((s, r, i) => s + (i === 0 ? 1 : -1) * ringArea(r), 0);
 const multiArea = (m: Poly[]) => m.reduce((s, p) => s + polyArea(p), 0);
 
-/** Behold den del af en ring, hvor x <= c (Sutherland–Hodgman mod ét halvplan; arealet bliver rigtigt) */
-function clipX(ring: P[], c: number): P[] {
+/** Behold den del af en ring, hvor koordinat `ax` (0 = x, 1 = y) er <= c (Sutherland–Hodgman mod ét halvplan; arealet bliver rigtigt) */
+function clipAxis(ring: P[], ax: 0 | 1, c: number): P[] {
   const out: P[] = [];
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length];
-    const da = a[0] - c, db = b[0] - c;
+    const da = a[ax] - c, db = b[ax] - c;
     if (da <= 0) out.push(a);
     if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const t = da / (da - db); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
   }
   return out;
 }
-const areaBelow = (m: Poly[], c: number) => m.reduce((s, poly) => s + poly.reduce((a, r, i) => { const k = clipX(r, c); return a + (i === 0 ? 1 : -1) * (k.length >= 3 ? ringArea(k) : 0); }, 0), 0);
+const areaBelow = (m: Poly[], ax: 0 | 1, c: number) => m.reduce((s, poly) => s + poly.reduce((a, r, i) => { const k = clipAxis(r, ax, c); return a + (i === 0 ? 1 : -1) * (k.length >= 3 ? ringArea(k) : 0); }, 0), 0);
 
 const asGeom = (ring: P[]) => [ring.map(p => [p[0], p[1]] as [number, number])] as [number, number][][];
 
-/** Marken minus bede/uegnede områder, som en liste af polygoner (meter, drejet ramme) */
-function regionOf(field: Ring, blocked: Ring[], f: Frame): Poly[] {
+// ── Bede: gør dem til få, rene blokke ───────────────────────────
+const BED_MARGIN_M = 2;        // luft rundt om bedene
+const CLUSTER_GAP_M = 6;       // bede tættere end dette slås sammen til én blok
+
+const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+function hull(points: P[]): P[] {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const lower: P[] = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  const upper: P[] = [];
+  for (const p of [...pts].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+/** Skub en konveks ring `m` meter udad (spidse hjørner) */
+function grow(ring: P[], m: number): P[] {
+  const h = hull(ring), n = h.length;
+  return h.map((p, i) => {
+    const a = h[(i + n - 1) % n], b = h[(i + 1) % n];
+    const n1: P = [(p[1] - a[1]), -(p[0] - a[0])], n2: P = [(b[1] - p[1]), -(b[0] - p[0])];
+    const l1 = Math.hypot(...n1) || 1, l2 = Math.hypot(...n2) || 1;
+    const u1: P = [n1[0] / l1, n1[1] / l1], u2: P = [n2[0] / l2, n2[1] / l2];
+    const d = 1 + u1[0] * u2[0] + u1[1] * u2[1];
+    return [p[0] + (m * (u1[0] + u2[0])) / Math.max(d, 0.2), p[1] + (m * (u1[1] + u2[1])) / Math.max(d, 0.2)] as P;
+  });
+}
+function blocksFromBeds(beds: Ring[], f: Frame): P[][] {
+  let blocks = beds.map(b => grow(toM(b, f).slice(0, -1), BED_MARGIN_M)).filter(b => b.length >= 3);
+  // slå nære blokke sammen til deres konvekse omrids, så der ikke er smalle gange imellem
+  let merged = true;
+  while (merged && blocks.length > 1) {
+    merged = false;
+    outer: for (let i = 0; i < blocks.length; i++) {
+      for (let j = i + 1; j < blocks.length; j++) {
+        const gi = grow(blocks[i], CLUSTER_GAP_M / 2), gj = grow(blocks[j], CLUSTER_GAP_M / 2);
+        let touch = false;
+        try { touch = (polygonClipping.intersection(asGeom(gi) as never, asGeom(gj) as never) as unknown[]).length > 0; } catch { /* ignorer */ }
+        if (!touch) continue;
+        const h = hull([...blocks[i], ...blocks[j]]);
+        if (ringArea(h) > 2.5 * (ringArea(blocks[i]) + ringArea(blocks[j]))) continue;   // ikke hvis det sluger meget fri jord
+        blocks = blocks.filter((_, k) => k !== i && k !== j).concat([h]);
+        merged = true; break outer;
+      }
+    }
+  }
+  return blocks;
+}
+
+/** Marken minus bede (som blokke) og uegnede områder, som en liste af polygoner (meter, drejet ramme) */
+function regionOf(field: Ring, beds: Ring[], zones: Ring[], f: Frame): Poly[] {
   let region: Poly[] = [[toM(field, f)]];
-  for (const b of blocked) {
-    try {
-      const sub = asGeom(toM(b, f));
-      region = polygonClipping.difference(region as never, sub as never) as unknown as Poly[];
-    } catch { /* ugyldig figur (fx krydsende linjer) springes over */ }
+  const subtract: P[][] = [...blocksFromBeds(beds, f), ...zones.map(z => toM(z, f))];
+  for (const sub of subtract) {
+    try { region = polygonClipping.difference(region as never, asGeom(sub) as never) as unknown as Poly[]; }
+    catch { /* ugyldig figur (fx krydsende linjer) springes over */ }
   }
   return region.filter(p => polyArea(p) > 0.05);
 }
@@ -77,39 +124,73 @@ export function bestAngle(field: Ring): number {
 
 export type LayoutOptions = {
   field: Ring;
-  blocked: Ring[];            // bede, ældre sektioner, uegnede områder
-  count: number;              // antal sektioner
+  beds: Ring[];               // bede på kortet
+  zones: Ring[];              // uegnede områder
+  count: number;              // ønsket antal sektioner (cirka)
   angleDeg: number;           // retningen sektionerne følger efter hinanden
   useFraction?: number;       // 0–1: kun så stor en del af det brugbare areal skæres i sektioner
   namePrefix: string;
 };
 
-/** Skær det brugbare areal i `count` lige store parallelle striber */
+/** Smal rektangel i den drejede ramme, som polygon */
+const rectPoly = (x0: number, x1: number, y0: number, y1: number) => [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]];
+const bisect = (m: Poly[], ax: 0 | 1, lo: number, hi: number, want: number) => { let a = lo, b = hi; for (let it = 0; it < 40; it++) { const c = (a + b) / 2; if (areaBelow(m, ax, c) < want) a = c; else b = c; } return (a + b) / 2; };
+const clipTo = (region: Poly[], rect: number[][][]): Poly[] => {
+  try { return (polygonClipping.intersection(region as never, rect as never) as unknown as Poly[]).filter(p => polyArea(p) > 0.3); } catch { return []; }
+};
+
+/**
+ * Del det brugbare areal i kompakte, lige store sektioner (ca. 2:1), i et net af rækker og søjler:
+ * først `nb` lige store bånd langs retningen, derefter hvert bånd i `m` lige store stykker på tværs.
+ * Er marken smallere end en sektions lange side, bliver det til almindelige striber (m = 1).
+ * Rækkefølgen er en slange (frem og tilbage), så to sektioner efter hinanden altid støder op til hinanden.
+ */
 export function layoutSections(o: LayoutOptions): { sections: LSection[]; usableM2: number } {
   const f = frameOf(o.field, o.angleDeg);
-  const region = regionOf(o.field, o.blocked, f);
+  const region = regionOf(o.field, o.beds, o.zones, f);
   const usable = multiArea(region);
-  const n = Math.max(1, Math.round(o.count));
   if (usable <= 0) return { sections: [], usableM2: 0 };
   const target = usable * Math.min(1, Math.max(0.01, o.useFraction ?? 1));
+  const n = Math.max(1, Math.round(o.count));
+  const A = target / n;
   const xs = region.flatMap(p => p[0].map(q => q[0])), ys = region.flatMap(p => p[0].map(q => q[1]));
   const lo = Math.min(...xs) - 1, hi = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
-  const solve = (want: number) => { let a = lo, b = hi; for (let it = 0; it < 40; it++) { const m = (a + b) / 2; if (areaBelow(region, m) < want) a = m; else b = m; } return (a + b) / 2; };
-  const bounds = [lo];
-  for (let k = 1; k <= n; k++) bounds.push(solve((target * k) / n));
+  const width = usable / Math.max(1, Math.max(...xs) - Math.min(...xs));         // gennemsnitlig bredde på tværs
+  const m = Math.max(1, Math.min(n, Math.round(width / Math.sqrt(2 * A))));
+  const nb = Math.max(1, Math.round(n / m));
 
+  const xb = [lo]; for (let k = 1; k <= nb; k++) xb.push(bisect(region, 0, lo, hi, (target * k) / nb));
   const sections: LSection[] = [];
-  for (let k = 0; k < n; k++) {
-    let strip: Poly[] = [];
-    try {
-      const rect = [[[bounds[k], y0], [bounds[k + 1], y0], [bounds[k + 1], y1], [bounds[k], y1], [bounds[k], y0]]];
-      strip = polygonClipping.intersection(region as never, rect as never) as unknown as Poly[];
-    } catch { strip = []; }
-    strip = strip.filter(p => polyArea(p) > 0.3);
-    if (strip.length === 0) continue;
-    sections.push({ id: `L${k + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: strip.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(strip) });
+  for (let k = 0; k < nb; k++) {
+    const band = clipTo(region, rectPoly(xb[k], xb[k + 1], y0, y1));
+    if (band.length === 0) continue;
+    const ba = multiArea(band);
+    const yb = [y0 - 1]; for (let j = 1; j <= m; j++) yb.push(bisect(band, 1, y0 - 1, y1 + 1, (ba * j) / m));
+    yb[m] = y1 + 1;
+    const rows = Array.from({ length: m }, (_, j) => j);
+    if (k % 2 === 1) rows.reverse();                                             // slange
+    for (const j of rows) {
+      const cell = clipTo(band, rectPoly(xb[k] - 1, xb[k + 1] + 1, yb[j], yb[j + 1]));
+      if (cell.length === 0) continue;
+      sections.push({ id: `L${sections.length + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: cell.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(cell) });
+    }
   }
   return { sections, usableM2: usable };
+}
+
+/** Prøv nogle retninger og vælg den, hvor sektionerne får færrest hjørner og stykker */
+export function autoAngle(o: Omit<LayoutOptions, "angleDeg">): number {
+  const base = bestAngle(o.field);
+  let best = base, bestScore = Infinity;
+  for (const a of [base, (base + 90) % 180, (base + 45) % 180, (base + 135) % 180]) {
+    const { sections } = layoutSections({ ...o, angleDeg: a });
+    if (sections.length === 0) continue;
+    const verts = sections.reduce((t, s) => t + s.pieces.reduce((u, p) => u + p.reduce((v, r) => v + r.length - 1, 0), 0), 0);
+    const pieces = sections.reduce((t, s) => t + s.pieces.length + s.pieces.reduce((u, p) => u + p.length - 1, 0), 0);
+    const score = verts + 25 * (pieces - sections.length) + (a === base ? 0 : 6);
+    if (score < bestScore) { bestScore = score; best = a; }
+  }
+  return best;
 }
 
 const ringM2 = (ring: Ring): number => ringArea(toM(ring, frameOf(ring)).slice(0, -1));
@@ -121,12 +202,18 @@ export const ringCentroid = (ring: Ring): [number, number] => {
 };
 
 /** Brugbart areal (m²) efter fradrag, uden at skære */
-export function usableAreaM2(field: Ring, blocked: Ring[]): number {
-  return multiArea(regionOf(field, blocked, frameOf(field)));
+export function usableAreaM2(field: Ring, beds: Ring[], zones: Ring[]): number {
+  return multiArea(regionOf(field, beds, zones, frameOf(field)));
 }
 
 /** Sektionsstørrelse ud fra et mobilt nets længde: en indhegning på 2:1 (omkreds = nettets længde) */
 export function areaFromNet(netM: number): number {
   const w = netM / 6;
   return 2 * w * w;
+}
+
+/** De blokke, planen trækker fra for bedene (med luft rundt om, nære bede slået sammen), som ringe til kortet */
+export function bedBlockRings(field: Ring, beds: Ring[]): Ring[] {
+  const f = frameOf(field);
+  return blocksFromBeds(beds, f).map(b => toLL(b, f));
 }
