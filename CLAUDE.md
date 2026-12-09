@@ -94,8 +94,11 @@ Oversigtside med links til undermoduler:
 - Frølager (hvad du fysisk har af frøposer). Afgrøde/sort vælges fra afgrødedatabasen (`seeds.variety_id`), med fritekst-reserve; sådatoer foreslås ud fra sorten, men spireprocent er pr. parti
 - **Indkøbsliste** øverst: `lib/seedShoppingList.ts` samler frøbehovet for alle plantninger med status `planlagt` (antal planter × 1,3), grupperet pr. sort, minus frølageret. Lager matches på `variety_id`, ellers på afgrøde+sort som tekst. Lager opgjort kun i gram kan ikke omregnes (vises som note). Plantning uden antal planter vises som "antal ukendt", ikke som dækket. Købte frø skal lægges i lageret for at forsvinde fra listen
 
-**Frugtplantage (`/farming/orchard`)**
-- Frugtplantage-oversigt
+**Frugtplantage / flerårige planter (`/farming/orchard`)** — `supabase/orchard_placement.sql` skal være kørt
+- Liste (`fruit_plants`) over træer, buske, bærplanter, slyngplanter, flerårige urter/grønt (`staude`) og andet, koblet til afgrødedatabasen (beskæringsvindue, år til første høst, opgaver)
+- Placering på kortet, tre former: **enkeltplante** (punkt, evt. kronebredde `crown_m`), **række/hæk** (linje + `spacing_m`, antal = længde/afstand + 1) og **område** (flade + `spacing_m` × `row_spacing_m`, antal = areal/(afstand × rækkeafstand)). Ren kode i `lib/orchardGeometry.ts` (`countFor`, `geometryFromPoints`, `fieldIdFor`, `addPlantLayers`); `fruit_plants.geojson` (Point/LineString/Polygon, [lng,lat]), `placement`, `field_id` (marken findes ud fra et repræsentativt punkt). Antallet regnes ud fra placeringen og kan rettes
+- UI: `PlacementEditor.tsx` (kort med egne klik, som sektionskortet: tryk punkter, Fortryd/Ryd; standardafstande pr. type i `DEFAULT_SPACING`), `AddFruitPlantForm` (placering ved oprettelse), `PlantPlacementCard` på planten (placér/ret eksisterende planter, "Placér på kortet"), `OrchardOverviewMap` (alle placerede planter, tryk åbner planten), samme lag på `/map` (`FarmOverviewMap`). Siden viser antal pr. type og pr. mark (sum af antal) og markerer planter uden placering
+- Fase 2 (ikke bygget): flerårige i bede (mærke på `bed_plantings`, optager bedet i sæsonplanen til de slettes, vises også i listen). Fase 3: rotationsplanen trækker træer og buske fra marken (`crown_m`), sæsonplanen kender permanent optagne bede
 
 ### Operations (`/operations`)
 Oversigt med links til undermoduler:

@@ -61,8 +61,8 @@ export function representativePoint(g: PlantGeometry): LngLat {
 export function countFor(g: PlantGeometry | null, spacing: number, rowSpacing: number): number | null {
   if (!g) return null;
   if (g.type === "Point") return 1;
-  if (g.type === "LineString") return spacing > 0 ? Math.floor(lineLengthM(g.coordinates) / spacing) + 1 : null;
-  return spacing > 0 && rowSpacing > 0 ? Math.max(1, Math.floor(ringAreaM2(g.coordinates[0]) / (spacing * rowSpacing))) : null;
+  if (g.type === "LineString") return spacing > 0 ? Math.floor(lineLengthM(g.coordinates) / spacing + 1e-3) + 1 : null;
+  return spacing > 0 && rowSpacing > 0 ? Math.max(1, Math.floor(ringAreaM2(g.coordinates[0]) / (spacing * rowSpacing) + 1e-3)) : null;
 }
 
 export function geometryFromPoints(placement: Placement, pts: LngLat[]): PlantGeometry | null {
