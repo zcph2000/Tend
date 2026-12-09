@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
 import ProjectLineForm from "../ProjectLineForm";
 import ImpactLineForm from "../ImpactLineForm";
 import DeleteRowButton from "../DeleteRowButton";
+import ProjectLineRow from "../ProjectLineRow";
 import ProjectStatusControl from "../ProjectStatusControl";
 import DeleteProjectButton from "./DeleteProjectButton";
 
@@ -47,24 +48,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       : Promise.resolve({ data: null }),
     supabase.from("departments").select("id, name").eq("farm_id", farm.id).order("name"),
     supabase.from("budget_lines").select("*").eq("project_id", id).order("created_at"),
-    supabase.from("farm_expenses").select("category, amount_dkk").eq("farm_id", farm.id).eq("project_id", id),
+    supabase.from("farm_expenses").select("id, date, category, amount_dkk, budget_line_id").eq("farm_id", farm.id).eq("project_id", id).order("date"),
     supabase.from("project_operating_impact").select("*").eq("project_id", id).order("created_at"),
   ]);
 
-  function actualExpenseForCategory(category: string): number {
-    return (expenses ?? [])
-      .filter((e) => e.category === category && e.amount_dkk < 0)
-      .reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
-  }
-
-  const lineRows = (lines ?? []).map((line) => ({
-    line,
-    estimated: Math.abs(line.estimated_amount_dkk ?? 0),
-    actual: line.category ? actualExpenseForCategory(line.category) : 0,
-  }));
+  const lineRows = (lines ?? []).map((line) => {
+    const entries = (expenses ?? [])
+      .filter((e) => e.budget_line_id === line.id && e.amount_dkk < 0)
+      .map((e) => ({ id: e.id, date: e.date, amount: Math.abs(e.amount_dkk) }));
+    return { line, estimated: Math.abs(line.estimated_amount_dkk ?? 0), actual: entries.reduce((s, e) => s + e.amount, 0), entries };
+  });
 
   const totalEstimated = lineRows.reduce((s, r) => s + r.estimated, 0);
-  const totalActualByCategory = lineRows.reduce((s, r) => s + r.actual, 0);
+  const totalActualOnLines = lineRows.reduce((s, r) => s + r.actual, 0);
   // Faktisk forbrug i alt — også udgifter uden matchende kategori-linje
   const totalActualAll = (expenses ?? []).filter((e) => e.amount_dkk < 0).reduce((s, e) => s + Math.abs(e.amount_dkk), 0);
 
@@ -111,8 +107,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         )}
         <p className="text-sm font-bold text-earth-100">
           Faktisk brugt: {kr(totalActualAll)}
-          {totalActualAll !== totalActualByCategory && (
-            <span className="text-earth-500 font-normal text-xs"> ({kr(totalActualByCategory)} matcher en budgetkategori)</span>
+          {totalActualAll - totalActualOnLines > 1 && (
+            <span className="text-earth-500 font-normal text-xs"> ({kr(totalActualAll - totalActualOnLines)} er ikke knyttet til en linje)</span>
           )}
         </p>
       </div>
@@ -144,25 +140,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         ) : (
           <div className="divide-y divide-white/5">
             {lineRows.map((r) => (
-              <div key={r.line.id} className="flex items-start gap-3 px-4 py-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-earth-100">{CATEGORY_LABEL[r.line.category!] ?? r.line.category}</p>
-                  {r.line.description && <p className="text-[11px] text-earth-500 mt-0.5">{r.line.description}</p>}
-                  <p className="text-[11px] text-earth-500 mt-0.5">Skøn: {kr(r.estimated)}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-semibold" style={{ color: r.actual <= r.estimated ? "#a3e635" : "#f87171" }}>{kr(r.actual)}</p>
-                  <p className="text-[10px] text-earth-600">faktisk</p>
-                </div>
-                <DeleteRowButton table="budget_lines" id={r.line.id} />
-              </div>
+              <ProjectLineRow key={r.line.id} farmId={farm.id} projectId={id} lineId={r.line.id}
+                category={r.line.category!} categoryLabel={CATEGORY_LABEL[r.line.category!] ?? r.line.category}
+                description={r.line.description} estimated={r.estimated} entries={r.entries} />
             ))}
           </div>
         )}
       </div>
       <ProjectLineForm farmId={farm.id} projectId={id} />
       <p className="text-[10px] text-earth-600 px-1">
-        Her tilføjer du de rigtige tal: Registrér en udgift på forsiden og vælg dette opstartsbudget i feltet "Opstartsbudget". Så tæller den med her, og ikke i det løbende driftsbudget.
+        Tryk på tallet under "faktisk" ved en linje for at taste, hvad du har brugt. Du kan også registrere en udgift på forsiden og vælge dette opstartsbudget; den tæller så med i det samlede, men ikke på en bestemt linje.
       </p>
 
       {/* Driftspåvirkning */}

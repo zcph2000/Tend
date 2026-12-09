@@ -70,7 +70,7 @@ export default function ProjectLineForm({
       </div>
 
       <div>
-        <label className="label text-[10px]">Skønnet beløb (kr)</label>
+        <label className="label text-[10px]">Skønnet beløb (kr, eks. moms)</label>
         <input type="number" step="1" min="0" className="input w-full mt-0.5 text-sm" placeholder="0"
           value={amount} onChange={(e) => setAmount(e.target.value)} />
       </div>
