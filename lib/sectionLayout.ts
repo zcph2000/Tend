@@ -157,6 +157,44 @@ export type LayoutOptions = {
   namePrefix: string;
 };
 
+/**
+ * Rækkefølge så sektionerne følger en sammenhængende rute uden spring: korteste vej gennem midtpunkterne
+ * (grådigt fra hver mulig start, så forbedret med 2-opt). Bruges til numrene, så 1, 2, 3 ... er næste skridt i praksis,
+ * også når bede eller uegnede områder bryder rækken.
+ */
+function chainOrder(pts: [number, number][]): number[] {
+  const n = pts.length;
+  if (n <= 2) return pts.map((_, i) => i);
+  const d = (a: number, b: number) => Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]);
+  const len = (path: number[]) => path.slice(1).reduce((t, v, i) => t + d(path[i], v), 0);
+  let best: number[] = [], bestLen = Infinity;
+  for (let s0 = 0; s0 < n; s0++) {
+    const path = [s0], used = new Set(path);
+    while (path.length < n) {
+      let nx = -1, nd = Infinity;
+      for (let k = 0; k < n; k++) if (!used.has(k)) { const dd = d(path[path.length - 1], k); if (dd < nd) { nd = dd; nx = k; } }
+      path.push(nx); used.add(nx);
+    }
+    // 2-opt: vend et stykke af ruten, hvis det gør den kortere
+    let improved = true, guard = 0;
+    while (improved && guard++ < 50) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
+        const a = i > 0 ? d(path[i - 1], path[i]) : 0, b = j < n - 1 ? d(path[j], path[j + 1]) : 0;
+        const a2 = i > 0 ? d(path[i - 1], path[j]) : 0, b2 = j < n - 1 ? d(path[i], path[j + 1]) : 0;
+        if (a2 + b2 < a + b - 1e-6) { path.splice(i, j - i + 1, ...path.slice(i, j + 1).reverse()); improved = true; }
+      }
+    }
+    const l = len(path);
+    if (l < bestLen - 1e-6) { bestLen = l; best = path.slice(); }
+  }
+  return best;
+}
+const bboxCenter = (polys: Poly[]): [number, number] => {
+  const xs = polys.flatMap(p => p[0].map(q => q[0])), ys = polys.flatMap(p => p[0].map(q => q[1]));
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+};
+
 /** Smal rektangel i den drejede ramme, som polygon */
 const rectPoly = (x0: number, x1: number, y0: number, y1: number) => [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]];
 const bisect = (m: Poly[], ax: 0 | 1, lo: number, hi: number, want: number) => { let a = lo, b = hi; for (let it = 0; it < 40; it++) { const c = (a + b) / 2; if (areaBelow(m, ax, c) < want) a = c; else b = c; } return (a + b) / 2; };
@@ -168,7 +206,7 @@ const clipTo = (region: Poly[], rect: number[][][]): Poly[] => {
  * Del det brugbare areal i kompakte, lige store sektioner (ca. 2:1), i et net af rækker og søjler:
  * først `nb` lige store bånd langs retningen, derefter hvert bånd i `m` lige store stykker på tværs.
  * Er marken smallere end en sektions lange side, bliver det til almindelige striber (m = 1).
- * Rækkefølgen er en slange (frem og tilbage), så to sektioner efter hinanden altid støder op til hinanden.
+ * Rækkefølgen (numrene) er en sammenhængende rute gennem sektionerne.
  */
 export function layoutSections(o: LayoutOptions): { sections: LSection[]; usableM2: number } {
   const f = frameOf(o.field, o.angleDeg);
@@ -185,7 +223,7 @@ export function layoutSections(o: LayoutOptions): { sections: LSection[]; usable
   const nb = Math.max(1, Math.round(n / m));
 
   const xb = [lo]; for (let k = 1; k <= nb; k++) xb.push(bisect(region, 0, lo, hi, (target * k) / nb));
-  const sections: LSection[] = [];
+  const cells: Poly[][] = [];
   for (let k = 0; k < nb; k++) {
     const band = clipTo(region, rectPoly(xb[k], xb[k + 1], y0, y1));
     if (band.length === 0) continue;
@@ -197,9 +235,10 @@ export function layoutSections(o: LayoutOptions): { sections: LSection[]; usable
     for (const j of rows) {
       const cell = clipTo(band, rectPoly(xb[k] - 1, xb[k + 1] + 1, yb[j], yb[j + 1]));
       if (cell.length === 0) continue;
-      sections.push({ id: `L${sections.length + 1}`, name: `${o.namePrefix} ${sections.length + 1}`, pieces: cell.map(p => p.map(r => toLL(r, f))), areaM2: multiArea(cell) });
+      cells.push(cell);
     }
   }
+  const sections: LSection[] = chainOrder(cells.map(bboxCenter)).map((ci, idx) => ({ id: `L${idx + 1}`, name: `${o.namePrefix} ${idx + 1}`, pieces: cells[ci].map(p => p.map(r => toLL(r, f))), areaM2: multiArea(cells[ci]) }));
   return { sections, usableM2: usable };
 }
 
@@ -305,12 +344,9 @@ export function layoutNetCells(o: NetOptions): { sections: LSection[]; usableM2:
   const f = frameOf(o.field, pick.angle);
   const region = regionOf(o.field, o.beds, o.zones, f);
   const w = pick.swap ? o.b : o.a, h = pick.swap ? o.a : o.b;
-  // slangerækkefølge: søjle for søjle, frem og tilbage
-  const cols = new Map<number, number[]>();
-  for (const c of pick.cells) cols.set(c.i, [...(cols.get(c.i) ?? []), c.j]);
-  const order: { i: number; j: number }[] = [];
-  [...cols.keys()].sort((x, y) => x - y).forEach((i, k) => { const js = cols.get(i)!.sort((x, y) => x - y); if (k % 2 === 1) js.reverse(); js.forEach(j => order.push({ i, j })); });
-  const limited = o.maxCells ? order.slice(0, o.maxCells) : order;
+  // rækkefølge: en sammenhængende rute gennem indhegningerne (korteste vej, uden spring)
+  const ordered = chainOrder(pick.cells.map(c => [pick.ox + (c.i + 0.5) * w, pick.oy + (c.j + 0.5) * h] as [number, number])).map(k => pick.cells[k]);
+  const limited = o.maxCells ? ordered.slice(0, o.maxCells) : ordered;
   const sections: LSection[] = [];
   for (const c of limited) {
     const cell = clipTo(region, rectPoly(pick.ox + c.i * w, pick.ox + (c.i + 1) * w, pick.oy + c.j * h, pick.oy + (c.j + 1) * h));
