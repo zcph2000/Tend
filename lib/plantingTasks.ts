@@ -4,7 +4,7 @@ import { toISODate } from "@/lib/calendarEvents";
 
 export type PlantingStatus = "planlagt" | "spiret" | "plantet" | "høstet";
 
-function addDays(dateStr: string, days: number): string {
+export function addDays(dateStr: string, days: number): string {
   // Regn i UTC: lokal tid + sommertid gav ellers én dag for lidt når man krydsede marts/oktober
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);

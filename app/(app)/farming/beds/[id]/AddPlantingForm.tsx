@@ -12,6 +12,7 @@ import {
 } from "@/lib/companionPlants";
 import { estimateYieldKgPerPlant } from "@/lib/cropPlanning";
 import { buildPlantingTaskRows, type PlantingStatus } from "@/lib/plantingTasks";
+import { buildCareTaskRows } from "@/lib/plantingCare";
 
 type VarietyOption = {
   id: string;
@@ -327,6 +328,11 @@ export default function AddPlantingForm({
         harvestDate: expectedHarvest || null,
         directSow: method === "direkte_sået",
       });
+      // Dyrkningstrin fra kataloget (knib toppen, bind op ...)
+      taskRows.push(...await buildCareTaskRows(supabase, selectedVariety?.id, {
+        farmId, bedPlantingId: newPlanting.id, label: varietyName ? `${name} · ${varietyName}` : name, suffix: bedName ? ` — ${bedName}` : "",
+        status, sowDate: sowDate || null, transplantDate: method === "direkte_sået" ? null : transplantDate || null,
+      }));
       if (taskRows.length > 0) await supabase.from("farm_tasks").insert(taskRows);
     }
 

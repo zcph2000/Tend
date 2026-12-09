@@ -1,5 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildPlantingTaskRows, type PlantingStatus } from "@/lib/plantingTasks";
+import { loadCareSteps, careTaskRows } from "@/lib/plantingCare";
+import { getEstimatedMinutes } from "@/lib/taskTimeEstimates";
+import { toISODate } from "@/lib/calendarEvents";
 
 export type SyncPlanting = {
   id: string; farm_id: string; bed_id: string | null;
@@ -16,6 +19,7 @@ export type SyncPlanting = {
  * - udførte/sprunget-over-opgaver og gentagende opgaver (series_id) røres aldrig
  * - opgaver, brugeren selv har flyttet i kalenderen, flyttes kun, hvis plantningens dato er ændret
  * - ikke-udførte opgaver, som ikke længere hører til (fx udplantning efter skift til direkte såning, eller en fjernet dato), slettes
+ * - dyrkningstrin fra kataloget (knib toppen, bind op ...) følges efter på samme måde (opgaver med care_step_id)
  * Frøindkøb oprettes ikke her. Plantninger fra sæsonplanen får ikke en ekstra forspiringsopgave (den er samlet pr. dato).
  */
 export async function syncPlantingTasks(
@@ -36,9 +40,9 @@ export async function syncPlantingTasks(
     harvestDate: p.expected_harvest_at, harvestEndDate: p.expected_harvest_end_at ?? null, directSow,
     skipBuy: true, skipIndoorSow: p.plan_year != null,
   });
-  const { data: existing } = await supabase.from("farm_tasks").select("id, task_type, status, due_date, due_date_end, title")
+  const { data: existing } = await supabase.from("farm_tasks").select("id, task_type, status, due_date, due_date_end, title, care_step_id")
     .eq("bed_planting_id", p.id).is("series_id", null);
-  const have = (existing ?? []) as { id: string; task_type: string; status: string; due_date: string; due_date_end: string | null; title: string }[];
+  const have = (existing ?? []) as { id: string; task_type: string; status: string; due_date: string; due_date_end: string | null; title: string; care_step_id: string | null }[];
   const changedFor: Record<string, boolean> = { såning: changed.sow, udplantning: changed.transplant, høst: changed.harvest };
 
   const inserts: Record<string, unknown>[] = [];
@@ -62,6 +66,29 @@ export async function syncPlantingTasks(
       if (Object.keys(patch).length === 0) continue;
       const { error } = await supabase.from("farm_tasks").update(patch).eq("id", t.id);
       if (!error) moved++;
+    }
+  }
+
+  // Dyrkningstrin: manglende oprettes, ikke-udførte flyttes, når udplantnings-/sådatoen er ændret
+  const steps = await loadCareSteps(supabase, p.variety_id);
+  if (steps.length > 0) {
+    const careRows = careTaskRows(steps, {
+      farmId: p.farm_id, bedPlantingId: p.id, label: p.variety ? `${p.crop_name} · ${p.variety}` : p.crop_name, suffix: bedName ? ` — ${bedName}` : "",
+      status: p.status, sowDate: p.sowed_at, transplantDate: directSow ? null : p.transplanted_at, todayStr: toISODate(new Date()),
+      estimatedMinutes: await getEstimatedMinutes(supabase, p.farm_id, "pleje"),
+    });
+    for (const row of careRows) {
+      const same = have.filter(t => t.care_step_id === row.care_step_id);
+      if (same.length === 0) { inserts.push(row); continue; }
+      if (same.some(t => t.status !== "pending")) continue;
+      for (const t of same) {
+        const patch: Record<string, unknown> = {};
+        if ((changed.sow || changed.transplant) && (t.due_date !== row.due_date || t.due_date_end !== row.due_date_end)) { patch.due_date = row.due_date; patch.due_date_end = row.due_date_end; }
+        if (t.title !== row.title) patch.title = row.title;
+        if (Object.keys(patch).length === 0) continue;
+        const { error } = await supabase.from("farm_tasks").update(patch).eq("id", t.id);
+        if (!error) moved++;
+      }
     }
   }
   if (inserts.length > 0) await supabase.from("farm_tasks").insert(inserts);

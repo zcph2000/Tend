@@ -8,6 +8,7 @@ export type TaskType =
   | "dyrepasning"
   | "flokflytning"
   | "indkøb"
+  | "pleje"
   | "andet";
 
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
@@ -18,6 +19,7 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   dyrepasning: "Dyrepasning",
   flokflytning: "Flokflytning",
   indkøb: "Indkøb",
+  pleje: "Pleje",
   andet: "Andet",
 };
 
@@ -32,6 +34,7 @@ const DEFAULT_MINUTES: Record<TaskType, number> = {
   dyrepasning: 15,
   flokflytning: 20,
   indkøb: 5, // ubrugt i praksis — indkøb får et beløbsestimat, ikke et tidsestimat
+  pleje: 10,
   andet: 20,
 };
 

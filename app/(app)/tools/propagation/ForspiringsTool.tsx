@@ -11,6 +11,7 @@ import { calcLayout } from "@/lib/bedPlantingLayout";
 import { HARVEST_DAYS_FROM_TRANSPLANT } from "@/lib/companionPlants";
 import { isWarmBed, warmLocationLabel, computeDatesFromWindow, estimateYieldKgPerPlant, type VarietyOption } from "@/lib/cropPlanning";
 import { buildPlantingTaskRows } from "@/lib/plantingTasks";
+import { buildCareTaskRows } from "@/lib/plantingCare";
 import { createTaskSeries } from "@/lib/taskSeries";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -304,6 +305,11 @@ export default function ForspiringsTool({
         // så her udelades enkelt-høst-opgaven for at undgå dobbelt op.
         harvestDate: multiHarvest ? null : (harvestDate || null),
       });
+      // Dyrkningstrin fra kataloget (knib toppen, bind op ...)
+      taskRows.push(...await buildCareTaskRows(supabase, selectedVariety.id, {
+        farmId, bedPlantingId, label: `${cropName} · ${varietyName}`, suffix: ` — ${selectedBed.name}`,
+        status: "planlagt", sowDate: sowDate || null, transplantDate: transplantDate || null,
+      }));
       if (taskRows.length > 0) await supabase.from("farm_tasks").insert(taskRows);
 
       // Afgrøder der høstes løbende (fx bønner, agurker) i stedet for på én dato

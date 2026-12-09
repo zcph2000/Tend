@@ -3,6 +3,7 @@ import { buildPlantingTaskRows } from "@/lib/plantingTasks";
 import { weekStartDate } from "@/lib/cropTiming";
 import { addDays, fmtDate } from "@/lib/cropPlanning";
 import { getEstimatedMinutes } from "@/lib/taskTimeEstimates";
+import { loadCareSteps, careTaskRows } from "@/lib/plantingCare";
 import { toISODate } from "@/lib/calendarEvents";
 import { SEED_BUFFER } from "@/lib/seedShoppingList";
 import type { CropPlan } from "@/lib/timePlanner";
@@ -94,6 +95,8 @@ export async function commitSeasonPlan(
     getEstimatedMinutes(supabase, farmId, "høst"),
   ]);
   const estimates = { sow: sowEst, transplant: transplantEst, harvest: harvestEst };
+  const careEst = await getEstimatedMinutes(supabase, farmId, "pleje");
+  const todayStr = toISODate(new Date());
 
   for (const crop of crops) {
     const row = demandById.get(crop.demandId);
@@ -141,6 +144,7 @@ export async function commitSeasonPlan(
     plantings += rows.length;
 
     const taskRows: Record<string, unknown>[] = [];
+    const careSteps = await loadCareSteps(supabase, variety.id);   // dyrkningstrin (knib, bind op ...), én opslag pr. sort
     for (let i = 0; i < dated.length; i++) {
       const { b, plantDate, sowDate, harvestDate, harvestEnd } = dated[i];
       items.push({ label: `${row.label} · ${variety.name}`, plants: b.plants, sowDate, direct });
@@ -163,6 +167,10 @@ export async function commitSeasonPlan(
         estimates,
       });
       for (const t of rowsForPlanting) taskRows.push({ ...t, plan_year: year });
+      for (const t of careTaskRows(careSteps, {
+        farmId, bedPlantingId: inserted[i].id, label: `${row.label} · ${variety.name}`, suffix: ` — ${bedNames.get(b.bedId) ?? b.bedName}`,
+        status: "planlagt", sowDate, transplantDate: direct ? null : plantDate, todayStr, estimatedMinutes: careEst,
+      })) taskRows.push({ ...t, plan_year: year });
     }
     if (taskRows.length > 0) {
       const { error: taskErr } = await supabase.from("farm_tasks").insert(taskRows);

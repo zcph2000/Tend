@@ -15,10 +15,21 @@ export type HowToPlanting = {
   bedWidthM: number | null;
   bedLengthM: number | null;
   locationType?: string | null;
+  /** Plantningens egen note og sortens plejenote fra kataloget — vises under så-/udplantning */
+  notes?: string | null;
+  varietyCare?: string | null;
 };
 
 const num = (n: number) => n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
 const LOCATION: Record<string, string> = { polytunnel: "polytunnel", drivhus_opvarmet: "drivhus" };
+
+/** Sortens plejenote fra kataloget og plantningens egen note */
+function noteLines(p: HowToPlanting): string[] {
+  const out: string[] = [];
+  if (p.varietyCare) out.push(`Om sorten: ${p.varietyCare.length > 420 ? `${p.varietyCare.slice(0, 420).trimEnd()}…` : p.varietyCare}`);
+  if (p.notes) out.push(`Din note: ${p.notes}`);
+  return out;
+}
 
 /** Linjer til udfoldningen. Tom liste, hvis opgaven ikke er en så-/udplantningsopgave. */
 export function howToLines(taskType: string | null | undefined, p: HowToPlanting): string[] {
@@ -49,7 +60,7 @@ export function howToLines(taskType: string | null | undefined, p: HowToPlanting
 
   if (indoor) {
     lines.push(`${name}${p.quantity_plants ? `: ${p.quantity_plants} planter` : ""} sås indendørs${where ? ` til ${where}` : ""}.`);
-    return lines;
+    return [...lines, ...noteLines(p)];
   }
 
   if (direct) {
@@ -71,7 +82,7 @@ export function howToLines(taskType: string | null | undefined, p: HowToPlanting
     lines.push(`Stykket er ${num(p.zone_length_m)} m langt${p.bed_offset_m ? `, ${num(p.bed_offset_m)} m fra bedets start` : ""}.`);
   }
   if (!p.row_spacing_cm && !p.plant_spacing_cm) lines.push("Afstande er ikke angivet — tilføj dem under Rediger på plantningen.");
-  return lines;
+  return [...lines, ...noteLines(p)];
 }
 
 type Sb = { from: (t: string) => any };
@@ -96,7 +107,7 @@ export async function fetchTaskInfos(
   const byId = new Map<string, HowToPlanting>();
   for (let i = 0; i < ids.length; i += 100) {
     const { data } = await supabase.from("bed_plantings")
-      .select("id, crop_name, variety, method, quantity_plants, row_spacing_cm, plant_spacing_cm, zone_length_m, bed_offset_m, beds(name, width_m, length_m, location_type)")
+      .select("id, crop_name, variety, method, quantity_plants, row_spacing_cm, plant_spacing_cm, zone_length_m, bed_offset_m, notes, beds(name, width_m, length_m, location_type), crop_varieties(care_notes)")
       .in("id", ids.slice(i, i + 100));
     for (const r of (data ?? []) as any[]) {
       const bed = Array.isArray(r.beds) ? r.beds[0] : r.beds;
@@ -106,6 +117,8 @@ export async function fetchTaskInfos(
         zone_length_m: r.zone_length_m, bed_offset_m: r.bed_offset_m,
         bedName: bed?.name ?? null, bedWidthM: bed?.width_m ?? null, bedLengthM: bed?.length_m ?? null,
         locationType: bed?.location_type ?? null,
+        notes: r.notes ?? null,
+        varietyCare: (Array.isArray(r.crop_varieties) ? r.crop_varieties[0] : r.crop_varieties)?.care_notes ?? null,
       });
     }
   }
