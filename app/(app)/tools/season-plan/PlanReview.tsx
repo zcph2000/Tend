@@ -5,18 +5,21 @@ import { AlertTriangle, CheckCircle2, Minus, Plus, Undo2 } from "lucide-react";
 import { LEVELS, type Level } from "@/lib/demandVarieties";
 import { DA_MONTHS, fmtDate } from "@/lib/cropPlanning";
 import { weekLabel, weekMonth, weekStartDate } from "@/lib/cropTiming";
-import type { CropPlan, PlanResult, Shortfall } from "@/lib/timePlanner";
+import { peakFootprint, type CropPlan, type PlanResult, type Shortfall } from "@/lib/timePlanner";
 
 /** Hvad planvisningen må rette: oplysninger og handlinger kommer fra sæsonplanlæggeren, som ejer behovslisten */
 export type ReviewEditing = {
-  /** Sortens kg-behov, niveau og antal sorter i afgrøden — null, hvis rækken ikke findes længere */
-  info: (demandId: string) => { kg: number; level: Level; sorts: number } | null;
+  /** Sortens kg-behov — null, hvis rækken ikke findes længere */
+  info: (demandId: string) => { kg: number } | null;
+  /** Hele afgrødens kg-behov, prioritet og antal sorter (afgrøden = rækken i behovslisten) */
+  cropInfo: (groupId: string) => { kg: number; level: Level; sorts: number } | null;
   plantEdits: Record<string, number>;
   onPlants: (demandId: string, plantWeek: number, n: number | null) => void;
   onKg: (demandId: string, kg: number) => void;
-  onLevel: (demandId: string, level: Level) => void;
+  onCropKg: (groupId: string, kg: number) => void;
+  onLevel: (groupId: string, level: Level) => void;
   onRemoveSort: (demandId: string) => void;
-  onRemoveCrop: (demandId: string) => void;
+  onRemoveCrop: (groupId: string) => void;
   onUndo: () => void;
   canUndo: boolean;
   /** Dækning (%) før den seneste rettelse */
@@ -105,9 +108,9 @@ function coverageStyle(pct: number) {
   return { bg: "rgba(239,68,68,0.1)", fg: "#f87171" };
 }
 
-function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
+function MonthBars({ weekly, year }: { weekly: CropPlan["weekly"]; year: number }) {
   const demand = new Map<number, number>(), supply = new Map<number, number>();
-  for (const w of crop.weekly) {
+  for (const w of weekly) {
     if (w.week < 1 || w.week > 52) continue;
     const m = weekMonth(year, w.week);
     demand.set(m, (demand.get(m) ?? 0) + w.demand);
@@ -132,9 +135,214 @@ function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
   );
 }
 
+type CropGroup = { groupId: string; label: string; sorts: CropPlan[] };
+
+/** Samler sorterne af samme afgrøde (samme række i behovslisten) i én gruppe, i planens rækkefølge */
+function groupCrops(crops: CropPlan[]): CropGroup[] {
+  const map = new Map<string, CropGroup>();
+  for (const c of crops) {
+    const g = map.get(c.groupId);
+    if (g) g.sorts.push(c);
+    else map.set(c.groupId, { groupId: c.groupId, label: c.label, sorts: [c] });
+  }
+  return [...map.values()];
+}
+
+function mergeWeekly(sorts: CropPlan[]): CropPlan["weekly"] {
+  const m = new Map<number, { demand: number; supply: number }>();
+  for (const c of sorts) for (const w of c.weekly) {
+    const x = m.get(w.week) ?? { demand: 0, supply: 0 };
+    x.demand += w.demand; x.supply += w.supply;
+    m.set(w.week, x);
+  }
+  return [...m.entries()].map(([week, x]) => ({ week, ...x }));
+}
+
+/** Såninger, huller og dyrkningstal for én sort */
+function SortBody({ c, year, editing }: { c: CropPlan; year: number; editing?: ReviewEditing }) {
+  return (
+    <div className="space-y-2">
+      {c.batches.length > 0 && (
+        <div className="space-y-1">
+          {groupRounds(c.batches).map(g => {
+            const ovKey = `${c.demandId}:${g.plantWeek}`;
+            const edited = editing?.plantEdits[ovKey] !== undefined;
+            return (
+              <div key={g.key} className="flex items-start gap-2">
+                <details className="group/round flex-1 min-w-0">
+                  <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
+                    <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
+                    {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
+                    {": "}{g.plants} {c.profile.method === "direkte" ? "stk." : "planter"}
+                    {" → høst "}{weekLabel(g.harvestFromWeek)}–{g.harvestToWeek}
+                    <span className="text-earth-600 group-open/round:hidden"> · vis bede</span>
+                  </summary>
+                  <div className="pl-3 mt-0.5 space-y-0.5">
+                    {g.batches.map(b => (
+                      <p key={b.id} className="text-[10px] text-earth-500">
+                        {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.
+                      </p>
+                    ))}
+                  </div>
+                </details>
+                {editing && (
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button type="button" aria-label="Én plante mindre" disabled={g.plants <= 1}
+                      onClick={() => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, g.plants - 1))}
+                      className="w-6 h-6 rounded-md flex items-center justify-center disabled:opacity-30" style={{ background: "var(--surface-raised)" }}><Minus size={11} /></button>
+                    <NumField value={g.plants} min={1} width={48} ariaLabel={`Antal planter ${c.label} ${c.varietyName} uge ${g.plantWeek}`} onCommit={n => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, Math.round(n)))} />
+                    <button type="button" aria-label="Én plante mere"
+                      onClick={() => editing.onPlants(c.demandId, g.plantWeek, g.plants + 1)}
+                      className="w-6 h-6 rounded-md flex items-center justify-center" style={{ background: "var(--surface-raised)" }}><Plus size={11} /></button>
+                    {edited && (
+                      <button type="button" onClick={() => editing.onPlants(c.demandId, g.plantWeek, null)} className="text-[10px] underline ml-1" style={{ color: "var(--text-muted)" }} title="Lad planen vælge antallet igen">gendan</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {c.shortfalls.map((s, i) => (
+        <p key={i} className="text-[11px] leading-snug" style={{ color: s.reason === "plads" ? "#fbbf24" : "#f87171" }}>
+          {fmtKg(s.kg)} kg mangler i {weekLabel(s.fromWeek)}–{s.toWeek} ({monthName(year, s.fromWeek)}{monthName(year, s.fromWeek) !== monthName(year, s.toWeek) ? `–${monthName(year, s.toWeek)}` : ""}).{" "}
+          <span className="text-earth-400">{reasonText(s, year)}</span>
+        </p>
+      ))}
+
+      <p className="text-[10px] text-earth-600">
+        {c.batches.length > 0 && <>{Math.round(c.areaM2)} m² · {c.plants} planter · </>}
+        {c.surplusKg >= 1 && <>ca. {fmtKg(c.surplusKg)} kg overskud · </>}
+        {c.profile.yieldKgPerM2.toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m² (
+        {c.profile.sources.yield === "database" ? "fra databasen" : c.profile.sources.yield === "familiegennemsnit" ? "familiegennemsnit" : "standardværdi"}),
+        {" "}ca. {c.expectedKgPerPlant.toLocaleString("da-DK", { maximumFractionDigits: 2 })} kg pr. plante,
+        {" "}{c.profile.startWeeks} uger til høst ({c.profile.sources.timing === "database" ? "fra databasen" : "standardværdi"})
+        {c.profile.generic && " · ingen kendt dyrkningsprofil, generiske tal brugt"}
+      </p>
+    </div>
+  );
+}
+
+/** Ét kort pr. afgrøde med alle dens sorter samlet */
+function CropCard({ group, year, editing }: { group: CropGroup; year: number; editing?: ReviewEditing }) {
+  const { sorts } = group;
+  const multi = sorts.length > 1;
+  const demandKg = sorts.reduce((n, c) => n + c.demandKg, 0);
+  const missingKg = sorts.reduce((n, c) => n + c.shortfalls.reduce((m, x) => m + x.kg, 0), 0);
+  const coveragePct = demandKg > 0 ? Math.max(0, Math.min(100, Math.round(((demandKg - missingKg) / demandKg) * 100))) : 100;
+  const st = coverageStyle(coveragePct);
+  const batches = sorts.flatMap(c => c.batches);
+  const rounds = sorts.reduce((n, c) => n + groupRounds(c.batches).length, 0);
+  const foot = peakFootprint(batches);
+  const surplus = sorts.reduce((n, c) => n + c.surplusKg, 0);
+  const info = editing?.cropInfo(group.groupId) ?? null;
+
+  return (
+    <details className="group rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
+      <summary className="list-none cursor-pointer select-none">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-earth-100">
+              {group.label}
+              <span className="font-normal text-earth-400"> · {multi ? `${sorts.length} sorter` : sorts[0].varietyName}</span>
+            </p>
+            <p className="text-[11px] text-earth-400 mt-0.5">
+              Behov {fmtKg(demandKg)} kg
+              {rounds > 0 && <> · {rounds} {rounds === 1 ? "såning" : "såninger"}</>}
+              {missingKg > 0.05 && <span style={{ color: "#fbbf24" }}> · {fmtKg(missingKg)} kg mangler</span>}
+            </p>
+            {foot.areaM2 > 0 && (
+              <p className="text-[11px] text-earth-300 mt-0.5">
+                Fylder højst {Math.round(foot.areaM2)} m² ({foot.beds} {foot.beds === 1 ? "bed" : "bede"}) på én gang
+                <span className="text-earth-500"> · {weekLabel(foot.week)} ({monthName(year, foot.week)})</span>
+              </p>
+            )}
+          </div>
+          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: st.bg, color: st.fg }}>
+            {coveragePct >= 95 ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
+            {coveragePct} %
+          </span>
+        </div>
+        <p className="text-[11px] text-earth-500 mt-1.5">
+          <span className="group-open:hidden">Vis detaljer ›</span><span className="hidden group-open:inline">Skjul detaljer ‹</span>
+        </p>
+      </summary>
+
+      <div className="space-y-3 mt-3">
+        {editing && info && (
+          <div className="rounded-xl p-3 space-y-2.5" style={{ background: "var(--surface-raised)" }}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                {multi ? "Behov for hele afgrøden" : "Behov"}
+                <NumField value={Math.round(info.kg * 10) / 10} onCommit={n => editing.onCropKg(group.groupId, n)} width={72} ariaLabel={`Kg-behov for hele afgrøden ${group.label}`} />
+                kg
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                Prioritet
+                <select className="input py-1 px-1.5 text-xs" value={info.level} onChange={e => editing.onLevel(group.groupId, e.target.value as Level)}>
+                  {LEVELS.map(l => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+                </select>
+              </label>
+            </div>
+            {multi && <p className="text-[10px] text-earth-500">Ændrer du kg for hele afgrøden, skaleres alle sorter med, og deres indbyrdes fordeling bevares.</p>}
+            <button type="button" onClick={() => editing.onRemoveCrop(group.groupId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
+              Fjern hele afgrøden
+            </button>
+          </div>
+        )}
+
+        <MonthBars weekly={mergeWeekly(sorts)} year={year} />
+        <p className="text-[9px] text-earth-600 -mt-1.5">Grå = behov · grøn = forventet høst{surplus >= 1 ? ` · ca. ${fmtKg(surplus)} kg overskud` : ""}</p>
+
+        {multi ? (
+          <div className="space-y-2">
+            {sorts.map(c => {
+              const ed = editing?.info(c.demandId) ?? null;
+              const miss = c.shortfalls.reduce((n, x) => n + x.kg, 0);
+              const pct = demandKg > 0 ? Math.round((c.demandKg / demandKg) * 100) : 0;
+              return (
+                <details key={c.demandId} className="group/sort rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.03)" }}>
+                  <summary className="list-none cursor-pointer select-none flex items-center justify-between gap-2">
+                    <span className="text-[12px] text-earth-100 min-w-0 truncate">{c.varietyName}</span>
+                    <span className="text-[11px] text-earth-400 flex-shrink-0">
+                      {fmtKg(c.demandKg)} kg · {pct} %
+                      {miss > 0.05 && <span style={{ color: "#fbbf24" }}> · {fmtKg(miss)} mangler</span>}
+                      <span className="text-earth-600 ml-1 group-open/sort:hidden">›</span><span className="text-earth-600 ml-1 hidden group-open/sort:inline">‹</span>
+                    </span>
+                  </summary>
+                  <div className="space-y-2 mt-2">
+                    {editing && ed && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                          Behov for sorten
+                          <NumField value={Math.round(ed.kg * 10) / 10} onCommit={n => editing.onKg(c.demandId, n)} width={72} ariaLabel={`Kg-behov for ${c.label} ${c.varietyName}`} />
+                          kg
+                        </label>
+                        <button type="button" onClick={() => editing.onRemoveSort(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
+                          Fjern denne sort (kg'en fordeles på de andre)
+                        </button>
+                      </div>
+                    )}
+                    <SortBody c={c} year={year} editing={editing} />
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        ) : (
+          <SortBody c={sorts[0]} year={year} editing={editing} />
+        )}
+      </div>
+    </details>
+  );
+}
+
 export default function PlanReview({ plan, year, editing }: { plan: PlanResult; year: number; editing?: ReviewEditing }) {
   const pct = plan.totalDemandKg > 0 ? Math.round((plan.totalSuppliedKg / plan.totalDemandKg) * 100) : 100;
   const gaps = plan.crops.filter(c => c.shortfalls.length > 0);
+  const groups = groupCrops(plan.crops);
 
   return (
     <div className="space-y-3">
@@ -192,130 +400,7 @@ export default function PlanReview({ plan, year, editing }: { plan: PlanResult; 
       )}
 
       <div className="space-y-3">
-        {plan.crops.map(c => {
-          const st = coverageStyle(c.coveragePct);
-          return (
-            <details key={c.demandId} className="group rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <summary className="list-none cursor-pointer select-none">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-earth-100">{c.label} <span className="font-normal text-earth-400">· {c.varietyName}</span></p>
-                    <p className="text-[11px] text-earth-400 mt-0.5">
-                      Behov {fmtKg(c.demandKg)} kg
-                      {c.batches.length > 0 && <> · {groupRounds(c.batches).length} {groupRounds(c.batches).length === 1 ? "såning" : "såninger"}</>}
-                      {c.shortfalls.length > 0 && <span style={{ color: "#fbbf24" }}> · {fmtKg(c.shortfalls.reduce((n, x) => n + x.kg, 0))} kg mangler</span>}
-                    </p>
-                  </div>
-                  <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: st.bg, color: st.fg }}>
-                    {c.coveragePct >= 95 ? <CheckCircle2 size={10} /> : <AlertTriangle size={10} />}
-                    {c.coveragePct} %
-                  </span>
-                </div>
-                <p className="text-[11px] text-earth-500 mt-1.5">
-                  <span className="group-open:hidden">Vis detaljer ›</span><span className="hidden group-open:inline">Skjul detaljer ‹</span>
-                </p>
-              </summary>
-
-              <div className="space-y-3 mt-3">
-              {editing && (() => {
-                const ed = editing.info(c.demandId);
-                if (!ed) return null;
-                return (
-                  <div className="rounded-xl p-3 space-y-2.5" style={{ background: "var(--surface-raised)" }}>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
-                        Behov
-                        <NumField value={Math.round(ed.kg * 10) / 10} onCommit={n => editing.onKg(c.demandId, n)} width={72} ariaLabel={`Kg-behov for ${c.label} ${c.varietyName}`} />
-                        kg
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
-                        Prioritet{ed.sorts > 1 ? " (hele afgrøden)" : ""}
-                        <select className="input py-1 px-1.5 text-xs" value={ed.level} onChange={e => editing.onLevel(c.demandId, e.target.value as Level)}>
-                          {LEVELS.map(l => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="flex flex-wrap gap-3">
-                      {ed.sorts > 1 && (
-                        <button type="button" onClick={() => editing.onRemoveSort(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
-                          Fjern denne sort (kg'en fordeles på de andre)
-                        </button>
-                      )}
-                      <button type="button" onClick={() => editing.onRemoveCrop(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
-                        Fjern hele afgrøden
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
-              <p className="text-[11px] text-earth-500">
-                {c.batches.length > 0 && <>{Math.round(c.areaM2)} m² · {c.plants} planter</>}
-                {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
-              </p>
-              <MonthBars crop={c} year={year} />
-              <p className="text-[9px] text-earth-600 -mt-1.5">Grå = behov · grøn = forventet høst</p>
-
-              {c.batches.length > 0 && (
-                <div className="space-y-1">
-                  {groupRounds(c.batches).map(g => {
-                    const ovKey = `${c.demandId}:${g.plantWeek}`;
-                    const edited = editing?.plantEdits[ovKey] !== undefined;
-                    return (
-                    <div key={g.key} className="flex items-start gap-2">
-                    <details className="group flex-1 min-w-0">
-                      <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
-                        <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
-                        {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
-                        {": "}{g.plants} {c.profile.method === "direkte" ? "stk." : "planter"}
-                        {" → høst "}{weekLabel(g.harvestFromWeek)}–{g.harvestToWeek}
-                        <span className="text-earth-600 group-open:hidden"> · vis bede</span>
-                      </summary>
-                      <div className="pl-3 mt-0.5 space-y-0.5">
-                        {g.batches.map(b => (
-                          <p key={b.id} className="text-[10px] text-earth-500">
-                            {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.
-                          </p>
-                        ))}
-                      </div>
-                    </details>
-                    {editing && (
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <button type="button" aria-label="Én plante mindre" disabled={g.plants <= 1}
-                          onClick={() => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, g.plants - 1))}
-                          className="w-6 h-6 rounded-md flex items-center justify-center disabled:opacity-30" style={{ background: "var(--surface-raised)" }}><Minus size={11} /></button>
-                        <NumField value={g.plants} min={1} width={48} ariaLabel={`Antal planter ${c.label} uge ${g.plantWeek}`} onCommit={n => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, Math.round(n)))} />
-                        <button type="button" aria-label="Én plante mere"
-                          onClick={() => editing.onPlants(c.demandId, g.plantWeek, g.plants + 1)}
-                          className="w-6 h-6 rounded-md flex items-center justify-center" style={{ background: "var(--surface-raised)" }}><Plus size={11} /></button>
-                        {edited && (
-                          <button type="button" onClick={() => editing.onPlants(c.demandId, g.plantWeek, null)} className="text-[10px] underline ml-1" style={{ color: "var(--text-muted)" }} title="Lad planen vælge antallet igen">gendan</button>
-                        )}
-                      </div>
-                    )}
-                    </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {c.shortfalls.map((s, i) => (
-                <p key={i} className="text-[11px] leading-snug" style={{ color: s.reason === "plads" ? "#fbbf24" : "#f87171" }}>
-                  {fmtKg(s.kg)} kg mangler i {weekLabel(s.fromWeek)}–{s.toWeek} ({monthName(year, s.fromWeek)}{monthName(year, s.fromWeek) !== monthName(year, s.toWeek) ? `–${monthName(year, s.toWeek)}` : ""}).{" "}
-                  <span className="text-earth-400">{reasonText(s, year)}</span>
-                </p>
-              ))}
-
-              <p className="text-[10px] text-earth-600">
-                {c.profile.yieldKgPerM2.toLocaleString("da-DK", { maximumFractionDigits: 1 })} kg/m² (
-                {c.profile.sources.yield === "database" ? "fra databasen" : c.profile.sources.yield === "familiegennemsnit" ? "familiegennemsnit" : "standardværdi"}),
-                {" "}ca. {c.expectedKgPerPlant.toLocaleString("da-DK", { maximumFractionDigits: 2 })} kg pr. plante,
-                {" "}{c.profile.startWeeks} uger til høst ({c.profile.sources.timing === "database" ? "fra databasen" : "standardværdi"})
-                {c.profile.generic && " · ingen kendt dyrkningsprofil, generiske tal brugt"}
-              </p>
-              </div>
-            </details>
-          );
-        })}
+        {groups.map(g => <CropCard key={g.groupId} group={g} year={year} editing={editing} />)}
       </div>
 
       {gaps.length === 0 && (

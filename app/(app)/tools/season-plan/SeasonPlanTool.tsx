@@ -310,11 +310,29 @@ export default function SeasonPlanTool({
         return setSortKg(r, idx, kg, total => spreadKgOverSeason(total, v, resolveProfile(r.label, v), year));
       }));
     },
-    onLevel: (demandId, level) => {
-      const loc = locate(demandId);
-      if (!loc) return;
+    cropInfo: (groupId) => {
+      const row = demand.find(r => r.id === groupId);
+      return row ? { kg: totalOf(row), level: row.level ?? "mellem", sorts: row.picks.length } : null;
+    },
+    onCropKg: (groupId, kg) => {
+      const row = demand.find(r => r.id === groupId);
+      if (!row || !Number.isFinite(kg) || kg < 0) return;
       beforeEdit();
-      setLevel(loc.row.id, level);
+      setDemand(d => d.map(r => {
+        if (r.id !== groupId) return r;
+        const cur = totalOf(r);
+        if (cur > 0 && kg > 0) {
+          const f = kg / cur;
+          return { ...r, weeklyKg: Object.fromEntries(Object.entries(r.weeklyKg).map(([w, x]) => [w, x * f])) };
+        }
+        const v = firstVariety(r);
+        return { ...r, weeklyKg: spreadKgOverSeason(kg, v, resolveProfile(r.label, v), year) };
+      }));
+    },
+    onLevel: (groupId, level) => {
+      if (!demand.some(r => r.id === groupId)) return;
+      beforeEdit();
+      setLevel(groupId, level);
     },
     onRemoveSort: (demandId) => {
       const loc = locate(demandId);
@@ -322,11 +340,10 @@ export default function SeasonPlanTool({
       beforeEdit();
       if (loc.row.picks.length > 1) removePick(loc.row, loc.idx); else removeRow(loc.row.id);
     },
-    onRemoveCrop: (demandId) => {
-      const loc = locate(demandId);
-      if (!loc) return;
+    onRemoveCrop: (groupId) => {
+      if (!demand.some(r => r.id === groupId)) return;
       beforeEdit();
-      removeRow(loc.row.id);
+      removeRow(groupId);
     },
     onUndo: undoEdit,
   };

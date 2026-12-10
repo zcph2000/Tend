@@ -21,6 +21,8 @@ export type PlanDemand = {
   overrides?: { yieldKgPerM2?: number; startWeeks?: number };
   /** Prioritetsniveau (0 = høj, 1 = mellem, 2 = lav). Afgrøder på samme niveau deler pladsen ligeligt, hvis den ikke rækker. */
   tier?: number;
+  /** Id på behovsrækken (afgrøden), når den er delt på flere sorter — bruges til at samle sorterne i visningen */
+  groupId?: string;
 };
 
 /** En periode hvor en del af et bed allerede er optaget (fx af en eksisterende plantning) */
@@ -52,6 +54,8 @@ export type Batch = {
   harvestToWeek: number;
   expectedKg: number;
   warmBed: boolean;
+  /** Bedareal partiet optager (zonelængde × bedets bredde) */
+  areaM2: number;
 };
 
 export type ShortfallReason =
@@ -78,6 +82,8 @@ export type Shortfall = {
 
 export type CropPlan = {
   demandId: string;
+  /** Afgrødens række i behovslisten (fælles for alle dens sorter) */
+  groupId: string;
   label: string;
   /** Sorten der er planlagt (en afgrøde kan være delt på flere sorter) */
   varietyName: string;
@@ -95,6 +101,20 @@ export type CropPlan = {
   /** Forventet kg pr. plante (efter sikkerhedsfaktor) — så urealistiske tal er til at få øje på */
   expectedKgPerPlant: number;
 };
+
+/** Hvor meget bedplads en afgrøde (alle dens sorter) optager på én gang, og hvornår det er mest */
+export function peakFootprint(batches: Batch[]): { areaM2: number; beds: number; week: number } {
+  let best = { areaM2: 0, beds: 0, week: 0 };
+  for (let w = -10; w <= 60; w++) {
+    let area = 0;
+    const beds = new Set<string>();
+    for (const b of batches) {
+      if (b.plantWeek <= w && w <= b.harvestToWeek + CLEAR_WEEKS) { area += b.areaM2; beds.add(b.bedId); }
+    }
+    if (area > best.areaM2) best = { areaM2: area, beds: beds.size, week: w };
+  }
+  return { areaM2: Math.round(best.areaM2 * 10) / 10, beds: best.beds, week: best.week };
+}
 
 export type PlanResult = {
   crops: CropPlan[];
@@ -385,6 +405,7 @@ export function planSeason(
                 harvestFromWeek: harvestFrom, harvestToWeek: harvestTo,
                 expectedKg: r1(expectedKg),
                 warmBed: bed.warm,
+                areaM2: r1(useM * bed.widthM),
               });
               const perWeek = expectedKg / effSpan;
               for (let k = harvestFrom; k <= harvestTo; k++) {
@@ -461,6 +482,7 @@ export function planSeason(
 
     plans.set(row.id, {
       demandId: row.id,
+      groupId: row.groupId ?? row.id,
       label: row.label,
       varietyName: row.variety.name,
       priority: row.priority,

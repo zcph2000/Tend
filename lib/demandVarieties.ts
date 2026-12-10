@@ -147,6 +147,7 @@ export function expandDemand(rows: DemandRow[], varieties: VarietyOption[]): Pla
         priority: 0,
         tier: LEVEL_ORDER[row.level ?? "mellem"],
         overrides: p.overrides,
+        groupId: row.id,
       });
     });
   }
