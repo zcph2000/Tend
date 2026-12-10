@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { advancePlantingStatus } from "@/lib/plantingStatus";
 import { useRouter } from "next/navigation";
 
 const DATE_FIELD: Record<string, "sowed_at" | "transplanted_at"> = {
@@ -52,6 +53,8 @@ export default function CheckTaskButton({
       .from("farm_tasks")
       .update({ status: "done", done_at: new Date().toISOString() })
       .eq("id", taskId);
+    // Plantningens status følger med: sået -> spiret, udplantet/direkte sået -> plantet
+    if (bedPlantingId) await advancePlantingStatus(supabase, bedPlantingId, taskType);
     setLoading(false);
     // Opgavelisten filtrerer på status='pending', så et router.refresh() her
     // ville fjerne rækken fra siden med det samme og lukke opfølgningsspørgsmålet
@@ -63,12 +66,14 @@ export default function CheckTaskButton({
     else router.refresh();
   }
 
-  async function saveMinutes() {
+  async function saveMinutes(finishHarvest = false) {
     const value = Number(minutes);
     if (minutes && Number.isFinite(value) && value > 0) {
       await supabase.from("farm_tasks").update({ actual_minutes: value }).eq("id", taskId);
       setSavedNote(`${minutes} min registreret`);
     }
+    // En høstopgave dækker ofte flere ugers høst, så plantningen sættes kun til høstet, når brugeren siger, at høsten er slut
+    if (finishHarvest && bedPlantingId) await advancePlantingStatus(supabase, bedPlantingId, "høst", true);
     setMode("idle");
     router.refresh();
   }
@@ -175,9 +180,15 @@ export default function CheckTaskButton({
           onChange={(e) => setMinutes(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && saveMinutes()}
         />
-        <button type="button" onClick={saveMinutes} className="text-[10px] font-semibold" style={{ color: "#a3e635" }}>
+        <button type="button" onClick={() => saveMinutes()} className="text-[10px] font-semibold" style={{ color: "#a3e635" }}>
           Gem
         </button>
+        {taskType === "høst" && bedPlantingId && (
+          <button type="button" onClick={() => saveMinutes(true)} className="text-[10px] font-semibold" style={{ color: "#fbbf24" }}
+            title="Sætter plantningen til Høstet og frigør pladsen i bedet">
+            Gem · høsten er slut
+          </button>
+        )}
         <button type="button" onClick={skip} className="text-[10px] text-earth-500">
           Spring over
         </button>

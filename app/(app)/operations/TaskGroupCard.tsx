@@ -1,5 +1,6 @@
 "use client";
 
+import { advancePlantingStatus } from "@/lib/plantingStatus";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, Sprout } from "lucide-react";
@@ -58,6 +59,9 @@ export default function TaskGroupCard({ group, urgent = false }: { group: TaskGr
     const ids = perItem.map(i => i.taskId as string);
     const { error: e1 } = await supabase.from("farm_tasks").update({ status: "done", done_at: new Date().toISOString() }).in("id", ids);
     if (e1) { setError(e1.message); setBusy(false); return; }
+    // Plantningernes status følger med (sået -> spiret, udplantet/direkte sået -> plantet)
+    await Promise.all(perItem.filter(i => i.bedPlantingId).map(i =>
+      advancePlantingStatus(supabase, i.bedPlantingId as string, group.taskType)));
     if (field && date) {
       const results = await Promise.all(perItem.filter(i => i.bedPlantingId).map(i =>
         supabase.from("bed_plantings").update({ [field]: date }).eq("id", i.bedPlantingId as string)));
