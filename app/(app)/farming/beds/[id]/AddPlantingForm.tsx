@@ -1,5 +1,6 @@
 "use client";
 
+import { METHOD_OPTIONS, type PlantingMethod } from "@/lib/plantingMethods";
 import { useState, useMemo, useEffect } from "react";
 import { Plus, ChevronUp, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -32,7 +33,7 @@ type VarietyOption = {
   } | null;
 };
 
-type Method = "direkte_sået" | "udplantet_eget" | "udplantet_købt";
+type Method = PlantingMethod;
 
 function addDays(dateStr: string, days: number): string {
   // Regn i UTC, så sommertid ikke flytter datoen en dag
@@ -217,6 +218,7 @@ export default function AddPlantingForm({
   const sowWeeks = plantAgeWeeks ? Number(plantAgeWeeks) : (selectedVariety?.weeks_to_transplant ?? 6);
   useEffect(() => {
     if (method === "direkte_sået" || sowTouched) return;
+    if (method === "udplantet_købt") { setSowDate(""); return; }   // købte planter sås ikke selv
     setSowDate(transplantDate && sowWeeks > 0 ? addDays(transplantDate, -sowWeeks * 7) : "");
   }, [method, transplantDate, sowWeeks, sowTouched]);
 
@@ -287,7 +289,9 @@ export default function AddPlantingForm({
       : new Date().getFullYear();
 
     const qty = quantityOverride ? Number(quantityOverride) : autoQuantity;
-    const seedsToBuy = qty ? Math.ceil(qty * 1.3) : null;
+    const boughtPlants = method === "udplantet_købt";
+    const seedsToBuy = qty ? (boughtPlants ? qty : Math.ceil(qty * 1.3)) : null;   // frø: 30 % ekstra; planter: præcis det antal, der skal plantes
+    const sowedAt = boughtPlants ? null : sowDate || null;
 
     const { data: newPlanting } = await supabase.from("bed_plantings").insert({
       bed_id: bedId,
@@ -296,7 +300,7 @@ export default function AddPlantingForm({
       crop_name: name,
       variety: varietyName || null,
       method,
-      sowed_at: sowDate || null,
+      sowed_at: sowedAt,
       transplanted_at: method === "direkte_sået" ? null : transplantDate || null,
       plant_age_weeks_at_transplant: method === "direkte_sået" ? null : plantAgeWeeks ? Number(plantAgeWeeks) : null,
       expected_harvest_at: expectedHarvest || null,
@@ -323,15 +327,16 @@ export default function AddPlantingForm({
         bedName,
         status: status as PlantingStatus,
         seedsToBuy,
-        sowDate: sowDate || null,
+        sowDate: sowedAt,
         transplantDate: method === "direkte_sået" ? null : transplantDate || null,
         harvestDate: expectedHarvest || null,
         directSow: method === "direkte_sået",
+        buyPlants: boughtPlants,
       });
       // Dyrkningstrin fra kataloget (knib toppen, bind op ...)
       taskRows.push(...await buildCareTaskRows(supabase, selectedVariety?.id, {
         farmId, bedPlantingId: newPlanting.id, label: varietyName ? `${name} · ${varietyName}` : name, suffix: bedName ? ` — ${bedName}` : "",
-        status, sowDate: sowDate || null, transplantDate: method === "direkte_sået" ? null : transplantDate || null,
+        status, sowDate: sowedAt, transplantDate: method === "direkte_sået" ? null : transplantDate || null,
       }));
       if (taskRows.length > 0) await supabase.from("farm_tasks").insert(taskRows);
     }
@@ -620,11 +625,7 @@ export default function AddPlantingForm({
       <div>
         <label className="label">Metode</label>
         <div className="flex flex-wrap gap-2 mt-1">
-          {([
-            { v: "direkte_sået",   l: "Direkte sået" },
-            { v: "udplantet_eget", l: "Udplantet — eget" },
-            { v: "udplantet_købt", l: "Udplantet — købt" },
-          ] as { v: Method; l: string }[]).map((m) => (
+          {METHOD_OPTIONS.map((m) => (
             <button key={m.v} type="button"
               onClick={() => { setMethod(m.v); updateHarvest(m.v); }}
               className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
@@ -647,16 +648,16 @@ export default function AddPlantingForm({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className={`grid gap-3 ${method === "udplantet_købt" ? "grid-cols-1" : "grid-cols-2"}`}>
+              {method !== "udplantet_købt" && <div>
                 <label className="label text-[11px]">Sæt til at spire</label>
                 <input type="date" className="input w-full mt-1 text-xs cursor-pointer" value={sowDate}
                   onClick={openPicker}
                   onChange={(e) => { setSowTouched(true); setSowDate(e.target.value); }} />
                 {sowDate && transplantDate && !sowTouched && <p className="text-[10px] text-earth-500 mt-0.5">Regnet ud: {sowWeeks} uger før udplantning</p>}
-              </div>
+              </div>}
               <div>
-                <label className="label text-[11px]">Udplantet *</label>
+                <label className="label text-[11px]">Udplantningsdato *</label>
                 <input type="date" className="input w-full mt-1 text-xs cursor-pointer" value={transplantDate}
                   onClick={openPicker}
                   onChange={(e) => { setTransplantDate(e.target.value); updateHarvest(method, sowDate, e.target.value); }} />

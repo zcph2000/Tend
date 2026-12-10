@@ -29,6 +29,8 @@ export type PlantingTaskInput = {
   /** Sæsonplanen laver ét samlet frøindkøb og én forspiring pr. dato, så pr.-plantning-opgaverne udelades */
   skipBuy?: boolean;
   skipIndoorSow?: boolean;
+  /** Købte planter: ingen såning, og indkøbet er planter (ikke frø) */
+  buyPlants?: boolean;
   /** Færdige tidsestimater (minutter) — sparer opslag, når mange plantninger oprettes på én gang */
   estimates?: { sow?: number | null; transplant?: number | null; harvest?: number | null };
 };
@@ -51,8 +53,9 @@ export async function buildPlantingTaskRows(
   const suffix = bedName ? ` — ${bedName}` : "";
   const todayStr = toISODate(new Date());
 
-  const includeBuy = status === "planlagt" && !!seedsToBuy && !input.skipBuy;
-  const includeSow = status === "planlagt" && !!sowDate && !(input.skipIndoorSow && !input.directSow);
+  const buyDeadline = input.buyPlants ? transplantDate : (sowDate ?? transplantDate);
+  const includeBuy = status === "planlagt" && !!seedsToBuy && !input.skipBuy && !!buyDeadline;
+  const includeSow = status === "planlagt" && !!sowDate && !input.buyPlants && !(input.skipIndoorSow && !input.directSow);
   const includeTransplant = (status === "planlagt" || status === "spiret") && !!transplantDate;
   const includeHarvest = status !== "høstet" && !!harvestDate;
 
@@ -60,17 +63,16 @@ export async function buildPlantingTaskRows(
     includeSow ? (input.estimates ? Promise.resolve(input.estimates.sow ?? null) : getEstimatedMinutes(supabase, farmId, "såning")) : Promise.resolve(null),
     includeTransplant ? (input.estimates ? Promise.resolve(input.estimates.transplant ?? null) : getEstimatedMinutes(supabase, farmId, "udplantning")) : Promise.resolve(null),
     includeHarvest ? (input.estimates ? Promise.resolve(input.estimates.harvest ?? null) : getEstimatedMinutes(supabase, farmId, "høst")) : Promise.resolve(null),
-    includeBuy ? getEstimatedSeedCost(supabase, farmId, input.varietyId) : Promise.resolve(null),
+    includeBuy && !input.buyPlants ? getEstimatedSeedCost(supabase, farmId, input.varietyId) : Promise.resolve(null),
   ]);
 
   const tasks: Record<string, unknown>[] = [];
 
   if (includeBuy) {
-    const deadline = sowDate ?? transplantDate!;
-    const dueEnd = addDays(deadline, -2);
+    const dueEnd = addDays(buyDeadline!, -2);
     tasks.push({
       farm_id: farmId,
-      title: `Køb ${seedsToBuy} frø — ${label}`,
+      title: input.buyPlants ? `Køb ${seedsToBuy} planter — ${label}` : `Køb ${seedsToBuy} frø — ${label}`,
       due_date: todayStr,
       due_date_end: dueEnd > todayStr ? dueEnd : todayStr,
       category: "økonomi",

@@ -1,5 +1,6 @@
 "use client";
 
+import { METHOD_OPTIONS } from "@/lib/plantingMethods";
 import { syncPlantingTasks } from "@/lib/plantingTaskSync";
 import { useState, useMemo, useEffect } from "react";
 import { ChevronUp } from "lucide-react";
@@ -39,11 +40,7 @@ function openPicker(e: React.MouseEvent<HTMLInputElement>) {
   try { (e.currentTarget as HTMLInputElement).showPicker?.(); } catch { /* ikke understøttet i ældre browsere */ }
 }
 
-const METHOD_OPTS: { v: Method; l: string }[] = [
-  { v: "direkte_sået", l: "Direkte sået" },
-  { v: "udplantet_eget", l: "Udplantet — eget" },
-  { v: "udplantet_købt", l: "Udplantet — købt" },
-];
+const METHOD_OPTS = METHOD_OPTIONS;
 
 export default function EditPlantingForm({
   planting,
@@ -123,9 +120,11 @@ export default function EditPlantingForm({
     e.preventDefault();
     setSaving(true);
     const direct = method === "direkte_sået";   // direkte såning har ingen udplantning
+    const bought = method === "udplantet_købt";   // købte planter sås ikke selv
+    const sowedAt = bought ? null : sowDate || null;
     const { error: updErr } = await supabase.from("bed_plantings").update({
       method,
-      sowed_at: sowDate || null,
+      sowed_at: sowedAt,
       transplanted_at: direct ? null : transplantDate || null,
       plant_age_weeks_at_transplant: direct ? null : plantAgeWeeks ? Number(plantAgeWeeks) : null,
       expected_harvest_at: expectedHarvest || null,
@@ -140,12 +139,12 @@ export default function EditPlantingForm({
     if (!updErr && planting.farm_id) {
       await syncPlantingTasks(supabase, {
         id: planting.id, farm_id: planting.farm_id, bed_id: planting.bed_id ?? null, crop_name: planting.crop_name, variety: planting.variety,
-        variety_id: planting.variety_id ?? null, method, status, sowed_at: sowDate || null, transplanted_at: direct ? null : transplantDate || null,
+        variety_id: planting.variety_id ?? null, method, status, sowed_at: sowedAt, transplanted_at: direct ? null : transplantDate || null,
         expected_harvest_at: expectedHarvest || null,
         expected_harvest_end_at: expectedHarvest === (planting.expected_harvest_at ?? "") ? planting.expected_harvest_end_at ?? null : null,
         plan_year: planting.plan_year ?? null,
       }, {
-        sow: (sowDate || null) !== (planting.sowed_at ?? null),
+        sow: sowedAt !== (planting.sowed_at ?? null),
         transplant: (direct ? null : transplantDate || null) !== (planting.transplanted_at ?? null),
         harvest: (expectedHarvest || null) !== (planting.expected_harvest_at ?? null),
       });
@@ -218,18 +217,18 @@ export default function EditPlantingForm({
       </div>
 
       {/* Datoer */}
-      <div className={`grid gap-3 ${method !== "direkte_sået" ? "grid-cols-2" : "grid-cols-1"}`}>
-        <div>
-          <label className="label text-[10px]">{method === "direkte_sået" ? "Sådato" : "Sået (valgfrit)"}</label>
+      <div className={`grid gap-3 ${method === "udplantet_eget" ? "grid-cols-2" : "grid-cols-1"}`}>
+        {method !== "udplantet_købt" && <div>
+          <label className="label text-[10px]">{method === "direkte_sået" ? "Sådato" : "Sæt til at spire"}</label>
           <input
             type="date" className="input w-full mt-0.5 text-xs cursor-pointer"
             onClick={openPicker}
             value={sowDate} onChange={e => setSowDate(e.target.value)}
           />
-        </div>
+        </div>}
         {method !== "direkte_sået" && (
           <div>
-            <label className="label text-[10px]">Udplantet</label>
+            <label className="label text-[10px]">Udplantningsdato</label>
             <input
               type="date" className="input w-full mt-0.5 text-xs cursor-pointer"
               onClick={openPicker}

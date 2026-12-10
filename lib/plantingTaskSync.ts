@@ -20,7 +20,7 @@ export type SyncPlanting = {
  * - opgaver, brugeren selv har flyttet i kalenderen, flyttes kun, hvis plantningens dato er ændret
  * - ikke-udførte opgaver, som ikke længere hører til (fx udplantning efter skift til direkte såning, eller en fjernet dato), slettes
  * - dyrkningstrin fra kataloget (knib toppen, bind op ...) følges efter på samme måde (opgaver med care_step_id)
- * Frøindkøb oprettes ikke her. Plantninger fra sæsonplanen får ikke en ekstra forspiringsopgave (den er samlet pr. dato).
+ * Frøindkøb oprettes ikke her (men en eksisterende indkøbsopgave skifter mellem "frø" og "planter", hvis metoden skifter). Plantninger fra sæsonplanen får ikke en ekstra forspiringsopgave (den er samlet pr. dato).
  */
 export async function syncPlantingTasks(
   supabase: SupabaseClient,
@@ -38,7 +38,7 @@ export async function syncPlantingTasks(
     farmId: p.farm_id, bedPlantingId: p.id, cropName: p.crop_name, varietyName: p.variety, varietyId: p.variety_id, bedName,
     status: p.status as PlantingStatus, seedsToBuy: null, sowDate: p.sowed_at, transplantDate: p.transplanted_at,
     harvestDate: p.expected_harvest_at, harvestEndDate: p.expected_harvest_end_at ?? null, directSow,
-    skipBuy: true, skipIndoorSow: p.plan_year != null,
+    skipBuy: true, skipIndoorSow: p.plan_year != null, buyPlants: p.method === "udplantet_købt",
   });
   const { data: existing } = await supabase.from("farm_tasks").select("id, task_type, status, due_date, due_date_end, title, care_step_id")
     .eq("bed_planting_id", p.id).is("series_id", null);
@@ -67,6 +67,19 @@ export async function syncPlantingTasks(
       const { error } = await supabase.from("farm_tasks").update(patch).eq("id", t.id);
       if (!error) moved++;
     }
+  }
+
+  // Skiftet mellem egne og købte planter: den ikke-udførte indkøbsopgave hedder enten "Køb N frø" eller "Køb N planter"
+  const boughtPlants = p.method === "udplantet_købt";
+  for (const t of have) {
+    if (t.task_type !== "indkøb" || t.status !== "pending") continue;
+    const m = /^Køb (\d+) (frø|planter) — (.*)$/.exec(t.title);
+    if (!m) continue;
+    const n = Number(m[1]);
+    let title: string | null = null;
+    if (boughtPlants && m[2] === "frø") title = `Køb ${Math.max(1, Math.round(n / 1.3))} planter — ${m[3]}`;
+    else if (!boughtPlants && m[2] === "planter") title = `Køb ${Math.ceil(n * 1.3)} frø — ${m[3]}`;
+    if (title && !(await supabase.from("farm_tasks").update({ title }).eq("id", t.id)).error) moved++;
   }
 
   // Dyrkningstrin: manglende oprettes, ikke-udførte flyttes, når udplantnings-/sådatoen er ændret

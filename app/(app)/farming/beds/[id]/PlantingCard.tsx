@@ -1,5 +1,6 @@
 "use client";
 
+import { methodLabel } from "@/lib/plantingMethods";
 import { useState, useMemo } from "react";
 import { Pencil, CalendarDays } from "lucide-react";
 import { estimateYieldKgPerPlant } from "@/lib/cropPlanning";
@@ -18,11 +19,6 @@ const FAMILY_COLORS: Record<string, string> = {
   "Kurvblomstfamilien": "rgba(16,185,129,0.12)",
 };
 
-const METHOD_LABEL: Record<string, string> = {
-  direkte_sået: "Direkte sået",
-  udplantet_eget: "Udplantet (eget forspiring)",
-  udplantet_købt: "Udplantet (købt plante)",
-};
 
 function fmt(date: string | null) {
   if (!date) return null;
@@ -127,12 +123,12 @@ export default function PlantingCard({
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-earth-500">
           {planting.sowed_at && (
             <span>
-              {planting.status === "planlagt" ? "Planl. såning" : "Sået"} {fmt(planting.sowed_at)}
+              {planting.status === "planlagt" ? "Skal sås" : "Sået"} {fmt(planting.sowed_at)}
             </span>
           )}
           {planting.transplanted_at && (
             <span>
-              {planting.status === "planlagt" ? "Planl. udplantning" : "Udplantet"} {fmt(planting.transplanted_at)}
+              {planting.status === "planlagt" ? "Skal udplantes" : "Udplantet"} {fmt(planting.transplanted_at)}
             </span>
           )}
           {planting.quantity_plants && <span>{planting.quantity_plants} planter</span>}
@@ -147,7 +143,7 @@ export default function PlantingCard({
         {details && (
           <div className="space-y-2 pt-1">
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-earth-500">
-              {planting.method && <span>{METHOD_LABEL[planting.method] ?? planting.method}</span>}
+              {planting.method && <span>{methodLabel(planting.method, planting.status)}</span>}
               {planting.plant_age_weeks_at_transplant && <span>{planting.plant_age_weeks_at_transplant} uger gammel ved udplantning</span>}
               {species && species !== planting.crop_name && <span>{species}</span>}
               {family && (
