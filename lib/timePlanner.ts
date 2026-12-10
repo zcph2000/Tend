@@ -62,6 +62,7 @@ export type ShortfallReason =
   | "fordeling"    // partierne passer ikke helt med månedens behov (høsten er jævn, behovet er det ikke)
   | "delt"         // pladsen er delt ligeligt med andre afgrøder på samme prioritetsniveau
   | "ingen-tunnel" // kræver polytunnel, men ingen findes
+  | "manuel"       // brugeren har selv sat antallet af planter for en såning, så der lægges ikke flere til
   | "ingen-data";  // mangler udbytte
 
 export type Shortfall = {
@@ -105,6 +106,8 @@ export type PlanResult = {
   peakUtilizationWeek: number;
   /** Forklaringer på hvor pladsen blev brugt, når noget ikke kunne dækkes */
   tradeoffs: string[];
+  /** Nøgler (`demandId:plantWeek`) fra opts.plantOverrides, som planen faktisk brugte — resten passer ikke længere */
+  appliedOverrides: string[];
 };
 
 // ─── Hjælpere ────────────────────────────────────────────────────────────────
@@ -220,7 +223,11 @@ export function seasonDemand(
 export function planSeason(
   demand: PlanDemand[],
   beds: PlanBed[],
-  opts: { nowWeek: number; year: number; /** Andel (0–1) af behovet pr. række, som planen højst må dække — bruges til at dele pladsen */ caps?: Record<string, number> }
+  opts: {
+    nowWeek: number; year: number;
+    /** Andel (0–1) af behovet pr. række, som planen højst må dække — bruges til at dele pladsen */ caps?: Record<string, number>;
+    /** Fast antal planter for en bestemt såning: nøgle `demandId:plantWeek`. Uden en nøgle bestemmer planen selv. */ plantOverrides?: Record<string, number>;
+  }
 ): PlanResult {
   // Arbejdskopi af bedene, så kaldets egne data ikke ændres
   const work: PlanBed[] = beds.map(b => ({ ...b, busy: b.busy.map(x => ({ ...x })) }));
@@ -233,6 +240,7 @@ export function planSeason(
   });
 
   const plans = new Map<string, CropPlan>();
+  const usedOverrides = new Set<string>();
   let batchSeq = 0;
 
   for (const row of ordered) {
@@ -266,21 +274,22 @@ export function planSeason(
       const attempted = new Set<number>();
 
       for (let guard = 0; guard < 80; guard++) {
-        const h = demandWeeks.find(w => unmet[w] > EPS && !attempted.has(w));
+        const h: number | undefined = demandWeeks.find(w => unmet[w] > EPS && !attempted.has(w));
         if (h === undefined) break;
         attempted.add(h);
+        let manualHit = false;   // en såning med brugerens eget antal blev lagt for denne uge
 
         let failure: { reason: ShortfallReason; detailWeek?: number } | null = null;
         const spaceCtxs: Ctx[] = [];
 
         for (const ctx of contexts) {
-          if (unmet[h] <= EPS) break;
+          if (unmet[h] <= EPS || manualHit) break;
           const bedsForCtx = work.filter(b => (ctx === "tunnel" ? b.warm : !b.warm) && b.lengthM > 0);
           if (bedsForCtx.length === 0) continue;
 
           // Hvilken uge skal der plantes for at høsten starter i uge h?
-          const hi = h - profile.startWeeks;
-          const lo = hi - (profile.spanWeeks - 1);
+          const hi: number = h - profile.startWeeks;
+          const lo: number = hi - (profile.spanWeeks - 1);
           const windows = windowsFor(profile, ctx);
           const minPlant = opts.nowWeek + profile.sowLeadWeeks;
           let plantWeek: number | null = null;
@@ -300,7 +309,7 @@ export function planSeason(
             continue;
           }
 
-          const harvestFrom = plantWeek + profile.startWeeks;
+          const harvestFrom: number = plantWeek + profile.startWeeks;
           const end = seasonEnd(ctx);
           const harvestTo = Math.min(plantWeek + profile.startWeeks + profile.spanWeeks - 1, end);
           if (harvestTo < harvestFrom) { failure = { reason: "sent", detailWeek: end }; continue; }
@@ -315,32 +324,54 @@ export function planSeason(
           for (let k = harvestFrom; k <= harvestTo; k++) unmetWeeks.push(Math.max(0, unmet[k] ?? 0));
           unmetWeeks.sort((a, b) => b - a);
           const weeklyTarget = unmetWeeks[Math.max(0, Math.ceil(MIN_USE_SHARE * unmetWeeks.length) - 1)] ?? 0;
-          let targetKg = weeklyTarget * effSpan;
-          // Loft: samlet forventet høst må ikke løbe langt fra behovet, uanset hvor ujævnt det ligger
-          const producedSoFar = batches.reduce((a, b) => a + b.expectedKg, 0);
-          targetKg = Math.min(targetKg, surplusFactor * totalDemandKg - producedSoFar);
-          if (targetKg <= EPS * effSpan) {
-            failure = failure ?? { reason: capShare < 1 ? "delt" : "fordeling" };
-            continue;
-          }
           const yieldPerPlant = yieldPerPlantFull * spanFactor;
+          // Brugerens eget antal planter for denne såning (kun første gang netop denne såning dukker op)
+          const ovKey = `${row.id}:${plantWeek}`;
+          const ovRaw = opts.plantOverrides?.[ovKey];
+          const fixedN = ovRaw !== undefined && Number.isFinite(ovRaw) && ovRaw >= 1 && !usedOverrides.has(ovKey) ? Math.floor(ovRaw) : null;
+          if (fixedN !== null) { usedOverrides.add(ovKey); manualHit = true; }
+          let remainingPlants = fixedN ?? 0;
+          let targetKg = weeklyTarget * effSpan;
+          if (fixedN !== null) {
+            targetKg = fixedN * yieldPerPlant * SAFETY;
+          } else {
+            // Loft: samlet forventet høst må ikke løbe langt fra behovet, uanset hvor ujævnt det ligger
+            const producedSoFar = batches.reduce((a, b) => a + b.expectedKg, 0);
+            targetKg = Math.min(targetKg, surplusFactor * totalDemandKg - producedSoFar);
+            if (targetKg <= EPS * effSpan) {
+              failure = failure ?? { reason: capShare < 1 ? "delt" : "fordeling" };
+              continue;
+            }
+          }
           const occFrom = plantWeek;
           const occTo = harvestTo + CLEAR_WEEKS;
 
           let placedAny = false;
+          const done = () => fixedN !== null ? remainingPlants <= 0 : targetKg <= EPS * effSpan;
           for (const bed of bedsForCtx) {
-            if (targetKg <= EPS * effSpan) break;
+            if (done()) break;
             const intervals = freeIntervals(bed, occFrom, occTo).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
             for (const [s, e] of intervals) {
-              if (targetKg <= EPS * effSpan) break;
+              if (done()) break;
               const avail = e - s;
               if (avail < MIN_ZONE_M) continue;
-              const need = requiredZoneLengthM(targetKg / SAFETY, yieldPerPlant, bed.widthM, rowSp, plantSp);
-              if (need <= 0) continue;
-              const useM = Math.floor(Math.min(need, avail) * 10) / 10;
-              if (useM < MIN_ZONE_M) continue;
-              const plants = calcLayout(bed.widthM, { zoneLengthM: useM, rowSpacingCm: rowSp, plantSpacingCm: plantSp }).total;
-              if (plants <= 0) continue;
+              let useM: number, plants: number;
+              if (fixedN !== null) {
+                // Fast antal: fyld rækkerne, til antallet er placeret (kan være et ulige tal, fx 5 i to rækker)
+                const rowsN = Math.max(1, Math.floor((bed.widthM * 100) / rowSp));
+                const fits = rowsN * Math.floor((avail * 100) / plantSp + 1e-9);
+                if (fits <= 0) continue;
+                plants = Math.min(remainingPlants, fits);
+                const perRow = Math.ceil(plants / rowsN);
+                useM = Math.min(Math.ceil(perRow * (plantSp / 100) * 10) / 10, Math.floor(avail * 10) / 10);
+              } else {
+                const need = requiredZoneLengthM(targetKg / SAFETY, yieldPerPlant, bed.widthM, rowSp, plantSp);
+                if (need <= 0) continue;
+                useM = Math.floor(Math.min(need, avail) * 10) / 10;
+                if (useM < MIN_ZONE_M) continue;
+                plants = calcLayout(bed.widthM, { zoneLengthM: useM, rowSpacingCm: rowSp, plantSpacingCm: plantSp }).total;
+                if (plants <= 0) continue;
+              }
               const expectedKg = plants * yieldPerPlant * SAFETY;
 
               bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: s, endM: r1(s + useM) });
@@ -361,11 +392,20 @@ export function planSeason(
                 if (unmet[k] !== undefined) unmet[k] = Math.max(0, unmet[k] - perWeek);
               }
               targetKg -= expectedKg;
+              remainingPlants -= plants;
               placedAny = true;
             }
           }
           // Kun pladsmangel hvis det ønskede parti reelt ikke kunne placeres — ikke hvis det blot dækker ujævnt
-          if (targetKg > Math.max(EPS * effSpan, 0.1 * weeklyTarget * effSpan)) spaceCtxs.push(ctx);
+          if (fixedN !== null ? remainingPlants > 0 : targetKg > Math.max(EPS * effSpan, 0.1 * weeklyTarget * effSpan)) spaceCtxs.push(ctx);
+          // En såning med brugerens eget antal står, som den er: ugerne den høster i fyldes ikke op med nye såninger,
+          // så en lavere plantetal viser sig som et hul i stedet for at blive skjult af en ekstra såning
+          if (fixedN !== null) {
+            for (let k = harvestFrom; k <= harvestTo; k++) {
+              attempted.add(k);
+              if ((unmet[k] ?? 0) > EPS && k !== h) weekReason[k] = { reason: "manuel" };
+            }
+          }
           void placedAny;
         }
 
@@ -373,7 +413,7 @@ export function planSeason(
           // Plads vejer tungest: kunne afgrøden nå at vokse, men bedene var fyldt, er det pladsen der mangler
           if (spaceCtxs.length > 0) {
             weekReason[h] = { reason: "plads", spaceIn: spaceCtxs.length > 1 ? "begge" : spaceCtxs[0] };
-          } else weekReason[h] = failure ?? { reason: "fordeling" };
+          } else weekReason[h] = manualHit ? { reason: "manuel" } : failure ?? { reason: "fordeling" };
         }
       }
     }
@@ -461,6 +501,7 @@ export function planSeason(
     peakUtilization: peak,
     peakUtilizationWeek: peakWeek,
     tradeoffs: explainSpaceTradeoffs(crops, work, new Map(ordered.map((d, i) => [d.id, i]))),
+    appliedOverrides: [...usedOverrides],
   };
 }
 
@@ -478,7 +519,7 @@ const SPACE_TOLERANCE = 0.05;
 export function planSeasonFair(
   demand: PlanDemand[],
   beds: PlanBed[],
-  opts: { nowWeek: number; year: number }
+  opts: { nowWeek: number; year: number; plantOverrides?: Record<string, number> }
 ): PlanResult {
   const groupKey = (d: PlanDemand) => `${resolveProfile(d.label, d.variety).warm ? 0 : 1}:${d.tier ?? 1}`;
   const keys = [...new Set(demand.map(groupKey))].sort();

@@ -1,9 +1,47 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Minus, Plus, Undo2 } from "lucide-react";
+import { LEVELS, type Level } from "@/lib/demandVarieties";
 import { DA_MONTHS, fmtDate } from "@/lib/cropPlanning";
 import { weekLabel, weekMonth, weekStartDate } from "@/lib/cropTiming";
 import type { CropPlan, PlanResult, Shortfall } from "@/lib/timePlanner";
+
+/** Hvad planvisningen må rette: oplysninger og handlinger kommer fra sæsonplanlæggeren, som ejer behovslisten */
+export type ReviewEditing = {
+  /** Sortens kg-behov, niveau og antal sorter i afgrøden — null, hvis rækken ikke findes længere */
+  info: (demandId: string) => { kg: number; level: Level; sorts: number } | null;
+  plantEdits: Record<string, number>;
+  onPlants: (demandId: string, plantWeek: number, n: number | null) => void;
+  onKg: (demandId: string, kg: number) => void;
+  onLevel: (demandId: string, level: Level) => void;
+  onRemoveSort: (demandId: string) => void;
+  onRemoveCrop: (demandId: string) => void;
+  onUndo: () => void;
+  canUndo: boolean;
+  /** Dækning (%) før den seneste rettelse */
+  prevPct: number | null;
+  /** Rettelser, der ikke passede længere og blev droppet */
+  droppedNote: string | null;
+};
+
+const LEVEL_LABEL: Record<Level, string> = { høj: "Høj", mellem: "Mellem", lav: "Lav" };
+
+/** Tal, der rettes ved at skrive og trykke Enter eller forlade feltet (så planen ikke regnes om for hvert tryk) */
+function NumField({ value, onCommit, min = 0, width = 64, ariaLabel }: { value: number; onCommit: (n: number) => void; min?: number; width?: number; ariaLabel: string }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  function commit() {
+    const n = Number(text.replace(",", "."));
+    if (Number.isFinite(n) && n >= min && n !== value) onCommit(n);
+    else setText(String(value));
+  }
+  return (
+    <input type="text" inputMode="decimal" aria-label={ariaLabel} className="input py-1 px-1.5 text-xs text-right" style={{ width }}
+      value={text} onChange={e => setText(e.target.value)} onBlur={commit}
+      onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+  );
+}
 
 const MONTH_ROW = [3, 4, 5, 6, 7, 8, 9, 10, 11];
 const SHORT_MONTH = ["", "jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -48,6 +86,8 @@ function reasonText(s: Shortfall, year: number): string {
       return "Høsten fra de partier, der passer, rækker ikke helt til den jævne fordeling i den periode (små huller kan købes ind).";
     case "delt":
       return "Pladsen er delt ligeligt med andre afgrøder på samme prioritet. Sæt denne højere, hvis den skal dækkes først.";
+    case "manuel":
+      return "Du har selv sat antallet af planter for en såning, så der lægges ikke flere til.";
     case "ingen-tunnel":
       return "Kræver polytunnel, men der er ingen bede oprettet som polytunnel.";
     case "ingen-data":
@@ -92,7 +132,7 @@ function MonthBars({ crop, year }: { crop: CropPlan; year: number }) {
   );
 }
 
-export default function PlanReview({ plan, year }: { plan: PlanResult; year: number }) {
+export default function PlanReview({ plan, year, editing }: { plan: PlanResult; year: number; editing?: ReviewEditing }) {
   const pct = plan.totalDemandKg > 0 ? Math.round((plan.totalSuppliedKg / plan.totalDemandKg) * 100) : 100;
   const gaps = plan.crops.filter(c => c.shortfalls.length > 0);
 
@@ -104,6 +144,24 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
           Dækker {fmtKg(plan.totalSuppliedKg)} af {fmtKg(plan.totalDemandKg)} kg ({pct} %) med {plan.crops.reduce((s, c) => s + c.batches.length, 0)} partier
           fordelt over sæsonen.
         </p>
+        {editing && editing.prevPct !== null && editing.prevPct !== pct && (
+          <p className="text-[12px]" style={{ color: pct > editing.prevPct ? "#a3e635" : "#fbbf24" }}>
+            {pct > editing.prevPct ? "▲" : "▼"} {pct} % mod {editing.prevPct} % før din seneste rettelse
+          </p>
+        )}
+        {editing && (editing.canUndo || Object.keys(editing.plantEdits).length > 0) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {editing.canUndo && (
+              <button type="button" onClick={editing.onUndo} className="flex items-center gap-1 text-[11px] underline" style={{ color: "var(--text-muted)" }}>
+                <Undo2 size={11} /> Fortryd seneste rettelse
+              </button>
+            )}
+            {Object.keys(editing.plantEdits).length > 0 && (
+              <span className="text-[11px] text-earth-500">{Object.keys(editing.plantEdits).length} {Object.keys(editing.plantEdits).length === 1 ? "såning er" : "såninger er"} rettet af dig</span>
+            )}
+          </div>
+        )}
+        {editing?.droppedNote && <p className="text-[11px]" style={{ color: "#fbbf24" }}>{editing.droppedNote}</p>}
         <details className="group">
           <summary className="list-none cursor-pointer text-[11px] text-earth-400 hover:text-earth-200 select-none">
             <span className="group-open:hidden">Om beregningen ›</span><span className="hidden group-open:inline">Skjul ‹</span>
@@ -159,6 +217,37 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
               </summary>
 
               <div className="space-y-3 mt-3">
+              {editing && (() => {
+                const ed = editing.info(c.demandId);
+                if (!ed) return null;
+                return (
+                  <div className="rounded-xl p-3 space-y-2.5" style={{ background: "var(--surface-raised)" }}>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                        Behov
+                        <NumField value={Math.round(ed.kg * 10) / 10} onCommit={n => editing.onKg(c.demandId, n)} width={72} ariaLabel={`Kg-behov for ${c.label} ${c.varietyName}`} />
+                        kg
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                        Prioritet{ed.sorts > 1 ? " (hele afgrøden)" : ""}
+                        <select className="input py-1 px-1.5 text-xs" value={ed.level} onChange={e => editing.onLevel(c.demandId, e.target.value as Level)}>
+                          {LEVELS.map(l => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {ed.sorts > 1 && (
+                        <button type="button" onClick={() => editing.onRemoveSort(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
+                          Fjern denne sort (kg'en fordeles på de andre)
+                        </button>
+                      )}
+                      <button type="button" onClick={() => editing.onRemoveCrop(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
+                        Fjern hele afgrøden
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
               <p className="text-[11px] text-earth-500">
                 {c.batches.length > 0 && <>{Math.round(c.areaM2)} m² · {c.plants} planter</>}
                 {c.surplusKg >= 1 && <> · ca. {fmtKg(c.surplusKg)} kg overskud</>}
@@ -168,8 +257,12 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
 
               {c.batches.length > 0 && (
                 <div className="space-y-1">
-                  {groupRounds(c.batches).map(g => (
-                    <details key={g.key} className="group">
+                  {groupRounds(c.batches).map(g => {
+                    const ovKey = `${c.demandId}:${g.plantWeek}`;
+                    const edited = editing?.plantEdits[ovKey] !== undefined;
+                    return (
+                    <div key={g.key} className="flex items-start gap-2">
+                    <details className="group flex-1 min-w-0">
                       <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
                         <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
                         {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
@@ -185,7 +278,23 @@ export default function PlanReview({ plan, year }: { plan: PlanResult; year: num
                         ))}
                       </div>
                     </details>
-                  ))}
+                    {editing && (
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button type="button" aria-label="Én plante mindre" disabled={g.plants <= 1}
+                          onClick={() => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, g.plants - 1))}
+                          className="w-6 h-6 rounded-md flex items-center justify-center disabled:opacity-30" style={{ background: "var(--surface-raised)" }}><Minus size={11} /></button>
+                        <NumField value={g.plants} min={1} width={48} ariaLabel={`Antal planter ${c.label} uge ${g.plantWeek}`} onCommit={n => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, Math.round(n)))} />
+                        <button type="button" aria-label="Én plante mere"
+                          onClick={() => editing.onPlants(c.demandId, g.plantWeek, g.plants + 1)}
+                          className="w-6 h-6 rounded-md flex items-center justify-center" style={{ background: "var(--surface-raised)" }}><Plus size={11} /></button>
+                        {edited && (
+                          <button type="button" onClick={() => editing.onPlants(c.demandId, g.plantWeek, null)} className="text-[10px] underline ml-1" style={{ color: "var(--text-muted)" }} title="Lad planen vælge antallet igen">gendan</button>
+                        )}
+                      </div>
+                    )}
+                    </div>
+                    );
+                  })}
                 </div>
               )}
 

@@ -43,6 +43,21 @@ export function applyYearVarieties(rows: DemandRow[], varieties: VarietyOption[]
   });
 }
 
+/**
+ * Sætter ét sorts kg-behov i en række, uden at røre de andre sorters kg: rækkens samlede kg og ugeforløb skaleres,
+ * og andelene regnes om, så de andre sorter beholder deres kg. `spread` bruges kun, hvis rækken ikke havde noget kg før.
+ */
+export function setSortKg(row: DemandRow, idx: number, kg: number, spread: (totalKg: number) => Record<number, number>): DemandRow {
+  const total = Object.values(row.weeklyKg).reduce((s, x) => s + x, 0);
+  const old = total * sharesOf(row.picks)[idx];
+  const newTotal = Math.max(0, total - old + Math.max(0, kg));
+  const weeklyKg = total > 0 && newTotal > 0
+    ? Object.fromEntries(Object.entries(row.weeklyKg).map(([w, x]) => [w, x * (newTotal / total)]))
+    : newTotal > 0 ? spread(newTotal) : Object.fromEntries(Object.keys(row.weeklyKg).map(w => [w, 0]));
+  const picks = row.picks.length === 1 ? row.picks : setShare(row.picks, idx, newTotal > 0 ? (Math.max(0, kg) / newTotal) * 100 : 0);
+  return { ...row, weeklyKg, picks };
+}
+
 export function sharesOf(picks: VarietyPick[]): number[] {
   const total = picks.reduce((s, p) => s + Math.max(0, p.weight), 0);
   if (total <= 0) return picks.map(() => 1 / Math.max(1, picks.length));

@@ -10,7 +10,7 @@ import { DA_MONTHS, type VarietyOption, type BedOption } from "@/lib/cropPlannin
 import { dateToWeek, resolveProfile, spreadKgOverSeason, weekMonth } from "@/lib/cropTiming";
 import { planSeasonFair, type PlanDemand, type PlanResult } from "@/lib/timePlanner";
 import {
-  expandDemand, newRow, setShare, evenShares, candidatesFor, suggestPicks, sharesOf, yearPicks, applyYearVarieties,
+  expandDemand, newRow, setShare, setSortKg, evenShares, candidatesFor, suggestPicks, sharesOf, yearPicks, applyYearVarieties,
   LEVELS, type DemandRow, type Level,
 } from "@/lib/demandVarieties";
 import { toPlanBeds } from "@/lib/planBeds";
@@ -19,7 +19,7 @@ import { toISODate } from "@/lib/calendarEvents";
 import type { DemandProfileRow } from "@/lib/weeklyDemand";
 import BulkDemandImport from "./BulkDemandImport";
 import WeeklyDemandImport from "./WeeklyDemandImport";
-import PlanReview from "./PlanReview";
+import PlanReview, { type ReviewEditing } from "./PlanReview";
 import YearVarietiesImport from "./YearVarietiesImport";
 import DeletePlanButton from "./DeletePlanButton";
 import { useSeasonDraft, readLocalDraft, type DraftData } from "./useSeasonDraft";
@@ -69,8 +69,11 @@ export default function SeasonPlanTool({
     initialDraft && usableRows(initialDraft.demand, initialVarieties).length > 0 ? initialDraft.savedAt : null);
   const [hydrated, setHydrated] = useState(false);
   const [yearRows, setYearRows] = useState(initialYearRows);
-  const [planDemand, setPlanDemand] = useState<PlanDemand[]>([]);
-  const [plan, setPlan] = useState<PlanResult | null>(null);
+  // Egne rettelser i planen: antal planter pr. såning, og en fortrydelsesliste for rettelser i planvisningen
+  const [plantEdits, setPlantEdits] = useState<Record<string, number>>(initialDraft?.plantEdits ?? {});
+  const [undoStack, setUndoStack] = useState<{ demand: DemandRow[]; plantEdits: Record<string, number> }[]>([]);
+  const [prevPct, setPrevPct] = useState<number | null>(null);
+  const [droppedNote, setDroppedNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [includeExisting, setIncludeExisting] = useState(initialDraft?.includeExisting ?? true);
@@ -86,14 +89,14 @@ export default function SeasonPlanTool({
     if (local && (!initialDraft || local.savedAt > initialDraft.savedAt)) {
       const rows = usableRows(local.demand, initialVarieties);
       if (rows.length > 0) {
-        setYear(local.year); setIncludeExisting(local.includeExisting); setDemand(rows); setRestoredAt(local.savedAt);
+        setYear(local.year); setIncludeExisting(local.includeExisting); setDemand(rows); setPlantEdits(local.plantEdits ?? {}); setRestoredAt(local.savedAt);
       }
     }
     setHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const snapshot = useMemo(() => ({ year, includeExisting, demand }), [year, includeExisting, demand]);
+  const snapshot = useMemo(() => ({ year, includeExisting, demand, plantEdits }), [year, includeExisting, demand, plantEdits]);
   const draft = useSeasonDraft(farmId, hydrated, snapshot);
 
   const yearIds = useMemo(() => new Set(yearRows.filter(r => r.year === year).map(r => r.variety_id)), [yearRows, year]);
@@ -226,17 +229,107 @@ export default function SeasonPlanTool({
 
   async function startOver() {
     if (!window.confirm("Slet hele udkastet og start forfra? Årets sorter beholdes.")) return;
-    setDemand([]); setRestoredAt(null); setEditing(null);
+    setDemand([]); setPlantEdits({}); setUndoStack([]); setPrevPct(null); setRestoredAt(null); setEditing(null);
     await draft.clear();
   }
 
   function handleCalculate() {
-    const active = expandDemand(demand.filter(r => totalOf(r) > 0), varieties);
-    const nowWeek = dateToWeek(year, toISODate(new Date()));
-    setPlanDemand(active);
-    setPlan(planSeasonFair(active, planBeds.beds, { nowWeek, year }));
+    setUndoStack([]); setPrevPct(null); setDroppedNote(null);
     setStep("review");
   }
+
+  // Planen regnes om hver gang behovet, bedene eller dine egne rettelser ændrer sig, mens du ser den
+  const nowWeek = useMemo(() => dateToWeek(year, toISODate(new Date())), [year]);
+  const planDemand: PlanDemand[] = useMemo(
+    () => step === "review" ? expandDemand(demand.filter(r => totalOf(r) > 0), varieties) : [],
+    [step, demand, varieties]);
+  const plan: PlanResult | null = useMemo(
+    () => step === "review" ? planSeasonFair(planDemand, planBeds.beds, { nowWeek, year, plantOverrides: plantEdits }) : null,
+    [step, planDemand, planBeds, nowWeek, year, plantEdits]);
+
+  // Rettelser af antal planter, som ikke længere passer til planen (fx fordi en såning er rykket), droppes med en besked
+  useEffect(() => {
+    if (!plan) return;
+    const applied = new Set(plan.appliedOverrides);
+    const stale = Object.keys(plantEdits).filter(k => !applied.has(k));
+    if (stale.length === 0) return;
+    setPlantEdits(p => Object.fromEntries(Object.entries(p).filter(([k]) => applied.has(k))));
+    setDroppedNote(`${stale.length} ${stale.length === 1 ? "rettelse af antal planter passede" : "rettelser af antal planter passede"} ikke længere til planen og blev fjernet.`);
+  }, [plan, plantEdits]);
+
+  const planPct = plan && plan.totalDemandKg > 0 ? Math.round((plan.totalSuppliedKg / plan.totalDemandKg) * 100) : 100;
+  /** Gemmer tilstanden før en rettelse, så den kan fortrydes, og husker dækningen før */
+  function beforeEdit() {
+    setUndoStack(s => [...s.slice(-19), { demand, plantEdits }]);
+    setPrevPct(planPct);
+    setDroppedNote(null);
+  }
+  function undoEdit() {
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+    setPrevPct(planPct);
+    setDemand(last.demand); setPlantEdits(last.plantEdits);
+    setUndoStack(s => s.slice(0, -1));
+    setDroppedNote(null);
+  }
+  /** Finder rækken og sorten bag et plan-id (`rækkeId` eller `rækkeId:sortId`) */
+  function locate(demandId: string): { row: DemandRow; idx: number } | null {
+    for (const row of demand) {
+      if (row.picks.length === 1) { if (row.id === demandId) return { row, idx: 0 }; continue; }
+      const idx = row.picks.findIndex(p => `${row.id}:${p.varietyId}` === demandId);
+      if (idx >= 0) return { row, idx };
+    }
+    return null;
+  }
+  const reviewEditing: ReviewEditing = {
+    plantEdits,
+    canUndo: undoStack.length > 0,
+    prevPct, droppedNote,
+    info: (demandId) => {
+      const loc = locate(demandId);
+      if (!loc) return null;
+      return { kg: totalOf(loc.row) * sharesOf(loc.row.picks)[loc.idx], level: loc.row.level ?? "mellem", sorts: loc.row.picks.length };
+    },
+    onPlants: (demandId, plantWeek, n) => {
+      beforeEdit();
+      setPlantEdits(p => {
+        const next = { ...p };
+        const key = `${demandId}:${plantWeek}`;
+        if (n === null) delete next[key]; else next[key] = n;
+        return next;
+      });
+    },
+    onKg: (demandId, kg) => {
+      const loc = locate(demandId);
+      if (!loc || !Number.isFinite(kg) || kg < 0) return;
+      beforeEdit();
+      const { row, idx } = loc;
+      setDemand(d => d.map(r => {
+        if (r.id !== row.id) return r;
+        const v = firstVariety(r);
+        return setSortKg(r, idx, kg, total => spreadKgOverSeason(total, v, resolveProfile(r.label, v), year));
+      }));
+    },
+    onLevel: (demandId, level) => {
+      const loc = locate(demandId);
+      if (!loc) return;
+      beforeEdit();
+      setLevel(loc.row.id, level);
+    },
+    onRemoveSort: (demandId) => {
+      const loc = locate(demandId);
+      if (!loc) return;
+      beforeEdit();
+      if (loc.row.picks.length > 1) removePick(loc.row, loc.idx); else removeRow(loc.row.id);
+    },
+    onRemoveCrop: (demandId) => {
+      const loc = locate(demandId);
+      if (!loc) return;
+      beforeEdit();
+      removeRow(loc.row.id);
+    },
+    onUndo: undoEdit,
+  };
 
   async function handleConfirm() {
     if (!plan) return;
@@ -512,7 +605,7 @@ export default function SeasonPlanTool({
         <ChevronLeft size={16} /> Tilbage til behovsliste
       </button>
 
-      {plan && <PlanReview plan={plan} year={year} />}
+      {plan && <PlanReview plan={plan} year={year} editing={reviewEditing} />}
 
       {saveError && <p className="text-[12px]" style={{ color: "#f87171" }}>Kunne ikke oprette alt: {saveError}</p>}
       <button type="button" disabled={saving || !plan || plan.crops.every(c => c.batches.length === 0)} onClick={handleConfirm}
