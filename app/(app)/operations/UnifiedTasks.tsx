@@ -188,29 +188,42 @@ export async function loadUnifiedTasks(supabase: SupabaseClient, farmId: string)
       estimated_minutes: t.estimated_minutes, estimated_cost_dkk: t.estimated_cost_dkk,
     })), infos);
   for (const g of groups) {
-    const du = daysUntil(g.dueDate, today);
+    // En opgave med et vindue er først forfalden, når vinduet er slut; mens det er åbent, hører den til i dag
+    const endDu = daysUntil(g.dueDateEnd ?? g.dueDate, today);
+    const du = endDu < 0 ? endDu : Math.max(daysUntil(g.dueDate, today), 0);
     allTasks.push({
       key: `group-${g.key}`,
       label: g.title,
       daysUntil: du,
-      urgent: du < 0,
+      urgent: endDu < 0,
       iconKind: "jordbrug",
       group: g,
     });
   }
 
   for (const t of (farmTasks ?? []).filter(t => !t.due_date || leftoverIds.has(t.id))) {
-    const du = t.due_date ? daysUntil(t.due_date, today) : 99;
+    // Med et vindue (due_date_end) er opgaven først forfalden, når vinduet er slut
+    const deadline = (t as { due_date_end?: string | null }).due_date_end ?? t.due_date;
+    const endDu = deadline ? daysUntil(deadline, today) : 99;
+    const startDu = t.due_date ? daysUntil(t.due_date, today) : 99;
+    const du = !t.due_date ? 99 : endDu < 0 ? endDu : Math.max(startDu, 0);
+    const windowText = t.due_date && deadline && deadline !== t.due_date && endDu >= 0
+      ? (startDu <= 0 ? `Senest ${fmtShort(deadline)}` : `${fmtShort(t.due_date)} – ${fmtShort(deadline)}`)
+      : null;
     allTasks.push({
       key: `task-${t.id}`,
       label: t.title,
-      sub: t.notes
-        ? t.notes
-        : t.due_date
-          ? (du < 0 ? `Forfald ${fmtShort(t.due_date)} — ${Math.abs(du)} dage forsinket` : du === 0 ? "I dag" : `${fmtShort(t.due_date)}`)
-          : undefined,
+      sub: t.due_date && endDu < 0
+        ? `Frist ${fmtShort(deadline!)} — ${Math.abs(endDu)} dage forsinket${t.notes ? ` — ${t.notes}` : ""}`
+        : windowText
+          ? (t.notes ? `${windowText} — ${t.notes}` : windowText)
+          : t.notes
+            ? t.notes
+            : t.due_date
+              ? (du === 0 ? "I dag" : `${fmtShort(t.due_date)}`)
+              : undefined,
       daysUntil: du,
-      urgent: du < 0,
+      urgent: !!t.due_date && endDu < 0,
       farmTaskId: t.id,
       iconKind: t.category ?? "andet",
       taskType: t.task_type,

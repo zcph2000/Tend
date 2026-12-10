@@ -99,7 +99,7 @@ export default async function BedDetailPage({ params }: { params: Promise<{ id: 
     : `bed_id.eq.${id}`;
   const { data: bedTasks } = await supabase
     .from("farm_tasks")
-    .select("id, title, notes, due_date, status, task_type, estimated_minutes, actual_minutes, estimated_cost_dkk, bed_planting_id, series_id")
+    .select("id, title, notes, due_date, due_date_end, status, task_type, estimated_minutes, actual_minutes, estimated_cost_dkk, bed_planting_id, series_id")
     .or(bedTaskFilter)
     .order("due_date", { ascending: true, nullsFirst: false });
   const pendingBedTasks = (bedTasks ?? []).filter(t => t.status === "pending" && !t.series_id);

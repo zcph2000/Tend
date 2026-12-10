@@ -69,7 +69,7 @@ export async function buildPlantingTaskRows(
   const tasks: Record<string, unknown>[] = [];
 
   if (includeBuy) {
-    const dueEnd = addDays(buyDeadline!, -2);
+    const dueEnd = addDays(buyDeadline!, -7);   // en uges tid til levering, før det skal bruges
     tasks.push({
       farm_id: farmId,
       title: input.buyPlants ? `Køb ${seedsToBuy} planter — ${label}` : `Køb ${seedsToBuy} frø — ${label}`,
