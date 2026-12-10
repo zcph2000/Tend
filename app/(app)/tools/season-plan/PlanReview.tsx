@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Minus, Plus, Undo2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Undo2 } from "lucide-react";
 import { LEVELS, type Level } from "@/lib/demandVarieties";
 import { DA_MONTHS, fmtDate } from "@/lib/cropPlanning";
 import { weekLabel, weekMonth, weekStartDate } from "@/lib/cropTiming";
@@ -9,13 +9,11 @@ import { peakFootprint, type CropPlan, type PlanResult, type Shortfall } from "@
 
 /** Hvad planvisningen må rette: oplysninger og handlinger kommer fra sæsonplanlæggeren, som ejer behovslisten */
 export type ReviewEditing = {
-  /** Sortens kg-behov — null, hvis rækken ikke findes længere */
-  info: (demandId: string) => { kg: number } | null;
+  /** Sortens andel af afgrøden i procent — null, hvis rækken ikke findes længere */
+  info: (demandId: string) => { sharePct: number } | null;
   /** Hele afgrødens kg-behov, prioritet og antal sorter (afgrøden = rækken i behovslisten) */
   cropInfo: (groupId: string) => { kg: number; level: Level; sorts: number } | null;
-  plantEdits: Record<string, number>;
-  onPlants: (demandId: string, plantWeek: number, n: number | null) => void;
-  onKg: (demandId: string, kg: number) => void;
+  onShare: (demandId: string, pct: number) => void;
   onCropKg: (groupId: string, kg: number) => void;
   onLevel: (groupId: string, level: Level) => void;
   onRemoveSort: (demandId: string) => void;
@@ -24,8 +22,6 @@ export type ReviewEditing = {
   canUndo: boolean;
   /** Dækning (%) før den seneste rettelse */
   prevPct: number | null;
-  /** Rettelser, der ikke passede længere og blev droppet */
-  droppedNote: string | null;
 };
 
 const LEVEL_LABEL: Record<Level, string> = { høj: "Høj", mellem: "Mellem", lav: "Lav" };
@@ -159,49 +155,29 @@ function mergeWeekly(sorts: CropPlan[]): CropPlan["weekly"] {
 }
 
 /** Såninger, huller og dyrkningstal for én sort */
-function SortBody({ c, year, editing }: { c: CropPlan; year: number; editing?: ReviewEditing }) {
+function SortBody({ c, year }: { c: CropPlan; year: number }) {
   return (
     <div className="space-y-2">
       {c.batches.length > 0 && (
         <div className="space-y-1">
-          {groupRounds(c.batches).map(g => {
-            const ovKey = `${c.demandId}:${g.plantWeek}`;
-            const edited = editing?.plantEdits[ovKey] !== undefined;
-            return (
-              <div key={g.key} className="flex items-start gap-2">
-                <details className="group/round flex-1 min-w-0">
-                  <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
-                    <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
-                    {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
-                    {": "}{g.plants} {c.profile.method === "direkte" ? "stk." : "planter"}
-                    {" → høst "}{weekLabel(g.harvestFromWeek)}–{g.harvestToWeek}
-                    <span className="text-earth-600 group-open/round:hidden"> · vis bede</span>
-                  </summary>
-                  <div className="pl-3 mt-0.5 space-y-0.5">
-                    {g.batches.map(b => (
-                      <p key={b.id} className="text-[10px] text-earth-500">
-                        {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.
-                      </p>
-                    ))}
-                  </div>
-                </details>
-                {editing && (
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button type="button" aria-label="Én plante mindre" disabled={g.plants <= 1}
-                      onClick={() => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, g.plants - 1))}
-                      className="w-6 h-6 rounded-md flex items-center justify-center disabled:opacity-30" style={{ background: "var(--surface-raised)" }}><Minus size={11} /></button>
-                    <NumField value={g.plants} min={1} width={48} ariaLabel={`Antal planter ${c.label} ${c.varietyName} uge ${g.plantWeek}`} onCommit={n => editing.onPlants(c.demandId, g.plantWeek, Math.max(1, Math.round(n)))} />
-                    <button type="button" aria-label="Én plante mere"
-                      onClick={() => editing.onPlants(c.demandId, g.plantWeek, g.plants + 1)}
-                      className="w-6 h-6 rounded-md flex items-center justify-center" style={{ background: "var(--surface-raised)" }}><Plus size={11} /></button>
-                    {edited && (
-                      <button type="button" onClick={() => editing.onPlants(c.demandId, g.plantWeek, null)} className="text-[10px] underline ml-1" style={{ color: "var(--text-muted)" }} title="Lad planen vælge antallet igen">gendan</button>
-                    )}
-                  </div>
-                )}
+          {groupRounds(c.batches).map(g => (
+            <details key={g.key} className="group/round">
+              <summary className="text-[11px] text-earth-300 leading-snug cursor-pointer list-none">
+                <span className="text-earth-100">{c.profile.method === "direkte" ? "Så" : "Udplant"} {fmtDate(weekStartDate(year, g.plantWeek))}</span>
+                {c.profile.method !== "direkte" && <span className="text-earth-500"> (forspir {fmtDate(weekStartDate(year, g.sowWeek))})</span>}
+                {": "}{g.plants} {c.profile.method === "direkte" ? "stk." : "planter"}
+                {" → høst "}{weekLabel(g.harvestFromWeek)}–{g.harvestToWeek}
+                <span className="text-earth-600 group-open/round:hidden"> · vis bede</span>
+              </summary>
+              <div className="pl-3 mt-0.5 space-y-0.5">
+                {g.batches.map(b => (
+                  <p key={b.id} className="text-[10px] text-earth-500">
+                    {b.bedName} {b.offsetM}–{Math.round((b.offsetM + b.zoneLengthM) * 10) / 10} m · {b.plants} pl.
+                  </p>
+                ))}
               </div>
-            );
-          })}
+            </details>
+          ))}
         </div>
       )}
 
@@ -316,23 +292,23 @@ function CropCard({ group, year, editing }: { group: CropGroup; year: number; ed
                     {editing && ed && (
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
-                          Behov for sorten
-                          <NumField value={Math.round(ed.kg * 10) / 10} onCommit={n => editing.onKg(c.demandId, n)} width={72} ariaLabel={`Kg-behov for ${c.label} ${c.varietyName}`} />
-                          kg
+                          Andel af afgrøden
+                          <NumField value={Math.round(ed.sharePct)} min={1} width={56} onCommit={n => editing.onShare(c.demandId, n)} ariaLabel={`Andel i procent for ${c.label} ${c.varietyName}`} />
+                          %
                         </label>
                         <button type="button" onClick={() => editing.onRemoveSort(c.demandId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
-                          Fjern denne sort (kg'en fordeles på de andre)
+                          Fjern denne sort (andelen fordeles på de andre)
                         </button>
                       </div>
                     )}
-                    <SortBody c={c} year={year} editing={editing} />
+                    <SortBody c={c} year={year} />
                   </div>
                 </details>
               );
             })}
           </div>
         ) : (
-          <SortBody c={sorts[0]} year={year} editing={editing} />
+          <SortBody c={sorts[0]} year={year} />
         )}
       </div>
     </details>
@@ -357,19 +333,11 @@ export default function PlanReview({ plan, year, editing }: { plan: PlanResult; 
             {pct > editing.prevPct ? "▲" : "▼"} {pct} % mod {editing.prevPct} % før din seneste rettelse
           </p>
         )}
-        {editing && (editing.canUndo || Object.keys(editing.plantEdits).length > 0) && (
-          <div className="flex flex-wrap items-center gap-3">
-            {editing.canUndo && (
-              <button type="button" onClick={editing.onUndo} className="flex items-center gap-1 text-[11px] underline" style={{ color: "var(--text-muted)" }}>
-                <Undo2 size={11} /> Fortryd seneste rettelse
-              </button>
-            )}
-            {Object.keys(editing.plantEdits).length > 0 && (
-              <span className="text-[11px] text-earth-500">{Object.keys(editing.plantEdits).length} {Object.keys(editing.plantEdits).length === 1 ? "såning er" : "såninger er"} rettet af dig</span>
-            )}
-          </div>
+        {editing?.canUndo && (
+          <button type="button" onClick={editing.onUndo} className="flex items-center gap-1 text-[11px] underline" style={{ color: "var(--text-muted)" }}>
+            <Undo2 size={11} /> Fortryd seneste rettelse
+          </button>
         )}
-        {editing?.droppedNote && <p className="text-[11px]" style={{ color: "#fbbf24" }}>{editing.droppedNote}</p>}
         <details className="group">
           <summary className="list-none cursor-pointer text-[11px] text-earth-400 hover:text-earth-200 select-none">
             <span className="group-open:hidden">Om beregningen ›</span><span className="hidden group-open:inline">Skjul ‹</span>

@@ -10,7 +10,6 @@ export type DraftData = {
   includeExisting: boolean;
   demand: DemandRow[];
   /** Egne rettelser af antal planter i planen: `demandId:plantWeek` -> antal */
-  plantEdits?: Record<string, number>;
   savedAt: string;
 };
 
@@ -36,7 +35,7 @@ function writeLocalDraft(farmId: string, data: DraftData | null) {
  * Gemmer udkastet automatisk: straks i browseren, og i databasen kort efter hver ændring
  * (og straks når siden forlades), så intet går tabt ved "tilbage" eller lukket fane.
  */
-export function useSeasonDraft(farmId: string, enabled: boolean, snapshot: { year: number; includeExisting: boolean; demand: DemandRow[]; plantEdits?: Record<string, number> }) {
+export function useSeasonDraft(farmId: string, enabled: boolean, snapshot: { year: number; includeExisting: boolean; demand: DemandRow[] }) {
   const [status, setStatus] = useState<SaveStatus>("idle");
   const lastSaved = useRef<string>("");
   const pending = useRef<DraftData | "delete" | null>(null);
