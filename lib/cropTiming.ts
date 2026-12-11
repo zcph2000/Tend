@@ -164,6 +164,8 @@ export type ResolvedProfile = CropProfile & {
   sources: { timing: "database" | "standard"; yield: "database" | "standard" | "familiegennemsnit" };
   /** Ingen kendt profil — generisk standard er brugt */
   generic: boolean;
+  /** Nøglen i PROFILES, hvis afgrøden har en kendt profil */
+  key: string | null;
 };
 
 const norm = (s: string) => s.toLowerCase().trim();
@@ -176,8 +178,9 @@ export function resolveProfile(label: string, variety: VarietyOption | null): Re
   const speciesKey = variety?.crop_species ? norm(variety.crop_species.name_da) : "";
   const labelKey = norm(label);
   // Flertal og bøjninger tåles: "skoleagurker" finder profilen "skoleagurk"
-  const byStem = (k: string) => Object.entries(PROFILES).find(([key]) => stem(key) === stem(k))?.[1];
-  const base = PROFILES[labelKey] ?? byStem(labelKey) ?? PROFILES[speciesKey] ?? null;
+  const baseKey = PROFILES[labelKey] ? labelKey
+    : Object.keys(PROFILES).find(k => stem(k) === stem(labelKey)) ?? (PROFILES[speciesKey] ? speciesKey : null);
+  const base = baseKey ? PROFILES[baseKey] : null;
   const family = variety?.crop_species?.crop_families?.name_da ?? null;
   const profile: CropProfile = { ...(base ?? GENERIC), plantWindows: (base ?? GENERIC).plantWindows.map(w => [...w] as PlantWindow) };
   const sources: ResolvedProfile["sources"] = { timing: "standard", yield: "standard" };
@@ -210,7 +213,7 @@ export function resolveProfile(label: string, variety: VarietyOption | null): Re
       sources.yield = "familiegennemsnit";
     }
   }
-  return { ...profile, sources, generic: !base };
+  return { ...profile, sources, generic: !base, key: baseKey };
 }
 
 // ─── Spred et sæsonbehov ud over uger når der ikke findes et ugeforløb ───────
@@ -238,4 +241,29 @@ export function spreadKgOverSeason(
   const out: Record<number, number> = {};
   for (let w = from; w <= to; w++) out[w] = totalKg / weeks;
   return out;
+}
+
+
+// ─── Såninger og bedinddeling ───────────────────────────────────────────────
+
+/** Hvor mange gange en afgrøde sås/plantes: én gang, nogle få gange eller løbende hver 3.–4. uge */
+export type SowMode = "en" | "faa" | "loebende";
+export const SOW_MODE_LABEL: Record<SowMode, string> = { en: "Én såning", faa: "Få såninger", loebende: "Løbende" };
+
+// Afgrøder der giver mening at så løbende (høst få uger pr. såning). Alt andet er "én", medmindre det står under "få".
+const LOEBENDE_KEYS = new Set(["salat", "spinat", "babyspinat", "radise", "rucola", "mizuna", "feldsalat", "ærteskud", "koriander", "dild", "forårsløg"]);
+const FAA_KEYS = new Set(["ært", "bønne", "solsikke", "broccoli", "blomkål", "fennikel", "spidskål", "glaskål (knudekål)"]);
+// Små mængder, hvor en del af et bed er det naturlige
+const SMALL_KEYS = new Set(["dild", "koriander", "persille", "purløg", "timian", "salvie", "mynthe", "løvstikke", "lavendel", "basilikum"]);
+
+export function defaultSowMode(profile: Pick<ResolvedProfile, "key">): SowMode {
+  const k = profile.key ?? "";
+  if (LOEBENDE_KEYS.has(k)) return "loebende";
+  if (FAA_KEYS.has(k)) return "faa";
+  return "en";
+}
+
+/** Må afgrøden dele et bed med andre? Som standard kun varmekrævende afgrøder i tunnel, urter og afgrøder, der sås løbende. */
+export function defaultAllowSplit(profile: Pick<ResolvedProfile, "key" | "warm">, mode: SowMode): boolean {
+  return !!profile.warm || mode === "loebende" || SMALL_KEYS.has(profile.key ?? "");
 }

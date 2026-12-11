@@ -42,6 +42,7 @@ export function toPlanBeds(beds: BedOption[], year: number, includeExisting: boo
         widthM: b.width_m ?? 1.2,
         warm: b.location_type === "polytunnel",
         busy,
+        section: b.bed_sections?.name ?? undefined,
       };
     });
   return { beds: out, existingCount };

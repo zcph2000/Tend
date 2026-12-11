@@ -312,6 +312,16 @@ export default function SeasonPlanTool({
       beforeEdit();
       if (loc.row.picks.length > 1) removePick(loc.row, loc.idx); else removeRow(loc.row.id);
     },
+    onSowMode: (groupId, mode) => {
+      if (!demand.some(r => r.id === groupId)) return;
+      beforeEdit();
+      setDemand(d => d.map(r => r.id === groupId ? { ...r, sowMode: mode } : r));
+    },
+    onAllowSplit: (groupId, allow) => {
+      if (!demand.some(r => r.id === groupId)) return;
+      beforeEdit();
+      setDemand(d => d.map(r => r.id === groupId ? { ...r, allowSplit: allow } : r));
+    },
     onRemoveCrop: (groupId) => {
       if (!demand.some(r => r.id === groupId)) return;
       beforeEdit();

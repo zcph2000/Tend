@@ -1,6 +1,7 @@
 import type { VarietyOption } from "@/lib/cropPlanning";
 import type { PlanDemand } from "@/lib/timePlanner";
 import { pickDefaultVariety, readinessOf } from "@/lib/bulkDemand";
+import type { SowMode } from "@/lib/cropTiming";
 
 /** En sort valgt til en afgrøde i behovslisten, med dens andel af afgrødens samlede kg. */
 export type VarietyPick = {
@@ -25,6 +26,10 @@ export type DemandRow = {
   /** Høj/mellem/lav — afgør hvem der får plads først, hvis der ikke er plads til alt. Mangler = mellem. */
   level?: Level;
   picks: VarietyPick[];
+  /** Hvor mange såninger (én/få/løbende). Mangler = afgrødens standard. */
+  sowMode?: SowMode;
+  /** Må afgrøden dele bed med andre afgrøder? Mangler = afgrødens standard. */
+  allowSplit?: boolean;
 };
 
 /** Årets sorter af arten, ligeligt fordelt. Null hvis ingen af årets sorter hører til arten. */
@@ -133,6 +138,8 @@ export function expandDemand(rows: DemandRow[], varieties: VarietyOption[]): Pla
         tier: LEVEL_ORDER[row.level ?? "mellem"],
         overrides: p.overrides,
         groupId: row.id,
+        sowMode: row.sowMode,
+        allowSplit: row.allowSplit,
       });
     });
   }

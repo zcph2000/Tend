@@ -3,7 +3,8 @@ import { requiredZoneLengthM, type VarietyOption } from "@/lib/cropPlanning";
 import {
   weekMonth, dateToWeek,
   resolveProfile, SEASON_END_OUTDOOR, SEASON_END_TUNNEL, TUNNEL_SHIFT_WEEKS,
-  type ResolvedProfile,
+  defaultAllowSplit, defaultSowMode,
+  type ResolvedProfile, type SowMode,
 } from "@/lib/cropTiming";
 
 // ─── Typer ───────────────────────────────────────────────────────────────────
@@ -23,10 +24,20 @@ export type PlanDemand = {
   tier?: number;
   /** Id på behovsrækken (afgrøden), når den er delt på flere sorter — bruges til at samle sorterne i visningen */
   groupId?: string;
+  /** Hvor mange såninger afgrøden får. Mangler = afgrødens standard (`defaultSowMode`). */
+  sowMode?: SowMode;
+  /** Må afgrøden dele et bed med andre afgrøder? Mangler = afgrødens standard (`defaultAllowSplit`). */
+  allowSplit?: boolean;
 };
 
 /** En periode hvor en del af et bed allerede er optaget (fx af en eksisterende plantning) */
-export type BusyBlock = { fromWeek: number; toWeek: number; startM: number; endM: number };
+export type BusyBlock = {
+  fromWeek: number; toWeek: number; startM: number; endM: number;
+  /** Afgrøden (behovsrækken), der har lagt blokken — så dens egne sorter kan bruge resten af et bed, den holder af */
+  owner?: string;
+  /** Resten af et bed, som en afgrøde uden "må deles" holder af til sig selv (ingen plantning står der) */
+  reserved?: boolean;
+};
 
 export type PlanBed = {
   id: string;
@@ -36,6 +47,8 @@ export type PlanBed = {
   /** Polytunnel — kan dyrkes tidligere/senere og er nødvendig for varmekrævende afgrøder */
   warm: boolean;
   busy: BusyBlock[];
+  /** Sektionens navn — bruges til at holde en afgrøde samlet i få nabobede */
+  section?: string;
 };
 
 export type Batch = {
@@ -56,6 +69,10 @@ export type Batch = {
   warmBed: boolean;
   /** Bedareal partiet optager (zonelængde × bedets bredde) */
   areaM2: number;
+  /** Afgrøden holder hele bedet af til sig selv (må ikke deles) */
+  wholeBed: boolean;
+  /** Hele bedets areal */
+  bedAreaM2: number;
 };
 
 export type ShortfallReason =
@@ -84,6 +101,10 @@ export type CropPlan = {
   demandId: string;
   /** Afgrødens række i behovslisten (fælles for alle dens sorter) */
   groupId: string;
+  /** Hvor mange såninger planen bruger (afgrødens standard, hvis brugeren ikke har valgt) */
+  sowMode: SowMode;
+  /** Om afgrøden må dele bed med andre */
+  allowSplit: boolean;
   label: string;
   /** Sorten der er planlagt (en afgrøde kan være delt på flere sorter) */
   varietyName: string;
@@ -106,12 +127,19 @@ export type CropPlan = {
 export function peakFootprint(batches: Batch[]): { areaM2: number; beds: number; week: number } {
   let best = { areaM2: 0, beds: 0, week: 0 };
   for (let w = -10; w <= 60; w++) {
-    let area = 0;
-    const beds = new Set<string>();
+    // Pr. bed: et bed afgrøden holder af til sig selv tæller hele bedet, ellers kun de zoner den bruger
+    const perBed = new Map<string, { zones: number; whole: number }>();
     for (const b of batches) {
-      if (b.plantWeek <= w && w <= b.harvestToWeek + CLEAR_WEEKS) { area += b.areaM2; beds.add(b.bedId); }
+      if (b.plantWeek <= w && w <= b.harvestToWeek + CLEAR_WEEKS) {
+        const x = perBed.get(b.bedId) ?? { zones: 0, whole: 0 };
+        x.zones += b.areaM2;
+        if (b.wholeBed) x.whole = b.bedAreaM2;
+        perBed.set(b.bedId, x);
+      }
     }
-    if (area > best.areaM2) best = { areaM2: area, beds: beds.size, week: w };
+    let area = 0;
+    for (const x of perBed.values()) area += Math.max(x.zones, x.whole);
+    if (area > best.areaM2) best = { areaM2: area, beds: perBed.size, week: w };
   }
   return { areaM2: Math.round(best.areaM2 * 10) / 10, beds: best.beds, week: best.week };
 }
@@ -146,9 +174,9 @@ export type Ctx = "friland" | "tunnel";
 
 function r1(n: number) { return Math.round(n * 10) / 10; }
 
-export function freeIntervals(bed: PlanBed, fromWeek: number, toWeek: number): [number, number][] {
+export function freeIntervals(bed: PlanBed, fromWeek: number, toWeek: number, ignoreReservedFor?: string): [number, number][] {
   const blocks = bed.busy
-    .filter(b => b.fromWeek <= toWeek && b.toWeek >= fromWeek)
+    .filter(b => b.fromWeek <= toWeek && b.toWeek >= fromWeek && !(b.reserved && ignoreReservedFor !== undefined && b.owner === ignoreReservedFor))
     .map(b => [b.startM, b.endM] as [number, number])
     .sort((a, b) => a[0] - b[0]);
   const free: [number, number][] = [];
@@ -169,6 +197,37 @@ export function windowsFor(profile: ResolvedProfile, ctx: Ctx): [number, number]
 
 export function seasonEnd(ctx: Ctx) {
   return ctx === "tunnel" ? SEASON_END_TUNNEL : SEASON_END_OUTDOOR;
+}
+
+/** Står der noget i bedet i perioden, som ikke tilhører denne afgrøde? */
+function hasForeignBlock(bed: PlanBed, fromWeek: number, toWeek: number, owner: string): boolean {
+  return bed.busy.some(b => b.fromWeek <= toWeek && b.toWeek >= fromWeek && b.owner !== owner);
+}
+
+/**
+ * Bede til en afgrøde, der ikke må deles: kun bede uden andre afgrøder i perioden. Dem hvor afgrøden allerede står
+ * (fx en anden sort) kommer først, så resten af bedet fyldes, derefter bede i de sektioner afgrøden allerede bruger,
+ * derefter sektionen med flest ledige bede — så en afgrøde holdes samlet i få nabobede.
+ */
+function wholeBedOrder(beds: PlanBed[], fromWeek: number, toWeek: number, owner: string): PlanBed[] {
+  const free = beds.filter(b => !hasForeignBlock(b, fromWeek, toWeek, owner));
+  const overlaps = (b: BusyBlock) => b.fromWeek <= toWeek && b.toWeek >= fromWeek;
+  const secOf = (b: PlanBed) => b.section ?? b.id;
+  const mySections = new Set(beds.filter(b => b.busy.some(x => x.owner === owner && overlaps(x))).map(secOf));
+  const freeInSection = new Map<string, number>();
+  for (const b of free) freeInSection.set(secOf(b), (freeInSection.get(secOf(b)) ?? 0) + 1);
+  const idx = new Map(beds.map((b, i) => [b.id, i]));
+  return [...free].sort((a, b) => {
+    const ownA = a.busy.some(x => x.owner === owner && overlaps(x)) ? 0 : 1;
+    const ownB = b.busy.some(x => x.owner === owner && overlaps(x)) ? 0 : 1;
+    if (ownA !== ownB) return ownA - ownB;
+    const secA = mySections.has(secOf(a)) ? 0 : 1, secB = mySections.has(secOf(b)) ? 0 : 1;
+    if (secA !== secB) return secA - secB;
+    const cntA = freeInSection.get(secOf(a)) ?? 0, cntB = freeInSection.get(secOf(b)) ?? 0;
+    if (cntA !== cntB) return cntB - cntA;
+    if (secOf(a) !== secOf(b)) return secOf(a) < secOf(b) ? -1 : 1;
+    return (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0);
+  });
 }
 
 /** Jævner et ugeforløb ud, så hver kalendermåneds behov fordeles ligeligt på månedens uger. */
@@ -268,6 +327,10 @@ export function planSeason(
     const profile = resolveProfile(row.label, v);
     if (row.overrides?.yieldKgPerM2 && row.overrides.yieldKgPerM2 > 0) { profile.yieldKgPerM2 = row.overrides.yieldKgPerM2; profile.sources.yield = "standard"; }
     if (row.overrides?.startWeeks && row.overrides.startWeeks > 0) profile.startWeeks = row.overrides.startWeeks;
+    const mode: SowMode = row.sowMode ?? defaultSowMode(profile);
+    const allowSplit = row.allowSplit ?? defaultAllowSplit(profile, mode);
+    const whole = !allowSplit;
+    const group = row.groupId ?? row.id;
     const rowSp = v.row_spacing_cm ?? 60;
     const plantSp = v.plant_spacing_cm ?? 30;
     const yieldPerPlantFull = profile.yieldKgPerM2 * (rowSp / 100) * (plantSp / 100);
@@ -293,7 +356,123 @@ export function planSeason(
       const contexts: Ctx[] = profile.warm ? ["tunnel"] : (work.some(b => !b.warm) ? ["friland", "tunnel"] : ["tunnel"]);
       const attempted = new Set<number>();
 
-      for (let guard = 0; guard < 80; guard++) {
+      /**
+       * Få såninger: behovsugerne deles i 1–3 sammenhængende perioder, og hver periode får ÉT parti, der dimensioneres til
+       * periodens samlede kg og høster over hele perioden — ikke til de travleste uger. Så giver gulerødder én såning i
+       * stedet for tre, der overlapper. Salat og lignende bruger den løbende metode nedenfor.
+       */
+      const roundsPlan = () => {
+        const nW = demandWeeks.length;
+        // Én såning: ét parti, der høster over hele perioden (højst 30 uger). Få: 2–3 partier.
+        const maxSpan = mode === "en" ? 30 : profile.spanWeeks * 3;
+        const k = mode === "en" ? 1 : Math.max(1, Math.min(nW, Math.max(nW >= 14 ? 3 : 2, Math.ceil(nW / maxSpan))));
+        for (let i = 0; i < k; i++) {
+          const blk = demandWeeks.slice(Math.floor((i * nW) / k), Math.floor(((i + 1) * nW) / k));
+          if (blk.length === 0) continue;
+          const h = blk[0];
+          const blkDemand = blk.reduce((a, w) => a + smooth[w], 0);
+          const blkUnmet = blk.reduce((a, w) => a + Math.max(0, unmet[w] ?? 0), 0);
+          const spanExt = Math.max(profile.spanWeeks, Math.min(blk.length, maxSpan));
+          const wantKg = Math.min(blkUnmet, blkDemand * capShare);
+          let targetKg = wantKg;
+          let failure: { reason: ShortfallReason; detailWeek?: number } | null = null;
+          const spaceCtxs: Ctx[] = [];
+
+          for (const ctx of contexts) {
+            if (targetKg <= EPS * blk.length) break;
+            const bedsForCtx = work.filter(b => (ctx === "tunnel" ? b.warm : !b.warm) && b.lengthM > 0);
+            if (bedsForCtx.length === 0) continue;
+
+            const hi: number = h - profile.startWeeks;
+            const lo: number = hi - (spanExt - 1);
+            const windows = windowsFor(profile, ctx);
+            const minPlant = opts.nowWeek + profile.sowLeadWeeks;
+            let plantWeek: number | null = null, passed = false;
+            const okWeek = (p: number) => windows.some(([a, b]) => p >= a && p <= b);
+            for (let p = hi; p >= lo; p--) {
+              if (!okWeek(p)) continue;
+              if (p < minPlant) { passed = true; continue; }
+              plantWeek = p; break;
+            }
+            // Åbner plantevinduet (eller i dag) først senere end ønsket, plantes i den første tilladte uge, så høsten starter lidt senere
+            if (plantWeek === null) {
+              for (let p = hi + 1; p <= hi + Math.max(1, blk.length) - 1; p++) {
+                if (okWeek(p) && p >= minPlant) { plantWeek = p; break; }
+              }
+            }
+            if (plantWeek === null) {
+              const earliestWindow = Math.min(...windows.map(([a]) => a));
+              const latestWindow = Math.max(...windows.map(([, b]) => b));
+              if (passed) failure = { reason: "passeret", detailWeek: Math.max(hi, minPlant) };
+              else if (hi < earliestWindow) failure = { reason: "tidlig", detailWeek: earliestWindow + profile.startWeeks };
+              else failure = { reason: "sent", detailWeek: latestWindow + profile.startWeeks };
+              continue;
+            }
+            const harvestFrom: number = plantWeek + profile.startWeeks;
+            const end = seasonEnd(ctx);
+            const harvestTo = Math.min(harvestFrom + spanExt - 1, end);
+            if (harvestTo < harvestFrom) { failure = { reason: "sent", detailWeek: end }; continue; }
+            const effSpan = harvestTo - harvestFrom + 1;
+            const yieldPerPlant = yieldPerPlantFull * (effSpan / spanExt);
+            const occFrom = plantWeek;
+            const occTo = harvestTo + CLEAR_WEEKS;
+
+            const candidates = whole ? wholeBedOrder(bedsForCtx, occFrom, occTo, group) : bedsForCtx;
+            for (const bed of candidates) {
+              if (targetKg <= EPS * effSpan) break;
+              const intervals = freeIntervals(bed, occFrom, occTo, whole ? group : undefined).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+              for (const [s, e] of intervals) {
+                if (targetKg <= EPS * effSpan) break;
+                const avail = e - s;
+                if (avail < MIN_ZONE_M) continue;
+                const need = requiredZoneLengthM(targetKg / SAFETY, yieldPerPlant, bed.widthM, rowSp, plantSp);
+                if (need <= 0) continue;
+                const useM = Math.floor(Math.min(need, avail) * 10) / 10;
+                if (useM < MIN_ZONE_M) continue;
+                const plants = calcLayout(bed.widthM, { zoneLengthM: useM, rowSpacingCm: rowSp, plantSpacingCm: plantSp }).total;
+                if (plants <= 0) continue;
+                const expectedKg = plants * yieldPerPlant * SAFETY;
+                bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: s, endM: r1(s + useM), owner: group });
+                if (whole) bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: 0, endM: bed.lengthM, owner: group, reserved: true });
+                batches.push({
+                  id: `b${++batchSeq}`,
+                  demandId: row.id,
+                  bedId: bed.id, bedName: bed.name,
+                  offsetM: s, zoneLengthM: useM, plants,
+                  sowWeek: plantWeek - profile.sowLeadWeeks,
+                  plantWeek,
+                  harvestFromWeek: harvestFrom, harvestToWeek: harvestTo,
+                  expectedKg: r1(expectedKg),
+                  warmBed: bed.warm,
+                  areaM2: r1(useM * bed.widthM),
+                  wholeBed: whole,
+                  bedAreaM2: r1(bed.lengthM * bed.widthM),
+                });
+                const perWeek = expectedKg / effSpan;
+                for (let kw = harvestFrom; kw <= harvestTo; kw++) {
+                  supply[kw] = (supply[kw] ?? 0) + perWeek;
+                  if (unmet[kw] !== undefined) unmet[kw] = Math.max(0, unmet[kw] - perWeek);
+                }
+                targetKg -= expectedKg;
+              }
+            }
+            if (targetKg > Math.max(EPS * effSpan, 0.1 * (wantKg / blk.length) * effSpan)) spaceCtxs.push(ctx);
+          }
+
+          const firstHarvest = batches.length > 0 ? Math.min(...batches.map(x => x.harvestFromWeek)) : null;
+          for (const w of blk) {
+            if ((unmet[w] ?? 0) <= EPS) continue;
+            weekReason[w] = spaceCtxs.length > 0
+              ? { reason: "plads", spaceIn: spaceCtxs.length > 1 ? "begge" : spaceCtxs[0] }
+              : failure ?? (firstHarvest !== null && w < firstHarvest && capShare >= 1
+                ? { reason: "tidlig", detailWeek: firstHarvest }
+                : { reason: capShare < 1 ? "delt" : "fordeling" });
+          }
+        }
+      };
+
+      if (mode !== "loebende") roundsPlan();
+      else for (let guard = 0; guard < 80; guard++) {
         const h: number | undefined = demandWeeks.find(w => unmet[w] > EPS && !attempted.has(w));
         if (h === undefined) break;
         attempted.add(h);
@@ -368,9 +547,9 @@ export function planSeason(
 
           let placedAny = false;
           const done = () => fixedN !== null ? remainingPlants <= 0 : targetKg <= EPS * effSpan;
-          for (const bed of bedsForCtx) {
+          for (const bed of (whole ? wholeBedOrder(bedsForCtx, occFrom, occTo, group) : bedsForCtx)) {
             if (done()) break;
-            const intervals = freeIntervals(bed, occFrom, occTo).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+            const intervals = freeIntervals(bed, occFrom, occTo, whole ? group : undefined).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
             for (const [s, e] of intervals) {
               if (done()) break;
               const avail = e - s;
@@ -394,7 +573,8 @@ export function planSeason(
               }
               const expectedKg = plants * yieldPerPlant * SAFETY;
 
-              bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: s, endM: r1(s + useM) });
+              bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: s, endM: r1(s + useM), owner: group });
+              if (whole) bed.busy.push({ fromWeek: occFrom, toWeek: occTo, startM: 0, endM: bed.lengthM, owner: group, reserved: true });
               batches.push({
                 id: `b${++batchSeq}`,
                 demandId: row.id,
@@ -406,6 +586,8 @@ export function planSeason(
                 expectedKg: r1(expectedKg),
                 warmBed: bed.warm,
                 areaM2: r1(useM * bed.widthM),
+                wholeBed: whole,
+                bedAreaM2: r1(bed.lengthM * bed.widthM),
               });
               const perWeek = expectedKg / effSpan;
               for (let k = harvestFrom; k <= harvestTo; k++) {
@@ -483,6 +665,8 @@ export function planSeason(
     plans.set(row.id, {
       demandId: row.id,
       groupId: row.groupId ?? row.id,
+      sowMode: mode,
+      allowSplit,
       label: row.label,
       varietyName: row.variety.name,
       priority: row.priority,

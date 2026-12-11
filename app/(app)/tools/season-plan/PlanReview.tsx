@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Undo2 } from "lucide-react";
 import { LEVELS, type Level } from "@/lib/demandVarieties";
 import { DA_MONTHS, fmtDate } from "@/lib/cropPlanning";
-import { weekLabel, weekMonth, weekStartDate } from "@/lib/cropTiming";
+import { SOW_MODE_LABEL, weekLabel, weekMonth, weekStartDate, type SowMode } from "@/lib/cropTiming";
 import { peakFootprint, type CropPlan, type PlanResult, type Shortfall } from "@/lib/timePlanner";
 
 /** Hvad planvisningen må rette: oplysninger og handlinger kommer fra sæsonplanlæggeren, som ejer behovslisten */
@@ -18,6 +18,8 @@ export type ReviewEditing = {
   onLevel: (groupId: string, level: Level) => void;
   onRemoveSort: (demandId: string) => void;
   onRemoveCrop: (groupId: string) => void;
+  onSowMode: (groupId: string, mode: SowMode) => void;
+  onAllowSplit: (groupId: string, allow: boolean) => void;
   onUndo: () => void;
   canUndo: boolean;
   /** Dækning (%) før den seneste rettelse */
@@ -262,6 +264,26 @@ function CropCard({ group, year, editing }: { group: CropGroup; year: number; ed
                 </select>
               </label>
             </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                Såninger
+                <select className="input py-1 px-1.5 text-xs" value={sorts[0].sowMode} onChange={e => editing.onSowMode(group.groupId, e.target.value as SowMode)}>
+                  {(Object.keys(SOW_MODE_LABEL) as SowMode[]).map(m => <option key={m} value={m}>{SOW_MODE_LABEL[m]}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-earth-400">
+                <input type="checkbox" checked={sorts[0].allowSplit} onChange={e => editing.onAllowSplit(group.groupId, e.target.checked)} />
+                Må dele bed med andre afgrøder
+              </label>
+            </div>
+            <p className="text-[10px] text-earth-500">
+              {sorts[0].sowMode === "en" ? "Ét parti, der høster over hele perioden — få plante- og såtidspunkter." :
+                sorts[0].sowMode === "faa" ? "To til tre partier med ugers mellemrum." : "Nyt parti hver 3.–4. uge, så høsten løber jævnt (fx salat)."}
+              {" "}{sorts[0].allowSplit ? "Afgrøden kan bruge dele af et bed, som andre også står i." : "Afgrøden får hele bede, og resten af et bed holdes fri til den."}
+            </p>
+            {!sorts[0].allowSplit && sorts.some(c => c.shortfalls.some(x => x.reason === "plads")) && (
+              <p className="text-[10px]" style={{ color: "#fbbf24" }}>Der var ikke nok ledige hele bede. Slå "Må dele bed" til, hvis afgrøden må bruge rester af bede.</p>
+            )}
             {multi && <p className="text-[10px] text-earth-500">Ændrer du kg for hele afgrøden, skaleres alle sorter med, og deres indbyrdes fordeling bevares.</p>}
             <button type="button" onClick={() => editing.onRemoveCrop(group.groupId)} className="text-[11px] underline" style={{ color: "#f87171" }}>
               Fjern hele afgrøden
